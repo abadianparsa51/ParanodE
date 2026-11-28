@@ -1,0 +1,22 @@
+[Unit]
+Description=PA OS isolated VM acceptance probe
+ConditionVirtualization=vm
+Requires=pa-os-core.service
+After=pa-os-core.service greetd.service
+
+[Service]
+Type=oneshot
+User=paos
+WorkingDirectory=/opt/pa-os
+Environment=PAOS_DATA=/home/paos/.local/share/pa-os
+Environment=PYTHONUNBUFFERED=1
+ExecCondition=/usr/bin/grep -qx PAOS-acceptance /sys/class/dmi/id/product_name
+ExecStart=/opt/pa-os/venv/bin/python /usr/local/bin/pa-os-acceptance
+TimeoutStartSec=1200
+StandardOutput=tty
+StandardError=inherit
+TTYPath=/dev/ttyS0
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical.target

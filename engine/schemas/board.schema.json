@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bundled PA OS board profile",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "chip",
+    "pio",
+    "usb",
+    "tag",
+    "description",
+    "flash",
+    "psram",
+    "budget",
+    "pwm",
+    "order",
+    "pins"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chip": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pio": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "usb": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tag": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "flash": {
+      "type": "string",
+      "minLength": 1
+    },
+    "psram": {
+      "type": "string",
+      "minLength": 1
+    },
+    "budget": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pwm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "order": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "pins": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9]+$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "in",
+                "out",
+                "pwm",
+                "i2c",
+                "spi",
+                "uart"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        ]
+      }
+    },
+    "camera": {
+      "type": "boolean"
+    },
+    "native": {
+      "type": "boolean"
+    },
+    "manualPins": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "module",
+          "mode",
+          "note"
+        ],
+        "properties": {
+          "module": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "mode": {
+            "enum": [
+              "in",
+              "out",
+              "pwm",
+              "i2c",
+              "spi",
+              "uart"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

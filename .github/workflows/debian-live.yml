@@ -1,0 +1,40 @@
+name: Debian Live image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image in the Debian build environment
+        shell: bash
+        run: |
+          mkdir -p os/build/release
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          docker run --rm --privileged -e SOURCE_DATE_EPOCH -v "$PWD:/workspace" -w /workspace node:22-trixie bash -eu -o pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y live-build xorriso squashfs-tools debootstrap ca-certificates
+            sh os/build-image.sh
+            sh os/collect-release.sh
+          ' 2>&1 | tee os/build/release/build.log
+      - name: Boot BIOS and UEFI without a guest network adapter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf e2fsprogs
+          python3 os/verify-live.py os/build/release/live-image-amd64.hybrid.iso os/build/release/verification
+      - name: Record the available release evidence
+        if: ${{ always() && hashFiles('os/build/release/*.iso') != '' }}
+        run: python3 os/release-manifest.py os/build/release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pa-os-debian-live-amd64
+          path: os/build/release/
+          compression-level: 0

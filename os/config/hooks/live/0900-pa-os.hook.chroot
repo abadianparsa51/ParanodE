@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+cd /opt/pa-os
+install -d /opt/pa-os/wheelhouse /opt/pa-os/release
+python3 -m venv venv
+venv/bin/python -m pip download --disable-pip-version-check --no-cache-dir --only-binary=:all: \
+    --dest /opt/pa-os/wheelhouse -r requirements.txt
+venv/bin/python -m pip install --disable-pip-version-check --no-index \
+    --find-links /opt/pa-os/wheelhouse -r requirements.txt
+venv/bin/python -m pip list --format=json > /opt/pa-os/release/python-packages.json
+(cd /opt/pa-os/wheelhouse && sha256sum ./*.whl) > /opt/pa-os/release/wheelhouse.sha256
+
+export PLATFORMIO_CORE_DIR=/opt/pa-os/toolchain
+export PLATFORMIO_SETTING_ENABLE_TELEMETRY=no
+venv/bin/python -m engine.offline seed --output /opt/pa-os/release/toolchain.json
+chmod -R a+rX /opt/pa-os/toolchain
+verification=$(mktemp -d)
+trap 'find "$verification" -depth -delete' EXIT
+chown nobody "$verification"
+export PAOS_DATA="$verification/data"
+export PLATFORMIO_CORE_DIR="$verification/platformio"
+runuser -u nobody -- /usr/local/bin/pa-os-toolchain-cache
+unshare --net -- runuser -u nobody -- venv/bin/python -m engine.offline verify \
+    --output "$verification/offline-builds.json"
+install -m 644 "$verification/offline-builds.json" /opt/pa-os/release/offline-builds.json
+chmod -R a+rX /opt/pa-os/release
+if [ -d /opt/pa-os/toolchain/.cache ]; then
+    find /opt/pa-os/toolchain/.cache -depth -delete
+fi
+systemctl enable greetd.service
+

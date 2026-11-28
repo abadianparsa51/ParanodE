@@ -1,0 +1,186 @@
+<div class="page-head">
+  <div><h1>System Manager</h1><p>Inspect the local system and back up your workspace.</p></div>
+  <button type="button" class="button neutral" (click)="refresh()" [disabled]="loading() || backingUp() || controlBusy()">
+    <lucide-icon [img]="icons.RefreshCw" [size]="16"></lucide-icon>
+    {{ loading() ? 'Refreshing…' : 'Refresh' }}
+  </button>
+</div>
+
+@if(controlError()){<p class="message error" role="alert">{{controlError()}}</p>}
+@if(controlMessage()){<p class="message success" role="status">{{controlMessage()}}</p>}
+@if(preferences();as settings){
+  <section class="panel system-panel system-section" aria-label="Workspace setup">
+    <h2>{{settings.firstBootComplete ? 'Workspace preferences' : 'First boot setup'}}</h2>
+    <p class="system-note">Choose your language and experience, then review network and display settings below.</p>
+    <div class="system-form-grid">
+      <label>Language<select aria-label="Language" [(ngModel)]="locale" [disabled]="controlBusy()"><option value="en">English</option><option value="fa">فارسی</option></select></label>
+      <label>Experience mode<select aria-label="Experience mode" [(ngModel)]="experience" [disabled]="controlBusy()">
+        <option value="guided">Guided</option><option value="standard">Standard</option><option value="expert">Expert</option>
+      </select></label>
+    </div>
+    <p class="system-note">Guided mode shows common tools and commissioning. Expert mode opens the IDE at startup.</p>
+    <button class="button neutral" (click)="savePreferences()" [disabled]="controlBusy()">Save preferences</button>
+    @if(!settings.firstBootComplete){<button class="button primary" (click)="savePreferences(true)" [disabled]="controlBusy()">Finish setup</button>}
+  </section>
+}
+@if(controls();as control){
+  @if(!control.available){<p class="system-note" role="status">{{control.reason}}</p>}
+  @if(control.errors?.['network']){<p class="system-note">{{control.errors?.['network']}}</p>}
+  <section class="panel system-panel system-section" aria-label="Network settings">
+    <h2>Network settings</h2>
+    <fieldset [disabled]="!control.available || controlBusy() || !!control.pending_display">
+      <label>Connection<select aria-label="Connection" [ngModel]="connectionUuid" (ngModelChange)="selectConnection($event)">
+        <option value="">Select a saved connection</option>
+        @for(item of control.connections;track item.uuid){<option [value]="item.uuid">{{item.name}} · {{item.interface}}</option>}
+      </select></label>
+      <div class="system-form-grid">
+        <label>IPv4 method<select aria-label="IPv4 method" [(ngModel)]="ipMethod"><option value="auto">Automatic DHCP</option><option value="manual">Manual</option></select></label>
+        <label>IPv4 address and prefix<input [(ngModel)]="ipAddress" [disabled]="ipMethod!=='manual'" placeholder="192.168.1.10/24"></label>
+        <label>IPv4 gateway<input [(ngModel)]="ipGateway" [disabled]="ipMethod!=='manual'"></label>
+        <label>IPv4 DNS servers<input [(ngModel)]="ipDns" [disabled]="ipMethod!=='manual'" placeholder="Comma-separated addresses"></label>
+      </div>
+      <button class="button neutral" (click)="applyNetwork()" [disabled]="!connectionUuid">Apply network settings</button>
+      <h3>Wi-Fi</h3>
+      <label>Wi-Fi interface<select aria-label="Wi-Fi interface" [(ngModel)]="wifiInterface">
+        <option value="">Select an interface</option>
+        @for(item of control.devices;track item.interface){@if(item.type==='wifi'){<option [value]="item.interface">{{item.interface}} · {{item.state}}</option>}}
+      </select></label>
+      <button class="button neutral" (click)="scanWifi()" [disabled]="!wifiInterface">Scan Wi-Fi</button>
+      @if(accessPoints().length){
+        <label>Nearby network<select aria-label="Nearby network" [(ngModel)]="wifiSsid">
+          <option value="">Select a network</option>
+          @for(point of accessPoints();track $index){<option [value]="point.ssid">{{point.ssid}} · {{point.signal}}% · {{point.security}}</option>}
+        </select></label>
+      }
+      <div class="system-form-grid">
+        <label>SSID<input maxlength="32" [(ngModel)]="wifiSsid"></label>
+        <label>Wi-Fi security<select aria-label="Wi-Fi security" [(ngModel)]="wifiSecurity">
+          <option value="wpa-psk">WPA2 Personal</option><option value="sae">WPA3 Personal</option><option value="open">Open</option>
+        </select></label>
+        <label>Wi-Fi passphrase<input type="password" autocomplete="new-password" [(ngModel)]="wifiPassword" [disabled]="wifiSecurity==='open'"></label>
+      </div>
+      <button class="button neutral" (click)="joinWifi()" [disabled]="!wifiInterface || !wifiSsid">Connect Wi-Fi</button>
+    </fieldset>
+  </section>
+  <section class="panel system-panel system-section" aria-label="Display settings">
+    <h2>Display settings</h2>
+    @if(control.errors?.['display']){<p class="system-note">{{control.errors?.['display']}}</p>}
+    <fieldset [disabled]="!control.available || controlBusy()">
+      <div class="system-form-grid">
+        <label>Kiosk output<select aria-label="Kiosk output" [ngModel]="displayOutput" (ngModelChange)="selectDisplay($event)">
+          <option value="">Select a display</option>
+          @for(output of control.displays;track output.name){@if(output.enabled){<option [value]="output.name">{{output.name}} · {{output.description}}</option>}}
+        </select></label>
+        <label>Display mode<select aria-label="Display mode" [(ngModel)]="displayMode">
+          @for(mode of selectedOutput?.modes ?? [];track $index){<option [value]="modeKey(mode)">{{mode.width}} × {{mode.height}} · {{mode.refresh/1000}} Hz {{mode.current ? '(current)' : ''}}</option>}
+        </select></label>
+        <label>Display scale<input type="number" min="0.5" max="3" step="0.25" [(ngModel)]="displayScale"></label>
+        <label>Display rotation<select aria-label="Display rotation" [(ngModel)]="displayTransform">
+          @for(transform of transforms;track transform){<option [value]="transform">{{transform}}</option>}
+        </select></label>
+      </div>
+      <button class="button neutral" (click)="applyDisplay()" [disabled]="!displayOutput || !displayMode || !!control.pending_display">Try display settings</button>
+      @if(control.pending_display){
+        <p role="status">Display trial · {{remaining()}} seconds to keep these settings.</p>
+        <button class="button primary" (click)="confirmDisplay()" [disabled]="remaining()===0">Keep display settings</button>
+        <button class="button neutral" (click)="revertDisplay()">Revert display settings</button>
+      }
+    </fieldset>
+  </section>
+  <section class="panel system-panel system-section" aria-label="Power controls">
+    <h2>Power controls</h2>
+    <label class="check-row"><input type="checkbox" [(ngModel)]="powerConfirmed">Work is saved and the connected circuit can safely restart.</label>
+    <button class="button neutral" (click)="power('reboot')" [disabled]="!control.available || controlBusy() || !powerConfirmed || !!control.pending_display">Reboot PA OS</button>
+    <button class="button neutral" (click)="power('poweroff')" [disabled]="!control.available || controlBusy() || !powerConfirmed || !!control.pending_display">Power off PA OS</button>
+  </section>
+}
+
+@if (systemError()) { <div role="alert" class="message error">{{ systemError() }}</div> }
+@if (system(); as host) {
+  <div class="system-grid">
+    <section class="panel system-panel" aria-labelledby="system-heading">
+      <div class="panel-head"><div><h2 id="system-heading">System information</h2>
+        <p>{{ host.environment === 'live' ? 'PA OS live session' : 'PA OS on a host system' }}</p></div></div>
+      <dl class="system-facts">
+        <dt>Operating system</dt><dd>{{ host.distribution }}</dd>
+        <dt>System release</dt><dd class="mono">{{ host.kernel }}</dd>
+        <dt>Architecture</dt><dd>{{ host.architecture }}</dd>
+        @if (host.logical_cpus !== null) { <dt>Logical processors</dt><dd>{{ host.logical_cpus }}</dd> }
+        @if (host.memory; as memory) {
+          <dt>Available memory</dt>
+          <dd>{{ gibibytes(memory.available_bytes) | number:'1.1-1' }} GiB of {{ gibibytes(memory.total_bytes) | number:'1.1-1' }} GiB</dd>
+        }
+        <dt>Service uptime</dt><dd>{{ host.service_uptime_seconds | number }} s</dd>
+      </dl>
+    </section>
+
+    <section class="panel system-panel" aria-labelledby="connection-heading">
+      <div class="panel-head"><div><h2 id="connection-heading">Connections</h2>
+        <p>USB device and network interface status</p></div></div>
+      <ul class="system-interfaces">
+        <li>
+          <lucide-icon [img]="icons.Usb" [size]="17"></lucide-icon>
+          <span><strong>USB serial</strong>
+            <small>{{ usbCount() === null ? 'Port scan unavailable' : usbCount() === 1 ? '1 supported interface' : usbCount() + ' supported interfaces' }}</small>
+          </span>
+          <button type="button" class="button neutral" (click)="openBoards.emit()">Board Manager</button>
+        </li>
+        @if (host.interfaces; as interfaces) {
+          @for (entry of interfaces; track entry.name) {
+            <li>
+              <lucide-icon [img]="icons.Network" [size]="17"></lucide-icon>
+              <span><strong class="mono">{{ entry.name }}</strong>
+                <small>{{ entry.state }}{{ entry.carrier === true ? ' · Link detected' : entry.carrier === false ? ' · No link' : '' }}</small></span>
+              @if (entry.default_routes.length) { <small>{{ entry.default_routes.join(', ') }} default route</small> }
+            </li>
+          } @empty { <li class="system-note">No network interfaces reported.</li> }
+        } @else { <li class="system-note">Network interface diagnostics are unavailable on this host.</li> }
+      </ul>
+    </section>
+  </div>
+}
+
+<section class="panel system-panel system-section" aria-labelledby="storage-heading">
+  <div class="panel-head">
+    <div><h2 id="storage-heading"><lucide-icon [img]="icons.HardDrive" [size]="17"></lucide-icon> Workspace storage</h2>
+      <p>Backups include the project database and device history.</p></div>
+    @if (storage()) {
+      <button type="button" class="button neutral" (click)="createBackup()" [disabled]="loading() || backingUp()">
+        <lucide-icon [img]="icons.Archive" [size]="16"></lucide-icon>
+        {{ backingUp() ? 'Saving backup…' : 'Create backup' }}
+      </button>
+    }
+  </div>
+  @if (storageError()) { <div role="alert" class="message error">{{ storageError() }}</div> }
+  @if (backupMessage()) { <div role="status" class="message success">{{ backupMessage() }}</div> }
+  @if (storage(); as disk) {
+    <div class="system-capacity">
+      <meter min="0" [max]="disk.total_bytes || 1" [value]="disk.used_bytes" aria-label="Used disk space"></meter>
+      <small>{{ gibibytes(disk.free_bytes) | number:'1.1-1' }} GiB free of {{ gibibytes(disk.total_bytes) | number:'1.1-1' }} GiB</small>
+    </div>
+    <p class="system-note">{{ databaseStatus[disk.database] }}</p>
+    @if (disk.backups.length) {
+      <ul class="system-backups">
+        @for (snapshot of disk.backups; track snapshot.name) {
+          <li>
+            <div><strong>{{ snapshot.name }}</strong>
+              <small>{{ snapshot.created_ms | date:'medium' }} · {{ snapshot.bytes | number }} bytes</small></div>
+            <a class="button neutral" [href]="backupPath(snapshot.name)" [attr.download]="snapshot.name">Download</a>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
+
+@if (system(); as host) {
+  <section class="panel system-panel system-section" aria-labelledby="logs-heading">
+    <div class="panel-head"><div><h2 id="logs-heading">
+      <lucide-icon [img]="icons.SquareTerminal" [size]="17"></lucide-icon> Core service log</h2></div></div>
+    @if (host.core_log.state === 'available') {
+      @if (host.core_log.lines.length) {
+        <pre class="terminal system-log">{{ host.core_log.lines.join('\n') }}</pre>
+      } @else { <p class="system-note">No entries recorded.</p> }
+    } @else { <p class="system-note">Core service logs are unavailable in this session.</p> }
+  </section>
+}

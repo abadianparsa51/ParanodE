@@ -1,0 +1,138 @@
+{
+  "id": "st7735r-adafruit-358",
+  "name": "Adafruit 358 ST7735R TFT",
+  "description": "128 \u00d7 160 SPI status display with PWM backlight and controller sleep",
+  "category": "Actuator",
+  "interface": "SPI \u00b7 PWM",
+  "icon": "scan-line",
+  "voltage": 3.3,
+  "current": 55,
+  "external": false,
+  "board": null,
+  "version": "1.5.0",
+  "driver": "driver.inc",
+  "headers": [
+    "SPI.h"
+  ],
+  "signals": [
+    {
+      "name": "CLK",
+      "mode": "spi",
+      "voltage": 3.3,
+      "mitigation": "Verify Adafruit product 358 with the 128 \u00d7 160 ST7735R panel and the documented 3V3-compatible VCC and LITE pins. Share ground, and leave microSD CS and MISO disconnected.",
+      "confirmationKey": "st7735r-adafruit-358.revision"
+    },
+    {
+      "name": "MOSI",
+      "mode": "spi",
+      "voltage": 3.3
+    },
+    {
+      "name": "CS",
+      "mode": "out",
+      "voltage": 3.3
+    },
+    {
+      "name": "DC",
+      "mode": "out",
+      "voltage": 3.3
+    },
+    {
+      "name": "RST",
+      "mode": "out",
+      "voltage": 3.3
+    },
+    {
+      "name": "LITE",
+      "mode": "pwm",
+      "voltage": 3.3
+    }
+  ],
+  "settings": {
+    "red": {
+      "label": "Status color red (0\u2013255)",
+      "constant": "RED",
+      "min": 0,
+      "max": 255,
+      "default": 35
+    },
+    "green": {
+      "label": "Status color green (0\u2013255)",
+      "constant": "GREEN",
+      "min": 0,
+      "max": 255,
+      "default": 140
+    },
+    "blue": {
+      "label": "Status color blue (0\u2013255)",
+      "constant": "BLUE",
+      "min": 0,
+      "max": 255,
+      "default": 90
+    },
+    "rotate": {
+      "label": "Rotate 180\u00b0 (0 no, 1 yes)",
+      "constant": "ROTATE",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "choices": [
+        0,
+        1
+      ]
+    },
+    "sleep": {
+      "label": "Sleep controller on release (0 no, 1 yes)",
+      "constant": "SLEEP_ON_RELEASE",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "choices": [
+        0,
+        1
+      ]
+    }
+  },
+  "metric": null,
+  "action": {
+    "label": "Set TFT backlight",
+    "unit": "%",
+    "range": [
+      0,
+      100
+    ],
+    "initial": 70
+  },
+  "actions": {
+    "screen": {
+      "label": "Show TFT screen",
+      "unit": "screen index",
+      "range": [
+        0,
+        3
+      ],
+      "initial": 0,
+      "integer": true,
+      "requiresDesign": true
+    },
+    "blank": {
+      "label": "Blank display",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ],
+      "integer": true
+    },
+    "invert": {
+      "label": "Invert display",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ],
+      "integer": true
+    }
+  },
+  "notes": "The action shows the selected status color. Brightness 0 turns off the backlight. Release may also sleep the controller. The display stays connected to its supply."
+}

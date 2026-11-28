@@ -1,0 +1,39 @@
+{
+  "id": "ina219-adafruit",
+  "version": "1.0.0",
+  "name": "Adafruit INA219 Current Monitor",
+  "description": "Bidirectional current, load-side voltage and power with a 0.1 Ω shunt",
+  "category": "Sensor",
+  "interface": "I²C · 0x40",
+  "icon": "activity",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "i2cAddress": 64,
+  "signals": [
+    {"name": "SDA", "mode": "i2c", "voltage": 3.3,
+      "mitigation": "Verify the Adafruit INA219 carrier with its 0.1 Ω R100 shunt and unsoldered address jumpers (0x40). Power logic from 3V3 and share GND. Wire the measured positive supply through VIN+ to VIN- and the load. Confirm the external circuit stays within 0–26 V and ±3.2 A including transients. Keep sensed supply terminals separate from ESP32 GPIO and 3V3.",
+      "confirmationKey": "ina219-adafruit.shunt-and-sense"},
+    {"name": "SCL", "mode": "i2c", "voltage": 3.3}
+  ],
+  "rails": [
+    {"name": "VCC logic", "mode": "power", "rail": "3V3"},
+    {"name": "GND reference", "mode": "ground", "rail": "GND"},
+    {"name": "VIN+ sensed supply", "mode": "power", "rail": "Measured supply +"},
+    {"name": "VIN- to load", "mode": "power", "rail": "Measured load +"}
+  ],
+  "settings": {
+    "shuntMicroOhms": {"label": "Measured shunt resistance (microohms)", "constant": "SHUNT_MICROOHMS", "min": 90000, "max": 110000, "default": 100000},
+    "gainPermille": {"label": "Current calibration gain (per thousand)", "constant": "GAIN_PERMILLE", "min": 900, "max": 1100, "default": 1000}
+  },
+  "metric": {"label": "Measured current", "unit": "A", "range": [-3.2, 3.2]},
+  "metrics": {
+    "voltage": {"label": "Measured load voltage", "unit": "V", "range": [0, 26]},
+    "power": {"label": "Measured load power", "unit": "W", "range": [-83.2, 83.2]},
+    "shunt": {"label": "Measured shunt voltage", "unit": "mV", "range": [-320, 320]}
+  },
+  "action": null,
+  "driver": "driver.inc",
+  "notes": "Current is calculated from the signed shunt voltage and confirmed resistance. Power uses load-side voltage times current. Positive current flows from VIN+ toward VIN-. The measured circuit requires its own source and protection; its load is outside the ESP32 logic-rail budget."
+}

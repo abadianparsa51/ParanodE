@@ -1,0 +1,30 @@
+{
+  "id": "max17048-adafruit",
+  "version": "1.0.0",
+  "name": "Adafruit MAX17048 Fuel Gauge",
+  "description": "Single-cell Li-ion gauge SOC and battery voltage over I²C",
+  "category": "Sensor",
+  "interface": "I²C · 0x36",
+  "icon": "zap",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "i2cAddress": 54,
+  "signals": [
+    {"name": "SDA", "mode": "i2c", "voltage": 3.3,
+      "mitigation": "Verify the Adafruit MAX17048 carrier, 3V3 logic supply, shared ground and pull-ups, and a protected single-cell 3.7 V nominal / 4.2 V full-charge Li-ion or LiPo battery with matching JST polarity. Connect the battery only to its documented battery connector. Keep Bat separate from ESP32 GPIO and 3V3. The gauge draws its operating supply from the cell.",
+      "confirmationKey": "max17048-adafruit.cell-and-logic"},
+    {"name": "SCL", "mode": "i2c", "voltage": 3.3}
+  ],
+  "rails": [
+    {"name": "VIN (logic reference)", "mode": "power", "rail": "3V3"},
+    {"name": "JST battery +", "mode": "power", "rail": "Protected 1S battery +"},
+    {"name": "GND / battery -", "mode": "ground", "rail": "GND"}
+  ],
+  "metric": {"label": "Gauge state of charge", "unit": "%", "range": [0, 100]},
+  "metrics": {"voltage": {"label": "Battery cell voltage", "unit": "V", "range": [0, 5.12]}},
+  "action": null,
+  "driver": "driver.inc",
+  "notes": "SOC is the gauge's ModelGauge estimate. The carrier is powered from the attached cell. The 1 mA board-budget allowance covers logic/pull-up use; cell consumption is outside that rail estimate. A charger and protection are separate circuit components. This profile has no charge-control action."
+}

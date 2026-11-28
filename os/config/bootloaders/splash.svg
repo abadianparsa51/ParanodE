@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#17261f"/>
+  <g fill="none" stroke="#a9cd7f" stroke-width="2" opacity=".25">
+    <path d="M0 488h117l43 43h72l61 61M0 435h79l47 47h84M800 455H672l-47 47h-74l-67 67"/>
+    <path d="M800 516h-85l-52 52h-51l-31 32"/>
+    <circle cx="210" cy="482" r="5"/><circle cx="551" cy="502" r="5"/>
+  </g>
+  <text x="400" y="83" fill="#eff5e3" font-family="sans-serif" font-size="47" font-weight="700" text-anchor="middle">PA OS</text>
+  <text x="400" y="114" fill="#b7cd9c" font-family="sans-serif" font-size="15" text-anchor="middle">Hardware Engineering Operating System</text>
+</svg>

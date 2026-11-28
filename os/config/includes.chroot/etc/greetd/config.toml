@@ -1,0 +1,11 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "agreety --cmd /bin/sh"
+user = "_greetd"
+
+[initial_session]
+command = "/usr/local/bin/pa-os-kiosk"
+user = "paos"
+

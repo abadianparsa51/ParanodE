@@ -1,0 +1,151 @@
+{
+  "id": "pec11r-4215f-s0024",
+  "version": "1.0.0",
+  "category": "Sensor",
+  "icon": "activity",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "driver": "driver.inc",
+  "action": null,
+  "name": "Bourns PEC11R-4215F-S0024 encoder",
+  "description": "24-pulse dry-contact quadrature encoder and push switch",
+  "interface": "Digital \u00b7 quadrature",
+  "headers": [
+    "esp_timer.h"
+  ],
+  "signals": [
+    {
+      "name": "A",
+      "mode": "in",
+      "voltage": 3.3,
+      "mitigation": "Verify Bourns PEC11R-4215F-S0024, 24 pulses/24 detents, A/B/common and independent push contacts. Common and one push terminal go to GND; A, B and SWITCH each require an external 10 kOhm pull-up to 3V3 and the manufacturer recommended contact filtering. No 5V pull-ups. Slow manual rotation only; missed transitions cannot be reconstructed. Position saturates at +/-1000 and resets on boot.",
+      "confirmationKey": "pec11r-4215f-s0024.filter-and-bias"
+    },
+    {
+      "name": "B",
+      "mode": "in",
+      "voltage": 3.3
+    },
+    {
+      "name": "SWITCH",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Encoder position",
+    "unit": "detents",
+    "range": [
+      -1000,
+      1000
+    ]
+  },
+  "metrics": {
+    "delta": {
+      "label": "Encoder change since sample",
+      "unit": "detents",
+      "range": [
+        -1000,
+        1000
+      ]
+    },
+    "clockwise": {
+      "label": "Encoder clockwise event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "counterclockwise": {
+      "label": "Encoder counterclockwise event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "button": {
+      "label": "Encoder button pressed",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "button_press": {
+      "label": "Encoder button press event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "button_long": {
+      "label": "Encoder button long press event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    }
+  },
+  "settings": {
+    "inverted": {
+      "label": "Reverse direction (0 no, 1 yes)",
+      "constant": "INVERTED",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "choices": [
+        0,
+        1
+      ]
+    },
+    "stableUs": {
+      "label": "Stable contact filter (microseconds)",
+      "constant": "STABLE_US",
+      "min": 500,
+      "max": 10000,
+      "default": 1000
+    },
+    "debounceMs": {
+      "label": "Push switch debounce (ms)",
+      "constant": "DEBOUNCE_MS",
+      "min": 5,
+      "max": 200,
+      "default": 25
+    },
+    "longPressMs": {
+      "label": "Push switch long press (ms)",
+      "constant": "LONG_PRESS_MS",
+      "min": 300,
+      "max": 5000,
+      "default": 800
+    },
+    "clickWindowMs": {
+      "label": "Push switch click window (ms)",
+      "constant": "CLICK_WINDOW_MS",
+      "min": 100,
+      "max": 1000,
+      "default": 300
+    }
+  },
+  "notes": "Verify Bourns PEC11R-4215F-S0024, 24 pulses/24 detents, A/B/common and independent push contacts. Common and one push terminal go to GND; A, B and SWITCH each require an external 10 kOhm pull-up to 3V3 and the manufacturer recommended contact filtering. No 5V pull-ups. Slow manual rotation only; missed transitions cannot be reconstructed. Position saturates at +/-1000 and resets on boot.",
+  "bom": [
+    {
+      "name": "Bourns PEC11R-4215F-S0024",
+      "quantity": 1
+    },
+    {
+      "name": "10 kOhm pull-up resistor",
+      "quantity": 3
+    },
+    {
+      "name": "Manufacturer encoder contact filter network",
+      "quantity": 1
+    }
+  ]
+}

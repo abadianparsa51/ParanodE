@@ -1,0 +1,28 @@
+{
+  "id": "ov2640",
+  "name": "OV2640",
+  "description": "Camera module",
+  "category": "Camera",
+  "icon": "camera",
+  "interface": "Ribbon",
+  "voltage": 3.3,
+  "current": 80,
+  "signals": [],
+  "metric": null,
+  "action": {
+    "label": "Capture camera frames",
+    "unit": "",
+    "range": [
+      1,
+      1
+    ],
+    "initial": 1
+  },
+  "notes": "Seat the ribbon in the AI Thinker ESP32-CAM connector with power disconnected.",
+  "external": false,
+  "board": "esp32-cam",
+  "version": "1.0.0",
+  "driver": "driver.inc",
+  "headers": ["esp_camera.h"],
+  "reservedPwm": 2
+}

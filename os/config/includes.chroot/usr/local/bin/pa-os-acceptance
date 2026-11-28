@@ -1,0 +1,96 @@
+import grp
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+API = "http://127.0.0.1:8765"
+NAME = "PA OS isolated VM persistence verification"
+
+
+def fetch(url, data=None):
+    request = Request(url, data=json.dumps(data).encode() if data is not None else None,
+                      headers={"Content-Type": "application/json"})
+    with urlopen(request, timeout=5) as response:
+        return response.read()
+
+
+def api(path, data=None):
+    return json.loads(fetch(f"{API}/api/{path}", data))
+
+
+def wait_for_browser():
+    stop = time.monotonic() + 150
+    while time.monotonic() < stop:
+        try:
+            tabs = json.loads(fetch("http://127.0.0.1:9222/json/list"))
+            if any(tab.get("type") == "page" and tab["url"] == f"{API}/" and "PA OS" in tab["title"]
+                   for tab in tabs):
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(1)
+    raise RuntimeError("The Chromium kiosk did not show the PA OS workspace.")
+
+
+def build_verify(project):
+    started = time.monotonic()
+    job = api("job", {"action": "compile", "project": project})
+    stop = started + 900
+    while time.monotonic() < stop:
+        result = api("job")
+        if result["id"] == job["id"] and result["state"] != "running":
+            for line in result["log"]:
+                print(line)
+            if result["state"] != "complete":
+                raise RuntimeError("The firmware compile job failed without guest networking.")
+            blob = fetch(f"{API}/api/artifact/{result['artifact']}")
+            checksum = hashlib.sha256(blob).hexdigest()
+            if checksum != result["imageRevision"]["sha256"]:
+                raise RuntimeError("The firmware artifact checksum differs from the manifest.")
+            print(f"PAOS-VM offline_compile bytes={len(blob)} sha256={checksum} elapsed={time.monotonic() - started:.3f}s")
+            return
+        time.sleep(1)
+    raise RuntimeError("The firmware compile job did not finish.")
+
+
+def main():
+    boot_mode = "uefi" if Path("/sys/firmware/efi").is_dir() else "bios"
+    if {path.name for path in Path("/sys/class/net").iterdir()} != {"lo"}:
+        raise RuntimeError("The verification guest has a network interface besides loopback.")
+    if grp.getgrnam("dialout").gr_gid not in os.getgroups():
+        raise RuntimeError("The PA OS user is absent from the serial-device group.")
+    if not api("catalog")["boards"]:
+        raise RuntimeError("The PA OS catalog is empty.")
+    wait_for_browser()
+    uptime = Path("/proc/uptime").read_text().split()[0]
+    memory = next(line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
+    print(f"PAOS-VM kiosk mode={boot_mode} uptime={uptime}s {memory}")
+
+    if boot_mode == "bios":
+        project = api("projects/new", {"template": "proximity-led"})
+        project.update(name=NAME, layout={"boardRotation": 180, "modules": {"led": {"x": 20, "y": 40}}})
+        project = api("projects/save", project)
+        build_verify(project)
+        print(f"PAOS-VM saved id={project['id']}")
+    else:
+        project = next((item for item in api("projects") if item["name"] == NAME), None)
+        if not project or not project.get("packageLock") or not project.get("rules"):
+            raise RuntimeError("The BIOS test project, package lock or rules did not survive the reboot.")
+        if project.get("layout", {}).get("boardRotation") != 180:
+            raise RuntimeError("The BIOS test wiring layout did not survive the reboot.")
+        if not api(f"projects/{project['id']}/history"):
+            raise RuntimeError("The saved project history did not survive the reboot.")
+        print(f"PAOS-VM restored id={project['id']}")
+    print(f"PAOS-VM PASS {boot_mode}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"PAOS-VM FAIL {error}", file=sys.stderr)
+        raise

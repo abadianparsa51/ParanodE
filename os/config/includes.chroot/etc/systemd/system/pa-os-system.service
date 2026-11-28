@@ -1,0 +1,30 @@
+[Unit]
+Description=PA OS authenticated host controls
+After=live-config.service NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+User=root
+Group=paos
+WorkingDirectory=/opt/pa-os
+ExecStart=/usr/bin/python3 /opt/pa-os/engine/host_control.py --serve
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=pa-os-system
+RuntimeDirectoryMode=0750
+StateDirectory=pa-os-system
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/run/pa-os-system /var/lib/pa-os-system
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+[Unit]
+Description=PA OS Core
+After=live-config.service systemd-modules-load.service
+
+[Service]
+Type=exec
+User=paos
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/pa-os
+Environment=PAOS_LIVE=1
+Environment=PAOS_OFFLINE=1
+Environment=PAOS_DATA=/home/paos/.local/share/pa-os
+Environment=PLATFORMIO_CORE_DIR=/home/paos/.cache/pa-os/platformio
+Environment=PLATFORMIO_SETTING_ENABLE_TELEMETRY=no
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/local/bin/pa-os-toolchain-cache
+ExecStart=/opt/pa-os/venv/bin/python -m engine.server
+ExecStartPost=/opt/pa-os/venv/bin/python /usr/local/bin/pa-os-wait
+Restart=on-failure
+RestartSec=4
+TimeoutStartSec=60
+TimeoutStopSec=25
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/paos
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost
+DevicePolicy=closed
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw

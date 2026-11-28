@@ -1,0 +1,96 @@
+{
+  "id": "voltage-divider",
+  "version": "1.0.0",
+  "name": "Protected DC voltage divider",
+  "description": "Calibrated ADC1 DC voltage through a confirmed external resistor divider",
+  "category": "Sensor",
+  "interface": "Analog \u00b7 ADC1",
+  "icon": "activity",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "signals": [
+    {
+      "name": "SENSE",
+      "mode": "adc",
+      "voltage": 3.3,
+      "mitigation": "Measure both resistors and verify their tolerance, source maximum including transients, common ground and independent input protection. Connect source positive through the upper resistor to SENSE, lower resistor from SENSE to GND. The worst-case ADC voltage must stay below 3.0 V. Never connect the measured source directly to GPIO. Confirm resistor voltage and power ratings.",
+      "confirmationKey": "voltage-divider.protection"
+    }
+  ],
+  "rails": [
+    {
+      "name": "Measured negative / lower resistor",
+      "mode": "ground",
+      "rail": "GND"
+    },
+    {
+      "name": "Upper resistor input",
+      "mode": "power",
+      "rail": "Protected measured DC +"
+    }
+  ],
+  "settings": {
+    "upperOhms": {
+      "label": "Upper resistor (ohms)",
+      "constant": "UPPER_OHMS",
+      "min": 1000,
+      "max": 1000000,
+      "default": 100000
+    },
+    "lowerOhms": {
+      "label": "Lower resistor (ohms)",
+      "constant": "LOWER_OHMS",
+      "min": 1000,
+      "max": 100000,
+      "default": 10000
+    },
+    "tolerancePermille": {
+      "label": "Resistor tolerance (per thousand)",
+      "constant": "TOLERANCE_PERMILLE",
+      "min": 1,
+      "max": 100,
+      "default": 10
+    },
+    "maximumMv": {
+      "label": "Maximum source including transients (mV)",
+      "constant": "MAXIMUM_MV",
+      "min": 1,
+      "max": 60000,
+      "default": 24000
+    },
+    "gainPermille": {
+      "label": "Calibration gain (per thousand)",
+      "constant": "GAIN_PERMILLE",
+      "min": 900,
+      "max": 1100,
+      "default": 1000
+    }
+  },
+  "metric": {
+    "label": "Measured DC voltage",
+    "unit": "V",
+    "range": [
+      0,
+      60
+    ]
+  },
+  "action": null,
+  "driver": "driver.inc",
+  "bom": [
+    {
+      "name": "Measured upper divider resistor",
+      "quantity": 1
+    },
+    {
+      "name": "Measured lower divider resistor",
+      "quantity": 1
+    },
+    {
+      "name": "Independent ADC input protection",
+      "quantity": 1
+    }
+  ],
+  "notes": "Positive DC only, maximum 60 V declared input. ADC saturation and out-of-range readings are unavailable. ADC calibration does not replace a meter or validate physical protection."
+}

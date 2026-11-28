@@ -1,0 +1,31 @@
+{
+  "id": "tcrt5000",
+  "name": "TCRT5000",
+  "description": "Reflective IR sensor module",
+  "category": "Sensor",
+  "icon": "scan-line",
+  "interface": "Digital",
+  "voltage": 3.3,
+  "current": 40,
+  "signals": [
+    {
+      "name": "DO",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Reflection",
+    "unit": "",
+    "range": [
+      0,
+      1
+    ]
+  },
+  "action": null,
+  "notes": "Use a 3.3 V-compatible digital comparator breakout and set its threshold on the module. This profile expects an active-low digital output.",
+  "external": false,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

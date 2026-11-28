@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+umask 077
+
+core=${PLATFORMIO_CORE_DIR:?Set the platform toolchain cache path.}
+seed=/opt/pa-os/toolchain
+lock="$seed/paos-offline-lock.json"
+test -s "$lock" || { echo "PA OS offline package lock is missing." >&2; exit 1; }
+mkdir -p "${PAOS_DATA:?Set the PA OS data path.}" "$core"
+
+# Reconcile this dedicated cache with the image even after a new USB release.
+# The parent directories are writable for PlatformIO's per-manager lockfiles.
+for folder in packages platforms; do
+    test -d "$seed/$folder" || { echo "PA OS offline package directory $folder is missing." >&2; exit 1; }
+    mkdir -p "$core/$folder"
+    for entry in "$core/$folder/"*; do
+        name=${entry##*/}
+        if [ -L "$entry" ] && [ ! -e "$seed/$folder/$name" ]; then
+            unlink "$entry"
+        fi
+    done
+    for entry in "$seed/$folder/"*; do
+        [ -d "$entry" ] || continue
+        link="$core/$folder/${entry##*/}"
+        if [ ! -L "$link" ] && [ -e "$link" ]; then
+            echo "Unrecognized entry in the PA OS offline cache: $link" >&2
+            exit 1
+        fi
+        [ "$(readlink "$link" 2>/dev/null || true)" = "$entry" ] || ln -sfnT "$entry" "$link"
+    done
+done
+ln -sfnT "$lock" "$core/paos-offline-lock.json"

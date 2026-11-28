@@ -1,0 +1,268 @@
+[
+  {
+    "id": "proximity-led",
+    "name": "Proximity LED",
+    "description": "Light a low-voltage LED when an object comes within 30 cm.",
+    "icon": "zap",
+    "board": "esp32-devkit",
+    "modules": [
+      "hc-sr04",
+      "led"
+    ],
+    "rules": [
+      {
+        "source": "hc-sr04",
+        "op": "lt",
+        "threshold": 30,
+        "target": "led",
+        "value": 1,
+        "holdMs": 1000
+      }
+    ]
+  },
+  {
+    "id": "radar",
+    "name": "Smart Radar",
+    "description": "Sweep a servo and capture camera frames when an object comes into range.",
+    "icon": "radar",
+    "board": "esp32-cam",
+    "modules": [
+      "hc-sr04",
+      "sg90",
+      "ov2640"
+    ],
+    "wiring": {
+      "sg90.PWM": 15
+    },
+    "rules": [
+      {
+        "source": "hc-sr04",
+        "op": "lt",
+        "threshold": 30,
+        "target": "sg90",
+        "value": 180,
+        "holdMs": 10000
+      },
+      {
+        "source": "hc-sr04",
+        "op": "lt",
+        "threshold": 30,
+        "target": "ov2640",
+        "value": 1,
+        "holdMs": 10000
+      }
+    ]
+  },
+  {
+    "id": "energy",
+    "name": "Energy Saver",
+    "description": "Switch a relay on while motion is present.",
+    "icon": "zap",
+    "board": "esp32-devkit",
+    "modules": [
+      "hc-sr505",
+      "jqc-3ff"
+    ],
+    "rules": [
+      {
+        "source": "hc-sr505",
+        "op": "gte",
+        "threshold": 1,
+        "target": "jqc-3ff",
+        "value": 1,
+        "holdMs": 10000
+      }
+    ]
+  },
+  {
+    "id": "security",
+    "name": "Security Monitor",
+    "description": "Capture camera frames when motion is detected.",
+    "icon": "shield",
+    "board": "esp32-cam",
+    "modules": [
+      "hc-sr505",
+      "ov2640"
+    ],
+    "rules": [
+      {
+        "source": "hc-sr505",
+        "op": "gte",
+        "threshold": 1,
+        "target": "ov2640",
+        "value": 1,
+        "holdMs": 10000
+      }
+    ]
+  },
+  {
+    "id": "distance",
+    "name": "Distance Controller",
+    "description": "Control a relay from an ultrasonic distance reading.",
+    "icon": "scan-line",
+    "board": "esp32-devkit",
+    "modules": [
+      "hc-sr04",
+      "jqc-3ff"
+    ],
+    "rules": [
+      {
+        "source": "hc-sr04",
+        "op": "lt",
+        "threshold": 50,
+        "target": "jqc-3ff",
+        "value": 1,
+        "holdMs": 1000
+      }
+    ]
+  },
+  {
+    "id": "button-knob-led",
+    "name": "Button and Knob LED",
+    "description": "Press the button with the knob above 50% to turn on the LED.",
+    "icon": "zap",
+    "board": "esp32-devkit",
+    "modules": [
+      "tactile-button",
+      "potentiometer-b10k",
+      "led"
+    ],
+    "rules": [
+      {
+        "composer": {
+          "where": {
+            "id": "button-knob-where",
+            "kind": "and",
+            "children": [
+              {
+                "id": "button-knob-pressed",
+                "kind": "comparison",
+                "source": "tactile-button",
+                "op": "gte",
+                "threshold": 1
+              },
+              {
+                "id": "button-knob-position",
+                "kind": "comparison",
+                "source": "potentiometer-b10k",
+                "op": "gte",
+                "threshold": 50
+              }
+            ]
+          },
+          "actions": [
+            {
+              "id": "button-knob-led",
+              "target": "led",
+              "value": 1,
+              "delayMs": 0
+            }
+          ],
+          "actionMode": "parallel",
+          "release": {
+            "mode": "immediate",
+            "ms": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "description": "Display GPS position, speed, satellites and fix validity on the ST7735R.",
+    "board": "esp32-devkit",
+    "rules": [
+      {
+        "threshold": 0,
+        "op": "gte",
+        "target": "st7735r-adafruit-358",
+        "value": 70,
+        "holdMs": 1000,
+        "source": "neo-6m.fix"
+      }
+    ],
+    "name": "Smart GPS Display",
+    "icon": "radar",
+    "modules": [
+      "neo-6m",
+      "st7735r-adafruit-358"
+    ],
+    "displayDesigns": {
+      "st7735r-adafruit-358": {
+        "active": 0,
+        "screens": [
+          {
+            "widgets": [
+              {
+                "scale": 1,
+                "x": 4,
+                "y": 4,
+                "text": "GPS STATUS",
+                "type": "text",
+                "color": "#ffffff",
+                "id": "gps-title"
+              },
+              {
+                "scale": 1,
+                "source": "neo-6m.latitude",
+                "type": "metric",
+                "y": 20,
+                "decimals": 6,
+                "text": "LAT:",
+                "color": "#a6e080",
+                "x": 4,
+                "id": "gps-latitude"
+              },
+              {
+                "scale": 1,
+                "source": "neo-6m.longitude",
+                "type": "metric",
+                "y": 40,
+                "decimals": 6,
+                "text": "LON:",
+                "color": "#a6e080",
+                "x": 4,
+                "id": "gps-longitude"
+              },
+              {
+                "scale": 1,
+                "source": "neo-6m.satellites",
+                "type": "metric",
+                "y": 60,
+                "decimals": 0,
+                "text": "SAT:",
+                "color": "#a6e080",
+                "x": 4,
+                "id": "gps-satellites"
+              },
+              {
+                "scale": 1,
+                "source": "neo-6m.fix",
+                "type": "metric",
+                "y": 80,
+                "decimals": 0,
+                "text": "FIX:",
+                "color": "#a6e080",
+                "x": 4,
+                "id": "gps-fix"
+              },
+              {
+                "scale": 1,
+                "source": "neo-6m",
+                "type": "metric",
+                "y": 100,
+                "decimals": 2,
+                "text": "M/S:",
+                "color": "#a6e080",
+                "x": 4,
+                "id": "gps-speed"
+              }
+            ],
+            "name": "GPS Status",
+            "background": "#101820"
+          }
+        ]
+      }
+    },
+    "id": "smart-gps-display"
+  }
+]

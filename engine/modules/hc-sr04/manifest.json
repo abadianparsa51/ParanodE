@@ -1,0 +1,41 @@
+{
+  "id": "hc-sr04",
+  "name": "HC-SR04",
+  "description": "Ultrasonic distance sensor",
+  "category": "Sensor",
+  "icon": "radar",
+  "interface": "Digital",
+  "voltage": 5,
+  "current": 15,
+  "signals": [
+    {
+      "name": "TRIG",
+      "mode": "out",
+      "voltage": 3.3
+    },
+    {
+      "name": "ECHO",
+      "mode": "in",
+      "voltage": 5,
+      "mitigation": "Use a resistor divider on ECHO. Place 1 kΩ from ECHO to the GPIO node and 1.5 kΩ from the node to common ground.",
+      "confirmationKey": "hc-sr04.ECHO.divider-v2",
+      "adapter": "ECHO resistor divider"
+    }
+  ],
+  "metric": {
+    "label": "Distance",
+    "unit": "cm",
+    "range": [
+      2,
+      400
+    ]
+  },
+  "action": null,
+  "notes": "5 V power. Connect all grounds together. Confirm the module accepts a 3.3 V TRIG signal.",
+  "bom": [{"name": "HC-SR04", "quantity": 1}, {"name": "1 kΩ resistor", "quantity": 1},
+    {"name": "1.5 kΩ resistor", "quantity": 1}],
+  "external": false,
+  "board": null,
+  "version": "1.1.0",
+  "driver": "driver.inc"
+}

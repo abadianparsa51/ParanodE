@@ -1,0 +1,36 @@
+{
+  "id": "adxl345",
+  "name": "ADXL345",
+  "description": "Three-axis accelerometer",
+  "category": "Sensor",
+  "icon": "move-3d",
+  "interface": "I²C",
+  "voltage": 3.3,
+  "current": 5,
+  "signals": [
+    {
+      "name": "SDA",
+      "mode": "i2c",
+      "voltage": 3.3
+    },
+    {
+      "name": "SCL",
+      "mode": "i2c",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Acceleration",
+    "unit": "g",
+    "range": [
+      0,
+      4
+    ]
+  },
+  "action": null,
+  "notes": "Use 3.3 V I²C pull-ups, tie CS high and SDO low (address 0x53).",
+  "external": false,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

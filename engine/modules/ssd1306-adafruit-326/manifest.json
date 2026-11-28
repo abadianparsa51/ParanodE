@@ -1,0 +1,70 @@
+{
+  "id": "ssd1306-adafruit-326",
+  "version": "1.1.0",
+  "name": "Adafruit 326 SSD1306 OLED (QT)",
+  "description": "128 \u00d7 64 I\u00b2C monochrome status panel with contrast control and sleep on release",
+  "category": "Actuator",
+  "interface": "I\u00b2C \u00b7 0x3D",
+  "icon": "scan-line",
+  "voltage": 3.3,
+  "current": 30,
+  "external": false,
+  "board": null,
+  "i2cAddress": 61,
+  "signals": [
+    {
+      "name": "SDA",
+      "mode": "i2c",
+      "voltage": 3.3,
+      "mitigation": "Verify Adafruit product 326 STEMMA QT revision (August 2020 or later), SSD1306 128 \u00d7 64, auto-reset, I2C mode and address 0x3D. Power VIN and pull-ups from 3V3, share ground. Older boards requiring external reset and SH1106 panels are unsupported.",
+      "confirmationKey": "ssd1306-adafruit-326.qt-revision"
+    },
+    {
+      "name": "SCL",
+      "mode": "i2c",
+      "voltage": 3.3
+    }
+  ],
+  "metric": null,
+  "action": {
+    "label": "OLED contrast",
+    "unit": "%",
+    "range": [
+      0,
+      100
+    ]
+  },
+  "driver": "driver.inc",
+  "notes": "Renders a fixed border/status pattern. Contrast zero blanks the panel; RELEASE sleeps it. Display Designer currently targets ST7735R.",
+  "actions": {
+    "blank": {
+      "label": "Blank display",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ],
+      "integer": true
+    },
+    "invert": {
+      "label": "Invert display",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ],
+      "integer": true
+    },
+    "screen": {
+      "label": "Show OLED screen",
+      "unit": "screen index",
+      "range": [
+        0,
+        3
+      ],
+      "initial": 0,
+      "integer": true,
+      "requiresDesign": true
+    }
+  }
+}

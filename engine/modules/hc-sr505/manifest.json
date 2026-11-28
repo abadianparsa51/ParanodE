@@ -1,0 +1,31 @@
+{
+  "id": "hc-sr505",
+  "name": "HC-SR505",
+  "description": "PIR motion sensor",
+  "category": "Sensor",
+  "icon": "activity",
+  "interface": "Digital",
+  "voltage": 5,
+  "current": 2,
+  "signals": [
+    {
+      "name": "OUT",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Motion",
+    "unit": "",
+    "range": [
+      0,
+      1
+    ]
+  },
+  "action": null,
+  "notes": "Allow the PIR to stabilize after power-up.",
+  "external": false,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

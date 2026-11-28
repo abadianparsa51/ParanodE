@@ -1,0 +1,31 @@
+{
+  "id": "sw18010p",
+  "name": "SW18010P",
+  "description": "Digital vibration module",
+  "category": "Sensor",
+  "icon": "audio-lines",
+  "interface": "Digital",
+  "voltage": 3.3,
+  "current": 20,
+  "signals": [
+    {
+      "name": "DO",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Vibration",
+    "unit": "",
+    "range": [
+      0,
+      1
+    ]
+  },
+  "action": null,
+  "notes": "Use a 3.3 V-compatible digital breakout. A bare switch needs its own bias circuit. This profile expects an active-low comparator output.",
+  "external": false,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

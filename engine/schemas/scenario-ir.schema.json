@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PA OS typed Scenario IR v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "sample_ms",
+    "rules"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "sample_ms": {
+      "type": "integer",
+      "minimum": 80,
+      "maximum": 5000
+    },
+    "offsets": {
+      "type": "object",
+      "additionalProperties": {"type": "number", "minimum": -100, "maximum": 100}
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": [
+          "visual_index",
+          "condition",
+          "action",
+          "release_ms"
+        ],
+        "properties": {
+          "visual_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "release_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600000
+          },
+          "condition": {
+            "type": "object",
+            "required": [
+              "sensor",
+              "operator",
+              "threshold"
+            ],
+            "properties": {
+              "sensor": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9_]*)?$"
+              },
+              "operator": {
+                "enum": [
+                  "lt",
+                  "gte"
+                ]
+              },
+              "threshold": {
+                "type": "number"
+              }
+            }
+          },
+          "action": {
+            "type": "object",
+            "required": [
+              "actuator",
+              "value"
+            ],
+            "properties": {
+              "actuator": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9_]*)?$"
+              },
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

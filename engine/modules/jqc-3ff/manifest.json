@@ -1,0 +1,33 @@
+{
+  "id": "jqc-3ff",
+  "name": "JQC-3FF Relay",
+  "description": "One-channel relay module",
+  "category": "Actuator",
+  "icon": "zap",
+  "interface": "Digital",
+  "voltage": 5,
+  "current": 90,
+  "signals": [
+    {
+      "name": "IN",
+      "mode": "out",
+      "voltage": 5,
+      "mitigation": "Use a 3.3 V-compatible, active-high driver interface with an inactive state at reset."
+    }
+  ],
+  "metric": null,
+  "action": {
+    "label": "Switch relay on",
+    "unit": "",
+    "range": [
+      1,
+      1
+    ],
+    "initial": 1
+  },
+  "notes": "Use an active-high driver module with flyback protection and external 5 V power. This profile controls the low-voltage input.",
+  "external": true,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

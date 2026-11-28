@@ -1,0 +1,131 @@
+<div class="composer-stages">
+  <section class="composer-zone where-zone" aria-label="WHERE conditions" [class.drop-allowed]="allowed('where')"
+    [class.drop-incompatible]="dragging() && !allowed('where')" (dragover)="over($event)"
+    (drop)="dropCondition($event, 'where', composer().where)">
+    <h4>WHERE</h4>
+    <ng-container [ngTemplateOutlet]="condition" [ngTemplateOutletContext]="{$implicit: composer().where, zone: 'where'}" />
+  </section>
+
+  <section class="composer-zone then-zone" aria-label="THEN actions" [class.drop-allowed]="allowed('then')"
+    [class.drop-incompatible]="dragging() && !allowed('then')" (dragover)="over($event)" (drop)="dropAction($event)">
+    <h4>THEN</h4>
+    <label>Execution
+      <select [ngModel]="composer().actionMode" (ngModelChange)="emit({actionMode: $event})">
+        <option value="parallel">Parallel</option><option value="sequence">Sequence</option>
+      </select>
+    </label>
+    @for (step of composer().actions; track step.id; let index = $index) {
+      <div class="composer-block" (dragover)="over($event)" (drop)="dropAction($event, index)">
+        <div class="block-toolbar">
+          <span class="drag-handle" draggable="true" [attr.aria-label]="'Drag action ' + (index + 1)"
+            (dragstart)="start($event, {kind: 'action-node', rule: ruleId(), node: step})" (dragend)="dragState.emit(null)">⋮⋮</span>
+          <strong>Action {{ index + 1 }}</strong>
+          <button class="block-control" title="Move action up" aria-label="Move action up" [disabled]="index === 0" (click)="moveAction(index, index - 1)">↑</button>
+          <button class="block-control" title="Move action down" aria-label="Move action down" [disabled]="index + 1 === composer().actions.length" (click)="moveAction(index, index + 1)">↓</button>
+          <button class="block-control" title="Duplicate action" aria-label="Duplicate action" [disabled]="composer().actions.length >= 6" (click)="duplicateAction(index)">⧉</button>
+          <button class="block-control" title="Remove action" aria-label="Remove action" (click)="deleteAction(index)">×</button>
+        </div>
+        <label>Actuator
+          <select [ngModel]="step.target" (ngModelChange)="updateAction(index, {target: $event, value: actuator($event)?.action?.initial ?? 1})">
+            @if (!actuator(step.target)) { <option [value]="step.target">Unavailable · {{ step.target }}</option> }
+            @for (item of actuators(); track item.id) { <option [value]="item.id">{{ item.action.label }}</option> }
+          </select>
+        </label>
+        @if (actuator(step.target); as item) {
+          @if (item.action.selectOptions; as options) {
+            <label>Screen<select [ngModel]="step.value" (ngModelChange)="updateAction(index, {value: $event})">
+              @for (option of options; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+            </select></label>
+          } @else if (item.action.range[0] !== item.action.range[1]) {
+            <label>Value {{ item.action.unit }}<input type="number" [min]="item.action.range[0]" [max]="item.action.range[1]"
+              [step]="item.action.integer ? 1 : 'any'" [ngModel]="step.value" (ngModelChange)="updateAction(index, {value: $event})"></label>
+          }
+        }
+        <label>{{ composer().actionMode === 'sequence' ? 'Delay after previous start (ms)' : 'Delay from rule start (ms)' }}
+          <input type="number" min="0" max="600000" [ngModel]="step.delayMs" (ngModelChange)="updateAction(index, {delayMs: $event})">
+        </label>
+      </div>
+    }
+    @if (actuators().length && composer().actions.length < 6) {
+      <label>Add action
+        <select #addAction (change)="appendAction(addAction.value); addAction.value = ''">
+          <option value="">Choose or drop an actuator</option>
+          @for (item of actuators(); track item.id) { <option [value]="item.id">{{ item.action.label }}</option> }
+        </select>
+      </label>
+    }
+  </section>
+
+  <section class="composer-zone release-zone" aria-label="RELEASE behavior" [class.drop-allowed]="allowed('release')"
+    [class.drop-incompatible]="dragging() && !allowed('release')" (dragover)="over($event)" (drop)="dropRelease($event)">
+    <h4>RELEASE</h4>
+    <span class="drag-handle" draggable="true" aria-label="Drag release behavior"
+      (dragstart)="start($event, {kind: 'release-node', rule: ruleId(), node: composer().release})" (dragend)="dragState.emit(null)">⋮⋮</span>
+    <label>Release behavior
+      <select [ngModel]="composer().release.mode" (ngModelChange)="setRelease($event)">
+        @for (option of releases; track option.mode) { <option [value]="option.mode">{{ option.label }}</option> }
+      </select>
+    </label>
+    @if (composer().release.mode === 'condition') {
+      @if (composer().release.when; as stop) {
+        <ng-container [ngTemplateOutlet]="condition" [ngTemplateOutletContext]="{$implicit: stop, zone: 'stop'}" />
+      }
+    } @else if (composer().release.mode !== 'immediate') {
+      <div class="field-pair">
+        <label>{{ composer().release.mode === 'inactivity' ? 'Inactivity' : 'Duration' }}
+          <input type="number" min="0" step="any" [ngModel]="composer().release.ms / (composer().release.unit === 's' ? 1000 : 1)"
+            (ngModelChange)="releaseTime($event)">
+        </label>
+        <label>Unit<select [ngModel]="composer().release.unit ?? 'ms'" (ngModelChange)="releaseUnit($event)">
+          <option value="ms">ms</option><option value="s">seconds</option>
+        </select></label>
+      </div>
+    }
+  </section>
+</div>
+@if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+
+<ng-template #condition let-node let-zone="zone" let-group="group" let-index="index">
+  <div class="composer-block condition-block" [attr.data-condition]="node.id"
+    (dragover)="over($event)" (drop)="dropCondition($event, zone, node, group, index)">
+    <div class="block-toolbar">
+      <span class="drag-handle" draggable="true" aria-label="Drag condition"
+        (dragstart)="start($event, {kind: 'condition-node', rule: ruleId(), node: node})" (dragend)="dragState.emit(null)">⋮⋮</span>
+      <strong>{{ node.kind === 'comparison' ? 'Condition' : node.kind.toUpperCase() }}</strong>
+      @if (group) {
+        <button class="block-control" title="Move condition up" aria-label="Move condition up" [disabled]="index === 0" (click)="moveChild(zone, group, index, index - 1)">↑</button>
+        <button class="block-control" title="Move condition down" aria-label="Move condition down" [disabled]="index + 1 === group.children.length" (click)="moveChild(zone, group, index, index + 1)">↓</button>
+        <button class="block-control" title="Duplicate condition" aria-label="Duplicate condition" [disabled]="group.kind === 'not' || group.children.length >= 8" (click)="duplicateChild(zone, group, index)">⧉</button>
+        <button class="block-control" title="Remove condition" aria-label="Remove condition" [disabled]="group.children.length <= 1" (click)="deleteChild(zone, group, index)">×</button>
+      }
+    </div>
+    @if (node.kind === 'comparison') {
+      <label>Sensor
+        <select [ngModel]="node.source" (ngModelChange)="changeSensor(zone, node, $event)">
+          @if (!sensor(node.source)) { <option [value]="node.source">Unavailable · {{ node.source }}</option> }
+          @for (item of sensors(); track item.id) { <option [value]="item.id">{{ item.name }} · {{ item.metric.label }}</option> }
+        </select>
+      </label>
+      <div class="field-pair">
+        <label>Comparison<select [ngModel]="node.op" (ngModelChange)="editComparison(zone, node, {op: $event})">
+          <option value="lt">Less than</option><option value="gte">At least</option>
+        </select></label>
+        <label>Threshold {{ sensor(node.source)?.metric?.unit }}
+          <input type="number" step="any" [ngModel]="node.threshold" (ngModelChange)="editComparison(zone, node, {threshold: $event})">
+        </label>
+      </div>
+    } @else {
+      @for (child of node.children; track child.id; let position = $index) {
+        <ng-container [ngTemplateOutlet]="condition" [ngTemplateOutletContext]="{$implicit: child, zone: zone, group: node, index: position}" />
+      }
+      @if (node.kind !== 'not') {
+        <button class="button neutral" (click)="addCondition(zone, node)" [disabled]="!sensors().length || node.children.length >= 8">Add condition</button>
+      }
+    }
+    <label class="wrap-condition">Wrap in
+      <select #groupType (change)="wrap(zone, node, $any(groupType.value)); groupType.value = ''">
+        <option value="">Choose a Boolean group</option><option value="and">AND</option><option value="or">OR</option><option value="not">NOT</option>
+      </select>
+    </label>
+  </div>
+</ng-template>

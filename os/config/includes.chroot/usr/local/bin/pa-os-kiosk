@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+umask 077
+profile="$XDG_CACHE_HOME/pa-os/chromium"
+mkdir -p "$profile"
+
+url=http://127.0.0.1:8765
+if grep -qw 'paos.recovery=1' /proc/cmdline; then
+    url="$url/#system"
+fi
+
+if systemd-detect-virt --vm --quiet && grep -qx PAOS-acceptance /sys/class/dmi/id/product_name 2>/dev/null; then
+    # Only the isolated acceptance VM exposes Chromium's localhost test socket.
+    set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
+fi
+exec dbus-run-session -- cage -- chromium --ozone-platform=wayland --kiosk \
+    --no-first-run --disable-component-update --no-default-browser-check \
+    --user-data-dir="$profile" "$@" "$url"

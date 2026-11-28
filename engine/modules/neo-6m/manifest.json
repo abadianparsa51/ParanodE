@@ -1,0 +1,245 @@
+{
+  "id": "neo-6m",
+  "name": "NEO-6M / NEO-6MV2 GPS",
+  "description": "UART/NMEA GPS receiver with RMC and GGA telemetry",
+  "category": "Sensor",
+  "interface": "UART",
+  "icon": "radar",
+  "voltage": 3.3,
+  "current": 75,
+  "external": false,
+  "board": null,
+  "signals": [
+    {
+      "name": "TX",
+      "mode": "uart",
+      "voltage": 3.3,
+      "mitigation": "Verify the exact carrier pin labels, 3.3 V VCC support and a 3.3 V-safe UART TX output. Connect GPS TX to the assigned ESP32 receive GPIO and share ground. Leave GPS RX unused.",
+      "confirmationKey": "neo-6m.uart-3v3"
+    }
+  ],
+  "metric": {
+    "label": "GPS ground speed",
+    "unit": "m/s",
+    "range": [
+      0,
+      500
+    ]
+  },
+  "action": null,
+  "settings": {
+    "baud": {
+      "label": "GPS UART baud",
+      "constant": "GPS_BAUD",
+      "min": 4800,
+      "max": 115200,
+      "default": 9600,
+      "choices": [
+        4800,
+        9600,
+        19200,
+        38400,
+        57600,
+        115200
+      ]
+    },
+    "geofenceEnabled": {
+      "min": 0,
+      "label": "Enable geofence (0 no, 1 yes)",
+      "choices": [
+        0,
+        1
+      ],
+      "constant": "GEOFENCE_ENABLED",
+      "max": 1,
+      "default": 0
+    },
+    "geofenceLatitude": {
+      "min": -90000000,
+      "label": "Geofence latitude (millionths of a degree)",
+      "default": 0,
+      "constant": "GEOFENCE_LAT",
+      "max": 90000000
+    },
+    "geofenceLongitude": {
+      "min": -180000000,
+      "label": "Geofence longitude (millionths of a degree)",
+      "default": 0,
+      "constant": "GEOFENCE_LON",
+      "max": 180000000
+    },
+    "geofenceRadius": {
+      "min": 1,
+      "label": "Geofence radius (metres)",
+      "default": 100,
+      "constant": "GEOFENCE_RADIUS",
+      "max": 1000000
+    },
+    "movementSpeedCms": {
+      "label": "Moving threshold (cm/s)",
+      "constant": "MOVEMENT_SPEED_CMS",
+      "min": 1,
+      "max": 50000,
+      "default": 50
+    },
+    "distanceStepM": {
+      "label": "Distance event interval (m)",
+      "constant": "DISTANCE_STEP_M",
+      "min": 1,
+      "max": 1000000,
+      "default": 100
+    },
+    "distanceNoiseCm": {
+      "label": "Minimum position step (cm)",
+      "constant": "DISTANCE_NOISE_CM",
+      "min": 0,
+      "max": 10000,
+      "default": 300
+    }
+  },
+  "notes": "For documented 3.3 V carriers with 3.3 V-safe UART output. The board budget includes a 75 mA allowance. Configure the receiver to output RMC at the selected baud before use.",
+  "version": "1.4.0",
+  "reservedUart": 1,
+  "headers": [
+    "driver/uart.h"
+  ],
+  "driver": "driver.inc",
+  "metrics": {
+    "latitude": {
+      "range": [
+        -90,
+        90
+      ],
+      "label": "GPS latitude",
+      "unit": "\u00b0"
+    },
+    "longitude": {
+      "range": [
+        -180,
+        180
+      ],
+      "label": "GPS longitude",
+      "unit": "\u00b0"
+    },
+    "altitude": {
+      "range": [
+        -20000,
+        100000
+      ],
+      "label": "GPS altitude",
+      "unit": "m"
+    },
+    "heading": {
+      "range": [
+        0,
+        360
+      ],
+      "label": "GPS heading",
+      "unit": "\u00b0"
+    },
+    "satellites": {
+      "range": [
+        0,
+        99
+      ],
+      "label": "GPS satellites",
+      "unit": ""
+    },
+    "hdop": {
+      "range": [
+        0,
+        999
+      ],
+      "label": "GPS HDOP",
+      "unit": ""
+    },
+    "quality": {
+      "range": [
+        0,
+        8
+      ],
+      "label": "GPS fix quality",
+      "unit": ""
+    },
+    "fix": {
+      "range": [
+        0,
+        1
+      ],
+      "label": "GPS valid fix",
+      "unit": ""
+    },
+    "utc": {
+      "range": [
+        0,
+        86399
+      ],
+      "label": "GPS UTC seconds",
+      "unit": "s"
+    },
+    "geofence": {
+      "unit": "",
+      "label": "GPS inside geofence",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "fix_acquired": {
+      "unit": "",
+      "label": "GPS fix acquired event",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "fix_lost": {
+      "unit": "",
+      "label": "GPS fix lost event",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "moving": {
+      "label": "GPS moving",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "movement_started": {
+      "label": "GPS movement started event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "movement_stopped": {
+      "label": "GPS movement stopped event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "distance": {
+      "label": "GPS accumulated sampled distance",
+      "unit": "m",
+      "range": [
+        0,
+        1000000
+      ]
+    },
+    "distance_event": {
+      "label": "GPS distance interval event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    }
+  }
+}

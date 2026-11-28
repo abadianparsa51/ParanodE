@@ -1,0 +1,107 @@
+<section class="panel settings-panel">
+  <div class="panel-head"><div><h2>Display Designer</h2><p>{{ panelName }}</p></div></div>
+  <div class="designer-controls">
+    <label>Screen<select [ngModel]="current.active" (ngModelChange)="activate($event)">
+      @for (screen of current.screens; track $index; let index = $index) { <option [ngValue]="index">{{ screen.name }}</option> }
+    </select></label>
+    <button class="button neutral" (click)="addScreen()" [disabled]="current.screens.length >= 4">Add screen</button>
+    <button class="button neutral" (click)="removeScreen()" [disabled]="current.screens.length <= 1">Delete screen</button>
+  </div>
+  <label><input type="checkbox" [ngModel]="live()" (ngModelChange)="live.set($event)">Live preview</label>
+  @if(live()){<p role="status">{{liveMatched() ? 'Live runtime values' : 'Matching runtime unavailable'}}; missing or stale readings show ?.</p>}
+  <div class="designer-layout">
+    <div>
+      <div class="designer-controls">
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'text')" (click)="addWidget('text')">Text widget</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'metric')" (click)="addWidget('metric')"
+          [disabled]="!sources().length">Sensor widget</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'battery')" (click)="addIcon('battery')">Battery icon</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'location')" (click)="addIcon('location')">Location icon</button>
+        <button class="button neutral" (click)="addWidget('rect')">Rectangle widget</button>
+        <button class="button neutral" (click)="addWidget('line')">Line widget</button>
+        <button class="button neutral" (click)="addWidget('ellipse')">Ellipse widget</button>
+        <button class="button neutral" (click)="addWidget('bar')" [disabled]="!sources().length">Gauge bar widget</button>
+        <label>Image format<select [(ngModel)]="imageFormat">
+          <option value="rgb565">Color RGB565</option><option value="mono">Monochrome</option>
+        </select></label>
+        <label>Import image<input type="file" accept="image/png,image/jpeg,image/webp" (change)="importImage($event)"></label>
+      </div>
+      @if (importError()) { <p role="alert" class="message error">{{ importError() }}</p> }
+      <svg #canvas [attr.viewBox]="'0 0 128 ' + panelHeight" aria-label="Display layout preview" role="group"
+        (dragover)="over($event)" (drop)="drop($event)">
+        <rect width="128" [attr.height]="panelHeight" [attr.fill]="screen.background" />
+        @for (widget of screen.widgets; track widget.id) {
+          <g cdkDrag (cdkDragEnded)="move($event, widget)" (click)="selected.set(widget.id)"
+            tabindex="0" role="button" [attr.aria-label]="'Select widget ' + (widget.text || widget.source || 'image')"
+            (keydown.enter)="selected.set(widget.id)" [attr.data-widget]="widget.id">
+            @if (selected() === widget.id) {
+              <rect [attr.x]="widget.x" [attr.y]="widget.y" [attr.width]="widget.width ? widget.width * widget.scale : 25"
+                [attr.height]="widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 8))"
+                fill="none" stroke="#90c971" stroke-width=".5" />
+            }
+            @if (widget.type === 'bitmap') {
+              @for (pixel of pixels(widget); track $index) {
+                <rect [attr.x]="widget.x + pixel.x * widget.scale" [attr.y]="widget.y + pixel.y * widget.scale"
+                  [attr.width]="widget.scale" [attr.height]="widget.scale" [attr.fill]="pixel.color" />
+              }
+            } @else if (isDrawing(widget)) {
+              @if(widget.type === 'line'){
+                <line [attr.x1]="widget.x" [attr.y1]="widget.y" [attr.x2]="widget.x+widget.width!-1" [attr.y2]="widget.y+widget.height!-1" [attr.stroke]="widget.color" />
+              } @else if(widget.type === 'ellipse'){
+                <ellipse [attr.cx]="widget.x+widget.width!/2" [attr.cy]="widget.y+widget.height!/2" [attr.rx]="widget.width!/2" [attr.ry]="widget.height!/2" [attr.fill]="widget.filled ? widget.color : 'none'" [attr.stroke]="widget.color" />
+              } @else {
+                <rect [attr.x]="widget.x" [attr.y]="widget.y" [attr.width]="widget.width" [attr.height]="widget.height" [attr.fill]="widget.filled ? widget.color : 'none'" [attr.stroke]="widget.color" />
+                @if(widget.type === 'bar'){<rect [attr.x]="widget.x" [attr.y]="widget.y" [attr.width]="barWidth(widget)" [attr.height]="widget.height" [attr.fill]="widget.color" />}
+              }
+            } @else {
+              <text [attr.x]="widget.x" [attr.y]="widget.y + (widget.font === 'compact' ? 5 : 7) * widget.scale" [attr.fill]="widget.color"
+                [attr.font-size]="(widget.font === 'compact' ? 6 : 8) * widget.scale" [attr.font-weight]="widget.font === 'bold' ? 'bold' : 'normal'" font-family="monospace">{{ metricText(widget) }}</text>
+            }
+          </g>
+        }
+      </svg>
+      <p class="inline-note">Drag widgets to position them. Bindings show their source in this layout preview. Live preview uses fresh matching runtime values or ? when unavailable. The selected pixel font renders on the device.</p>
+    </div>
+    <div class="designer-fields">
+      <label>Screen name<input maxlength="40" [ngModel]="screen.name" (ngModelChange)="changeScreen({name: $event})"></label>
+      <label>Background<input type="color" [ngModel]="screen.background" (ngModelChange)="changeScreen({background: $event})"></label>
+      @if (widget; as item) {
+        @if (item.type === 'text' || item.type === 'metric') {
+          <label>{{ item.type === 'metric' ? 'Prefix' : 'Text' }}
+            <input maxlength="32" [ngModel]="item.text" (ngModelChange)="changeWidget({text: $event.toUpperCase()})"></label>
+        }
+        @if (item.type === 'metric' || item.type === 'bar') {
+          <label>Sensor binding<select [ngModel]="item.source" (ngModelChange)="changeWidget({source: $event})">
+            @for (sensor of sources(); track sensor.id) { <option [value]="sensor.id">{{ sensor.name }}</option> }
+          </select></label>
+          <label>Decimal places<input type="number" min="0" max="7" [ngModel]="item.decimals ?? 2"
+            (ngModelChange)="changeWidget({decimals: $event})"></label>
+        }
+        <div class="field-pair">
+          <label>X<input type="number" min="0" max="127" [ngModel]="item.x" (ngModelChange)="changeWidget({x: $event})"></label>
+          <label>Y<input type="number" min="0" [max]="panelHeight - 1" [ngModel]="item.y" (ngModelChange)="changeWidget({y: $event})"></label>
+        </div>
+        @if (item.format !== 'rgb565') {
+          <label>Text color<input type="color" [ngModel]="item.color" (ngModelChange)="changeWidget({color: $event})"></label>
+        }
+        @if(isDrawing(item)){
+          <label>Width<input type="number" min="1" max="128" [ngModel]="item.width" (ngModelChange)="changeWidget({width:$event})"></label>
+          <label>Height<input type="number" min="1" [max]="panelHeight" [ngModel]="item.height" (ngModelChange)="changeWidget({height:$event})"></label>
+          @if(item.type === 'rect' || item.type === 'ellipse'){<label>Filled<input type="checkbox" [ngModel]="item.filled" (ngModelChange)="changeWidget({filled:$event})"></label>}
+        } @else {
+        @if(item.type !== 'bitmap'){
+          <label>Font<select aria-label="Font" [ngModel]="item.font ?? 'standard'" (ngModelChange)="changeWidget({font:$event})">
+            <option value="standard">Standard 5×7</option><option value="bold">Bold 6×7</option><option value="compact">Compact 3×5</option>
+          </select></label>
+        }
+        <label>Font scale<select [ngModel]="item.scale" (ngModelChange)="changeWidget({scale: $event})">
+          <option [ngValue]="1">1×</option><option [ngValue]="2">2×</option><option [ngValue]="3">3×</option>
+        </select></label>
+        }
+        <button class="button neutral" (click)="removeWidget()">Delete widget</button>
+      }
+    </div>
+  </div>
+  <p class="inline-note">Images are resized to at most 64 × 64. Choose RGB565 color or monochrome. Transparency is flattened to the current background. Icons are static artwork; a battery icon does not report battery charge.</p>
+  <p class="inline-note">The selected screen is the default. All screens are compiled into firmware. Use the panel screen action in Scenario Studio to select another screen while its rule is active. On release the display returns to the default. Blank and invert actions reset on release. Brightness/contrast actions show the display and can sleep it on release.</p>
+</section>

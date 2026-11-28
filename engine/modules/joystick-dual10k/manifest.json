@@ -1,0 +1,173 @@
+{
+  "id": "joystick-dual10k",
+  "version": "1.0.0",
+  "category": "Sensor",
+  "icon": "activity",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "driver": "driver.inc",
+  "action": null,
+  "name": "Passive dual-10k analog joystick",
+  "description": "Two calibrated ADC1 axes and a dry-contact push switch",
+  "interface": "Analog \u00b7 two ADC1 axes",
+  "headers": [
+    "esp_timer.h"
+  ],
+  "signals": [
+    {
+      "name": "X",
+      "mode": "adc",
+      "voltage": 3.3,
+      "mitigation": "Verify a passive dual linear 10 kOhm potentiometer joystick with an independent dry-contact push switch. Power axis ends only from 3V3/GND; X and Y wipers go to the assigned ADC1 pins. SWITCH needs an external 10 kOhm pull-up to 3V3 and closes to GND. No 5V or active onboard outputs. Calibrate both endpoints and centres; confirm all signals stay at or below 3.3 V.",
+      "confirmationKey": "joystick-dual10k.3v3-and-bias"
+    },
+    {
+      "name": "Y",
+      "mode": "adc",
+      "voltage": 3.3
+    },
+    {
+      "name": "SWITCH",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Joystick X axis",
+    "unit": "%",
+    "range": [
+      -100,
+      100
+    ]
+  },
+  "metrics": {
+    "y": {
+      "label": "Joystick Y axis",
+      "unit": "%",
+      "range": [
+        -100,
+        100
+      ]
+    },
+    "button": {
+      "label": "Joystick button pressed",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    },
+    "button_press": {
+      "label": "Joystick button press event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    }
+  },
+  "settings": {
+    "deadZone": {
+      "label": "Centre dead zone (%)",
+      "constant": "DEAD_ZONE",
+      "min": 0,
+      "max": 30,
+      "default": 5
+    },
+    "invertX": {
+      "label": "Invert X (0 no, 1 yes)",
+      "constant": "INVERT_X",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "choices": [
+        0,
+        1
+      ]
+    },
+    "invertY": {
+      "label": "Invert Y (0 no, 1 yes)",
+      "constant": "INVERT_Y",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "choices": [
+        0,
+        1
+      ]
+    },
+    "xMin": {
+      "label": "X minimum ADC count",
+      "constant": "X_MIN",
+      "min": 0,
+      "max": 4093,
+      "default": 0
+    },
+    "xCentre": {
+      "label": "X centre ADC count",
+      "constant": "X_CENTRE",
+      "min": 1,
+      "max": 4094,
+      "default": 2048
+    },
+    "xMax": {
+      "label": "X maximum ADC count",
+      "constant": "X_MAX",
+      "min": 2,
+      "max": 4095,
+      "default": 4095
+    },
+    "yMin": {
+      "label": "Y minimum ADC count",
+      "constant": "Y_MIN",
+      "min": 0,
+      "max": 4093,
+      "default": 0
+    },
+    "yCentre": {
+      "label": "Y centre ADC count",
+      "constant": "Y_CENTRE",
+      "min": 1,
+      "max": 4094,
+      "default": 2048
+    },
+    "yMax": {
+      "label": "Y maximum ADC count",
+      "constant": "Y_MAX",
+      "min": 2,
+      "max": 4095,
+      "default": 4095
+    }
+  },
+  "increasingSettings": [
+    [
+      "xMin",
+      "xCentre"
+    ],
+    [
+      "xCentre",
+      "xMax"
+    ],
+    [
+      "yMin",
+      "yCentre"
+    ],
+    [
+      "yCentre",
+      "yMax"
+    ]
+  ],
+  "notes": "Verify a passive dual linear 10 kOhm potentiometer joystick with an independent dry-contact push switch. Power axis ends only from 3V3/GND; X and Y wipers go to the assigned ADC1 pins. SWITCH needs an external 10 kOhm pull-up to 3V3 and closes to GND. No 5V or active onboard outputs. Calibrate both endpoints and centres; confirm all signals stay at or below 3.3 V.",
+  "bom": [
+    {
+      "name": "Passive dual linear 10 kOhm joystick",
+      "quantity": 1
+    },
+    {
+      "name": "10 kOhm push-switch pull-up resistor",
+      "quantity": 1
+    }
+  ]
+}

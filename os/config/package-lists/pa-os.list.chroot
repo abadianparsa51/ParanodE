@@ -1,0 +1,13 @@
+ca-certificates
+cage
+chromium
+dbus-user-session
+greetd
+network-manager
+openssl
+python3
+python3-venv
+udev
+
+python3-dbus
+wlr-randr

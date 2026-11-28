@@ -1,0 +1,32 @@
+{
+  "id": "sg90",
+  "name": "SG90 Servo",
+  "description": "Micro servo motor",
+  "category": "Actuator",
+  "icon": "rotate-cw",
+  "interface": "PWM",
+  "voltage": 5,
+  "current": 750,
+  "signals": [
+    {
+      "name": "PWM",
+      "mode": "pwm",
+      "voltage": 3.3
+    }
+  ],
+  "metric": null,
+  "action": {
+    "label": "Sweep servo",
+    "unit": "°",
+    "range": [
+      0,
+      180
+    ],
+    "initial": 150
+  },
+  "notes": "Use a separate regulated 5 V supply rated for servo stall current. Connect its ground to board ground.",
+  "external": true,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

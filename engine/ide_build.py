@@ -1,0 +1,125 @@
+"""Compose versioned user sources with the protected hardware/runtime contract."""
+import json
+import re
+from pathlib import Path
+
+from . import ide, storage
+from .project import content_digest, firmware
+
+MODES = ('no-code', 'hybrid', 'expert')
+LIBRARY = re.compile(r'[A-Za-z0-9_-]+/[A-Za-z0-9_][A-Za-z0-9_. -]{0,79}')
+VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?')
+HEADER = '''#pragma once
+// The runtime owns board initialization, serial verification and bounded module I/O.
+void paosBegin();
+void paosPoll();
+float paosValue(const char *module);
+bool paosSet(const char *module, float value);
+bool paosRelease(const char *module);
+void paosUserSetup();
+void paosUserLoop();
+'''
+API = (Path(__file__).resolve().parent / 'user-runtime.inc').read_text(encoding='utf-8')
+SCAFFOLDS = {
+    'hybrid': {'path': 'user/hooks.cpp', 'content': '#include <paos-runtime.h>\n\nvoid paosUserSetup() {}\nvoid paosUserLoop() {}\n'},
+    'expert': {'path': 'user/main.cpp', 'content': '#include <Arduino.h>\n#include <paos-runtime.h>\n\nvoid setup() { paosBegin(); }\nvoid loop() { paosPoll(); }\n'},
+}
+
+
+def dependencies(files):
+    raw = next((f['content'] for f in files if f['path'] == 'user/dependencies.json'), None)
+    if raw is None:
+        return []
+    try:
+        document = json.loads(raw)
+    except (ValueError, TypeError) as error:
+        raise ValueError('Dependencies must contain valid JSON.') from error
+    if not isinstance(document, dict) or set(document) != {'libraries'} or not isinstance(document['libraries'], list) or len(document['libraries']) > 12:
+        raise ValueError('Dependencies require a libraries array with at most 12 pinned registry packages.')
+    result, names = [], set()
+    for item in document['libraries']:
+        if (not isinstance(item, dict) or set(item) != {'name', 'version'} or not isinstance(item['name'], str)
+                or not LIBRARY.fullmatch(item['name']) or not isinstance(item['version'], str) or not VERSION.fullmatch(item['version'])):
+            raise ValueError('Each dependency needs owner/name and an exact semantic version; URLs, scripts and version ranges are unsupported.')
+        key = item['name'].casefold()
+        if key in names:
+            raise ValueError('Duplicate library dependency.')
+        names.add(key)
+        result.append(dict(item))
+    return sorted(result, key=lambda item: item['name'].casefold())
+
+
+def checked_snapshot(project, mode, snapshot):
+    if mode not in ('hybrid', 'expert'):
+        raise ValueError('Choose Hybrid or Expert for user source builds.')
+    if not project.get('id') or not isinstance(snapshot, dict) or type(snapshot.get('revision')) is not int or snapshot['revision'] < 1:
+        raise ValueError('Save the project and a source revision before building user firmware.')
+    files = ide.checked_files(snapshot.get('files'))
+    compiled = [f for f in files if Path(f['path']).suffix in ('.c', '.cc', '.cpp')]
+    if not compiled:
+        raise ValueError('The selected source revision has no C/C++ translation units.')
+    if mode == 'expert' and not any(f['path'] == 'user/main.cpp' for f in files):
+        raise ValueError('Expert mode requires user/main.cpp with setup() and loop(); use the protected paosBegin()/paosPoll() contract for verified serial operation.')
+    if mode == 'hybrid' and any(f['path'] == 'user/main.cpp' for f in files):
+        raise ValueError('Hybrid retains generated setup()/loop(); use user/hooks.cpp or choose Expert mode.')
+    return files, dependencies(files)
+
+
+def prepare(project, mode, snapshot, dependency_lock=None):
+    files, requested = checked_snapshot(project, mode, snapshot)
+    options = {'mode': mode, 'api': API,
+               'setup': 'paosUserSetup();', 'loop': 'paosUserLoop();',
+               'outputs': ('for(size_t i=0;i<driverCount;++i){enabled[i]=userEnabled[i];values[i]=userValues[i];}' if mode == 'expert'
+                           else 'for(size_t i=0;i<driverCount;++i)if(userEnabled[i]){enabled[i]=true;values[i]=userValues[i];}'),
+               'identity': {'contract': 1, 'files': files, 'dependencies': dependency_lock or [], 'requested': requested}}
+    effective = {**project, 'rules': []} if mode == 'expert' else project
+    generated = firmware(effective, options)
+    source = generated['source']
+    if mode == 'expert':
+        source = source.replace('void setup() {', 'void paosBegin() {').replace('void loop() {', 'void paosPoll() {')
+    runtime_path = 'src/paos-runtime.cpp' if mode == 'expert' else 'src/main.cpp'
+    build_files = [{'path': runtime_path, 'content': source}, {'path': 'include/paos-runtime.h', 'content': HEADER},
+                   {'path': 'platformio.ini', 'content': generated['ini']}]
+    ignored = []
+    for file in files:
+        if Path(file['path']).suffix not in ('.c', '.cc', '.cpp', '.h', '.hpp'):
+            if file['path'] != 'user/dependencies.json':
+                ignored.append(file['path'])
+            continue
+        target = 'src/main.cpp' if mode == 'expert' and file['path'] == 'user/main.cpp' else 'src/' + file['path']
+        build_files.append({'path': target, 'content': file['content']})
+    generated.update(source=source, build_files=build_files, source_revision=snapshot['revision'],
+                     requested_libraries=requested, dependency_lock=dependency_lock or [], ignored_files=ignored)
+    generated['composition_sha256'] = content_digest(build_files)
+    return generated
+
+
+def write_build(generated, folder):
+    folder = Path(folder).resolve()
+    expected = {file['path'] for file in generated['build_files']}
+    for root in ('src', 'include'):
+        for existing in (folder / root).rglob('*'):
+            if existing.is_symlink() or not existing.resolve().is_relative_to(folder):
+                raise ValueError('Build source paths cannot escape the isolated build workspace.')
+            if existing.is_file() and existing.relative_to(folder).as_posix() not in expected:
+                raise ValueError('Unexpected source files in the isolated build cache; restore the generated workspace before building.')
+    for file in generated['build_files']:
+        target = folder / file['path']
+        if target.is_symlink() or not target.resolve().is_relative_to(folder):
+            raise ValueError('Build source paths cannot escape the isolated build workspace.')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        content = file['content'].encode('utf-8')
+        if not target.is_file() or target.read_bytes() != content:
+            storage.atomic_write(target, content)
+
+
+def diagnostics(lines):
+    """Extract real GCC diagnostics without synthesizing successful compiler results."""
+    result = []
+    pattern = re.compile(r'^(.*?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note):\s*(.*)$')
+    for line in lines:
+        match = pattern.match(line.strip())
+        if match:
+            result.append({'path': match[1].replace('\\', '/'), 'line': int(match[2]),
+                           'column': int(match[3]) if match[3] else None, 'severity': match[4], 'message': match[5]})
+    return result[-100:]

@@ -1,0 +1,70 @@
+{
+  "id": "rocker-spdt",
+  "version": "1.0.0",
+  "category": "Sensor",
+  "icon": "activity",
+  "voltage": 3.3,
+  "current": 1,
+  "external": false,
+  "board": null,
+  "driver": "driver.inc",
+  "action": null,
+  "name": "Passive centre-off SPDT rocker",
+  "description": "Three-position dry-contact rocker with external pull-ups",
+  "interface": "Digital \u00b7 two contacts",
+  "headers": [
+    "esp_timer.h"
+  ],
+  "signals": [
+    {
+      "name": "LEFT",
+      "mode": "in",
+      "voltage": 3.3,
+      "mitigation": "Verify an unpowered ON-OFF-ON centre-off SPDT dry-contact switch. Common terminal goes only to GND. Each throw needs its own 10 kOhm pull-up to 3V3. Both throws active is unavailable, never a valid direction. Never reuse a switch connected to mains or a powered load.",
+      "confirmationKey": "rocker-spdt.dry-contact"
+    },
+    {
+      "name": "RIGHT",
+      "mode": "in",
+      "voltage": 3.3
+    }
+  ],
+  "metric": {
+    "label": "Rocker position (-1 / 0 / 1)",
+    "unit": "",
+    "range": [
+      -1,
+      1
+    ]
+  },
+  "metrics": {
+    "changed": {
+      "label": "Rocker position changed event",
+      "unit": "",
+      "range": [
+        0,
+        1
+      ]
+    }
+  },
+  "settings": {
+    "debounceMs": {
+      "label": "Debounce (ms)",
+      "constant": "DEBOUNCE_MS",
+      "min": 5,
+      "max": 200,
+      "default": 25
+    }
+  },
+  "notes": "Verify an unpowered ON-OFF-ON centre-off SPDT dry-contact switch. Common terminal goes only to GND. Each throw needs its own 10 kOhm pull-up to 3V3. Both throws active is unavailable, never a valid direction. Never reuse a switch connected to mains or a powered load.",
+  "bom": [
+    {
+      "name": "Passive ON-OFF-ON SPDT rocker",
+      "quantity": 1
+    },
+    {
+      "name": "10 kOhm pull-up resistor",
+      "quantity": 2
+    }
+  ]
+}

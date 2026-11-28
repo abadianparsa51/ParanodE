@@ -1,0 +1,22 @@
+{
+  "id": "led",
+  "name": "Current-limited LED",
+  "description": "Active-high indicator with an external series resistor",
+  "category": "Actuator",
+  "icon": "zap",
+  "interface": "Digital",
+  "voltage": 3.3,
+  "current": 0,
+  "signals": [{"name": "ANODE", "mode": "out", "voltage": 3.3, "currentMa": 5,
+    "mitigation": "Install a 330 Ω series resistor between GPIO and a low-current red LED anode. Connect the cathode to board ground.",
+    "adapter": "330 Ω series resistor"}],
+  "rails": [{"name": "Cathode", "mode": "ground", "rail": "GND"}],
+  "metric": null,
+  "action": {"label": "Light LED", "unit": "", "range": [1, 1], "initial": 1},
+  "notes": "Use a low-current red LED. A GPIO supplies the current through the resistor. Match LED polarity before powering the board.",
+  "bom": [{"name": "Low-current red LED", "quantity": 1}, {"name": "330 Ω resistor", "quantity": 1}],
+  "external": false,
+  "board": null,
+  "version": "1.0.0",
+  "driver": "driver.inc"
+}

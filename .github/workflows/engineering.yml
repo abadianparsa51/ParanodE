@@ -1,0 +1,48 @@
+name: Engineering verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vertical-slice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: python -m pip install -r requirements.txt
+      - run: python -m engine.package_sdk
+      - run: python -m unittest discover -s tests -v
+      - name: Exercise the native GPS parser
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror tests/gps_rmc.cpp -o /tmp/paos-gps-rmc
+          /tmp/paos-gps-rmc
+          c++ -std=c++17 -Wall -Wextra -Werror tests/button_driver.cpp -o /tmp/paos-button
+          /tmp/paos-button
+      - run: npm ci
+      - run: npm run build
+      - name: Compose and cross-compile Proximity LED
+        env:
+          PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from engine.project import new_project, write_firmware
+          write_firmware(new_project("proximity-led"), Path(".work/proximity-led"))
+          PY
+          python -m platformio run --project-dir .work/proximity-led
+      - name: Compare independent clean firmware builds
+        env:
+          PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
+        run: python -m tools.reproducibility

@@ -1,0 +1,22 @@
+{
+  "id": "bh1750",
+  "version": "1.0.0",
+  "name": "BH1750 Light Sensor",
+  "description": "Ambient light readings on the shared I²C bus",
+  "category": "Sensor",
+  "interface": "I²C",
+  "icon": "scan-line",
+  "voltage": 3.3,
+  "current": 2,
+  "external": false,
+  "board": null,
+  "i2cAddress": 35,
+  "signals": [
+    {"name": "SDA", "mode": "i2c", "voltage": 3.3},
+    {"name": "SCL", "mode": "i2c", "voltage": 3.3}
+  ],
+  "metric": {"label": "Illuminance", "unit": "klx", "range": [0, 55]},
+  "action": null,
+  "driver": "driver.inc",
+  "notes": "Power the module from 3.3 V, strap ADDR low for address 0x23, and check that shared SDA/SCL pull-ups terminate at 3.3 V."
+}

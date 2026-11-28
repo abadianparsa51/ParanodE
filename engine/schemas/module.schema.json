@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bundled PA OS module profile",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "description",
+    "category",
+    "interface",
+    "icon",
+    "version",
+    "voltage",
+    "current",
+    "external",
+    "board",
+    "signals",
+    "metric",
+    "action",
+    "notes",
+    "driver"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interface": {
+      "type": "string",
+      "minLength": 1
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "voltage": {
+      "type": "number",
+      "minimum": 0
+    },
+    "current": {
+      "type": "number",
+      "minimum": 0
+    },
+    "external": {
+      "type": "boolean"
+    },
+    "board": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1
+    },
+    "driver": {
+      "const": "driver.inc"
+    },
+    "headers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:[A-Za-z0-9_]+/)?[A-Za-z0-9_]+\\.h$"
+      }
+    },
+    "reservedPwm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reservedUart": {
+      "enum": [1, 2]
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "constant", "min", "max", "default"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1},
+          "constant": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+          "min": {"type": "integer"},
+          "max": {"type": "integer"},
+          "default": {"type": "integer"},
+          "choices": {"type": "array", "minItems": 1, "items": {"type": "integer"}}
+        }
+      }
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "mode",
+          "voltage"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "mode": {
+            "enum": [
+              "in",
+              "out",
+              "pwm",
+              "i2c",
+              "spi",
+              "uart",
+              "adc"
+            ]
+          },
+          "voltage": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentMa": {
+            "type": "number",
+            "minimum": 0
+          },
+          "mitigation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "adapter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmationKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "metric": {
+      "$ref": "#/$defs/capability"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "unit", "range"],
+        "properties": {
+          "label": {"type": "string"},
+          "unit": {"type": "string"},
+          "range": {"type": "array", "minItems": 2, "maxItems": 2,
+            "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}}
+        }
+      }
+    },
+    "action": {
+      "$ref": "#/$defs/capability"
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "unit", "range"],
+        "properties": {
+          "label": {"type": "string"},
+          "unit": {"type": "string"},
+          "range": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+          "initial": {"type": "number"},
+          "integer": {"type": "boolean"},
+          "requiresDesign": {"type": "boolean"}
+        }
+      }
+    },
+    "bom": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "quantity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "rails": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "mode",
+          "rail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "enum": [
+              "power",
+              "ground"
+            ]
+          },
+          "rail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "capability": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "label",
+            "unit",
+            "range"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "unit": {
+              "type": "string"
+            },
+            "range": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              }
+            },
+            "initial": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
