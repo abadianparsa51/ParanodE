@@ -1,0 +1,13 @@
+{
+  "source": "style.css",
+  "tokens": {
+    "--lime": "#b5ff00",
+    "--bg": "#080808",
+    "--panel": "#111310",
+    "--line": "#2b3028",
+    "--muted": "#8c9586"
+  },
+  "font": "12px Segoe UI, sans-serif",
+  "reference_url": "http://localhost:4173/",
+  "native_runtime": "Qt/QML; no browser desktop dependency"
+}

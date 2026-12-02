@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlparse, parse_qs
 
 import serial
 from serial.tools.list_ports import comports
@@ -27,7 +27,7 @@ from . import commissioning, devices, ide, ide_build, ide_dependencies, scenario
 from .offline import build_environment, preflight
 from .project import MODULES, CATALOG, content_digest, firmware, new_project, reconnect, simulate_project, validate, write_firmware
 from .sbom import build_inventory
-from . import system_status, system_settings
+from . import system_status, system_settings, project_core, pee, ngspice_adapter
 
 BASE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PAOS_DATA", BASE / ".work")).resolve()
@@ -69,10 +69,22 @@ def database():
         yield connection
 
 
+def engineering_engine(db):
+    from .project import BOARDS
+    return pee.EngineeringEngine(db, validate, reconnect, BOARDS, MODULES)
+
+
 def list_projects():
     with database() as db:
-        return [{**json.loads(row["document"]), "id": row["id"], "updated": row["updated"]}
-                for row in db.execute("SELECT * FROM projects ORDER BY updated DESC")]
+        repository = project_core.ProjectRepository(db)
+        projects = []
+        for row in db.execute("SELECT * FROM projects ORDER BY updated DESC"):
+            snapshot = repository.get(row["id"])
+            document = (snapshot.model["extensions"]["unconverted_legacy"]
+                        if "unconverted_legacy" in snapshot.model["extensions"]
+                        else project_core.to_legacy(snapshot.model, snapshot.workspace))
+            projects.append({**document, "id": row["id"], "updated": row["updated"], "expected_revision": snapshot.revision})
+        return projects
 
 
 def save_project(project):
@@ -80,7 +92,7 @@ def save_project(project):
     identifier = project.get("id") or uuid.uuid4().hex
     if not isinstance(identifier, str) or not re.fullmatch(r"[0-9a-f]{32}", identifier):
         raise ValueError("Invalid project ID.")
-    document = {key: value for key, value in project.items() if key not in ("id", "updated")}
+    document = {key: value for key, value in project.items() if key not in ("id", "updated", "expected_revision")}
     if document.get("packageLock") is None and checks["packageLock"]:
         document["packageLock"] = checks["packageLock"]
     encoded = json.dumps(document, sort_keys=True, allow_nan=False)
@@ -88,6 +100,25 @@ def save_project(project):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         previous = db.execute("SELECT document FROM projects WHERE id = ?", (identifier,)).fetchone()
+        repository = project_core.ProjectRepository(db)
+        current = repository.get(identifier) if previous else None
+        if "expected_revision" in project:
+            expected = project["expected_revision"]
+            if type(expected) is not int or expected != (current.revision if current else 0):
+                raise project_core.Conflict("Project revision changed; reload before saving.")
+        if not previous or json.loads(previous["document"]) != document:
+            if current:
+                for marker in ("engineeringCircuit", "engineeringComponents"):
+                    preserved = project_core.to_legacy(current.model, current.workspace).get(marker)
+                    if preserved is not None and document.get(marker) != preserved:
+                        raise ValueError("Native circuit/component changes require Project Core commands; legacy saves must preserve their linked data.")
+            workspace = dict(current.workspace) if current else {}
+            if "layout" in document:
+                workspace["layout"] = document["layout"]
+            snapshot = repository.commit(identifier, current.revision if current else 0,
+                                         project_core.update_from_legacy(current.model if current else None, document), workspace, "SaveLegacyProject")
+            document = project_core.to_legacy(snapshot.model, snapshot.workspace)
+            encoded = json.dumps(document, sort_keys=True, allow_nan=False)
         db.execute("""INSERT INTO projects VALUES (?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET document=excluded.document, updated=excluded.updated""",
                    (identifier, encoded, updated))
@@ -98,7 +129,8 @@ def save_project(project):
                            (identifier, previous["document"], updated))
             db.execute("INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
                        (identifier, encoded, updated))
-    return {**document, "id": identifier, "updated": updated}
+        saved_revision = repository.get(identifier).revision
+    return {**document, "id": identifier, "updated": updated, "expected_revision": saved_revision}
 
 
 def project_history(identifier):
@@ -744,13 +776,50 @@ class Api(BaseHTTPRequestHandler):
                 return self.send_backup(storage.snapshot_path(DATA, match[1]))
             except (ValueError, FileNotFoundError):
                 return self.json({"error": "Backup not found."}, 404)
+        if path == "/api/engineering/tools":
+            try:
+                observed = ngspice_adapter.identify()
+                return self.json({"ngspice": {"state": "available", **observed,
+                                  "supported_analyses": ["op", "dc", "ac", "tran"],
+                                  "coverage": "ideal-RCL-independent-voltage-sources"}})
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                return self.json({"ngspice": {"state": "blocked", "reason": str(error)}})
+        if path == "/api/engineering/registry":
+            with database() as db:
+                return self.json({"profiles": engineering_engine(db).registry,
+                                  "scope": "bundled-declared-contracts", "physical_verified": False})
         if path == "/api/catalog":
             with database() as db:
                 return self.json({**CATALOG, "templates": [*CATALOG["templates"], *scenario_packages.catalog(db)]})
         if path == "/api/projects":
             return self.json(list_projects())
+        if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})(/events)?", path):
+            try:
+                with database() as db:
+                    repository = project_core.ProjectRepository(db)
+                    snapshot = repository.get(match[1])
+                    if match[2]:
+                        parameters = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                        raw_after = parameters.get("after", ["0"])
+                        if set(parameters) - {"after"} or len(raw_after) != 1 or not re.fullmatch(r"[0-9]{1,18}", raw_after[0]):
+                            return self.json({"error": "Choose a nonnegative event cursor."}, 400)
+                        after = int(raw_after[0])
+                        events = repository.events(snapshot.id, after)
+                        return self.json({"project_id": snapshot.id, "revision": snapshot.revision,
+                                          "events": events, "cursor": events[-1]["sequence"] if events else after})
+                    return self.json({"id": snapshot.id, "revision": snapshot.revision,
+                                      "semantic_hash": snapshot.semantic_hash, "model": snapshot.model,
+                                      "workspace": snapshot.workspace})
+            except FileNotFoundError as error:
+                return self.json({"error": str(error)}, 404)
         if match := re.fullmatch(r"/api/projects/([a-f0-9]{32})/history", path):
             return self.json(project_history(match[1]))
+        if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/results/([a-f0-9]{32})", path):
+            try:
+                with database() as db:
+                    return self.json(engineering_engine(db).result(match[1], match[2]))
+            except FileNotFoundError as error:
+                return self.json({"error": str(error)}, 404)
         if path == "/api/ports":
             return self.json(ports())
         if path == "/api/devices":
@@ -817,6 +886,40 @@ class Api(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object.")
+            if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/commands", path):
+                with database() as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    result = engineering_engine(db).command(match[1], payload)
+                return self.json(result)
+            if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc)", path):
+                if set(payload) != {"expected_revision", "arguments"} or not isinstance(payload["arguments"], dict):
+                    raise ValueError("Send expected_revision and operation arguments.")
+                with database() as db:
+                    engine = engineering_engine(db)
+                    snapshot = engine.projects.get(match[1])
+                    if type(payload["expected_revision"]) is not int or snapshot.revision != payload["expected_revision"]:
+                        raise project_core.Conflict("Project revision changed; reload before running this operation.")
+                    project = engine.projection(snapshot)
+                if match[2] in ("spice", "spice-netlist", "pcb-export", "pcb-drc"):
+                    kind,evidence=engine.tool_evidence(snapshot,match[2],payload["arguments"])
+                elif match[2] == "circuit":
+                    if payload["arguments"]:
+                        raise ValueError("Circuit validation accepts no additional arguments.")
+                    evidence = pee.circuit.analyze(pee.component_registry.with_board(snapshot.model), engine.registry)
+                    kind = "electrical"
+                elif match[2] == "validate":
+                    if payload["arguments"]:
+                        raise ValueError("Validation accepts no additional arguments.")
+                    evidence, kind = validate(project), "validation"
+                else:
+                    if set(payload["arguments"]) != {"duration", "inputs"}:
+                        raise ValueError("Simulation requires duration and inputs.")
+                    evidence = simulate_project(project, payload["arguments"]["duration"], payload["arguments"]["inputs"])
+                    kind = "simulation"
+                with database() as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    result = engineering_engine(db).record_result(snapshot.id, snapshot.revision, snapshot.semantic_hash, kind, evidence)
+                return self.json(result)
             if path == "/api/system/preferences":
                 return self.json(system_settings.save_preferences(DATA, payload, workspace_preferences()["firstBootComplete"]))
             if path == "/api/system/control":
@@ -925,6 +1028,10 @@ class Api(BaseHTTPRequestHandler):
                 files = ide.generated_files(firmware(payload))
                 return self.send_bytes(200, ide.archive_files(files), "application/zip", "pa-os-firmware.zip")
             self.json({"error": "Resource not found."}, 404)
+        except project_core.Conflict as error:
+            self.json({"error": str(error)}, 409)
+        except FileNotFoundError as error:
+            self.json({"error": str(error)}, 404)
         except (ValueError, RuntimeError, OSError, serial.SerialException, sqlite3.Error) as error:
             self.json({"error": str(error)}, 400)
 

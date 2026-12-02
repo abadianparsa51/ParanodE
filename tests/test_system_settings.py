@@ -135,3 +135,27 @@ class HostControllerTests(unittest.TestCase):
         self.controller.dispatch({'action':'display-revert'})
         self.assertEqual(self.controller.dispatch({'action':'power','operation':'reboot','confirmed':True}),{'requested':'reboot'})
         self.assertEqual(self.commands.calls[-1],['/usr/bin/systemctl','--no-block','reboot'])
+
+    def test_failed_display_rollback_retries_until_compositor_returns(self):
+        trial=self.controller.dispatch({'action':'display-apply','configuration':self.candidate()})
+        with patch.object(self.controller,'set_display',side_effect=RuntimeError('Compositor disconnected')):
+            self.now=131
+            self.controller.timer.callback()
+            retry=self.controller.timer
+            self.assertTrue(retry.started)
+            self.assertEqual(retry.seconds,2)
+            self.assertIsNotNone(self.controller.pending)
+            self.assertTrue((self.state/'pending-display.json').is_file())
+        retry.callback()
+        self.assertEqual(self.commands.display['width'],1920)
+        self.assertIsNone(self.controller.pending)
+        self.assertFalse((self.state/'pending-display.json').exists())
+
+    def test_stale_expiry_callback_cannot_revert_a_new_trial(self):
+        first=self.controller.dispatch({'action':'display-apply','configuration':self.candidate()})
+        old_timer=self.controller.timer
+        self.controller.dispatch({'action':'display-confirm','token':first['pending_display']['token']})
+        second=self.controller.dispatch({'action':'display-apply','configuration':{**self.candidate(),'width':1920,'height':1080}})
+        old_timer.callback()
+        self.assertEqual(self.controller.pending['token'],second['pending_display']['token'])
+        self.assertEqual(self.commands.display['width'],1920)

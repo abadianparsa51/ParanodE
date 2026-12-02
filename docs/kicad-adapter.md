@@ -1,0 +1,13 @@
+# KiCad native connectivity export
+
+The existing PEE command `ReplacePCBLayout` persists explicit footprint placements in canonical `model.pcb`. `POST /api/engineering/projects/{id}/pcb-export` accepts only `{expected_revision, arguments:{}}`, runs actual installed KiCad pcbnew, and records an ordinary revision/hash-bound `pcb` engineering result. Concurrent semantic changes reject completion; later semantic changes invalidate the result. Workspace-only changes retain validity.
+
+Each layout declares `width_mm`, `height_mm`, and one placement per component. A placement contains `component`, explicit installed `library:footprint`, a complete one-to-one registered-terminal→pad map, `x_mm`, `y_mm`, and `rotation_deg`. No footprint is guessed. Library traversal, missing components, duplicate pad mappings, nonfinite/out-of-bounds coordinates and absent real library files fail. The worker verifies actual loaded pad numbers, writes a native board, reopens it with KiCad, and compares serialized pad/net assignments against the canonical circuit.
+
+Operator configuration: an absolute `PARANODE_KICAD` executable with its installed sibling Python runtime/pcbnew bindings and stock footprint libraries. The verified development-host installation is recorded in `.work/development/host.json`; execution inherits official KiCad config/document environment settings. The current host adapter is verified on Windows x64 only. Other installation layouts fail explicitly until their bindings are configured. This is not ARM64 verification.
+
+The result includes exact mapping, real KiCad version, executable hash and a bounded base64 native-board artifact with SHA256. One export runs at a time; subprocess timeout is 30 seconds; emitted board limit is 2 MiB. Browser input cannot select executable paths, Python scripts or arbitrary source files.
+
+This is an **unrouted connectivity export**. It does not certify trace routing, DRC/ERC, footprint physical suitability, assembly, fabrication or measured electrical behavior. `manufacturing_ready` and `physical_verified` remain false. Unsupported board-terminal graphs fail rather than substituting legacy wiring. Full PCB Studio editing, schematic conversion, DRC/production exports, bidirectional synchronization and ARM64 acceptance remain open.
+
+Verification: real `test_pcb_adapter.py` and `test_engineering_http.py` with KiCad configured. Tests execute the installed engine, verify reopened native pad/net identity, actual HTTP command/export, provenance, stale revision refusal and artifact invalidation. Missing KiCad is explicitly skipped and cannot count as passed acceptance.

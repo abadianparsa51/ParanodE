@@ -50,6 +50,7 @@ class CompoundRule:
     release: str
     duration_ms: int
     stop_expression: tuple[Token, ...] = ()
+    runtime: object = None
 
     def wire(self, ids):
         encoded = [str(len(self.expression))]
@@ -75,14 +76,22 @@ def expression(node, modules, profiles, depth=0):
             raise ValueError("A condition needs an installed sensor and a threshold in its supported range.")
         return [Token(operator, sensor, f32(value))]
     children = node.get("children")
-    if kind not in ("and", "or", "not") or not isinstance(children, list) or not children or len(children) > 8:
+    if kind not in ("and", "or", "not", "xor") or not isinstance(children, list) or not children or len(children) > 8:
         raise ValueError("A Boolean group needs compatible conditions.")
     if kind == "not" and len(children) != 1:
         raise ValueError("NOT must contain exactly one condition.")
     tokens = []
     for index, child in enumerate(children):
-        tokens.extend(expression(child, modules, profiles, depth + 1))
-        if index or kind == "not":
+        operand = expression(child, modules, profiles, depth + 1)
+        if index and kind == "xor":
+            # Lower parity to existing V2 operations. Unknown inputs remain
+            # unknown, including through NOT, in both runtime implementations.
+            left = tokens
+            tokens = [*left, *operand, Token("or"), *left, *operand,
+                      Token("and"), Token("not"), Token("and")]
+        else:
+            tokens.extend(operand)
+        if (index and kind != "xor") or kind == "not":
             tokens.append(Token(kind))
         if len(tokens) > MAX_EXPRESSION:
             raise ValueError(f"A condition supports at most {MAX_EXPRESSION} compiled operations.")
@@ -92,11 +101,17 @@ def expression(node, modules, profiles, depth=0):
 def compile_composer(index, draft, modules, profiles):
     if not isinstance(draft, dict):
         raise ValueError("Invalid rule composer.")
-    conditions = expression(draft.get("where"), modules, profiles)
+    where = draft.get("where")
+    unconditional = isinstance(where, dict) and where.get("kind") == "always" and set(where) <= {"kind", "id"}
+    conditions = [] if unconditional else expression(where, modules, profiles)
     actions = draft.get("actions")
     mode = draft.get("actionMode", "parallel")
-    if not isinstance(actions, list) or not 1 <= len(actions) <= MAX_ACTIONS or mode not in ("parallel", "sequence"):
-        raise ValueError(f"Choose parallel or sequential execution and between 1 and {MAX_ACTIONS} actions.")
+    if not isinstance(actions, list) or len(actions) > MAX_ACTIONS or mode not in ("parallel", "sequence"):
+        raise ValueError(f"Choose parallel or sequential execution and at most {MAX_ACTIONS} actions.")
+    if not actions:
+        runtime = draft.get("runtime")
+        if not isinstance(runtime, dict) or not (runtime.get("effects") or runtime.get("transitions")):
+            raise ValueError("A rule needs an actuator action, a register assignment or a state transition.")
     result = []
     elapsed = 0
     for action in actions:
@@ -145,18 +160,18 @@ class RuleState:
     last_match: int = 0
     wait_for_clear: bool = False
 
-    def step(self, rule, readings, now):
-        match = evaluate(rule.expression, readings)
-        if self.wait_for_clear and not match:
+    def step(self, rule, readings, now, match=None, gate=True, timeout=0):
+        match = evaluate(rule.expression, readings) if match is None else match
+        if self.wait_for_clear and (not match or not gate):
             self.wait_for_clear = False
         blocked = rule.release == "condition" and evaluate(rule.stop_expression, readings)
         if self.started is not None:
-            expired = (rule.release == "duration" and now - self.started >= rule.duration_ms)
+            expired = (rule.release == "duration" and now - self.started >= rule.duration_ms) or (timeout and now - self.started >= timeout)
             if expired or blocked or (not match and rule.release in ("immediate", "inactivity")
                                         and now - self.last_match >= rule.duration_ms):
                 self.started = None
                 self.wait_for_clear = expired and match
-        if self.started is None and match and not blocked and not self.wait_for_clear:
+        if self.started is None and match and gate and not blocked and not self.wait_for_clear:
             self.started = now
         if match:
             self.last_match = now

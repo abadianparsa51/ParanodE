@@ -1,8 +1,10 @@
+import {NativeWorkspace} from './native-workspace';
+import {CircuitStudio} from './circuit-studio';
 import {defaultPreferences} from './preferences';
 import type {WorkspacePreferences} from './preferences';
 import {GpsReplay, GpsReplayData} from './gps-replay';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { CdkDrag, CdkDragDrop, CdkDragEnd, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -23,7 +25,7 @@ type Rule = { uid?: string; enabled?: boolean; source: string; op: string; thres
 type Layout = { modules: Record<string, {x: number; y: number; side?: 'left' | 'right'}>; boardRotation?: 0 | 180 };
 type PackageLock = { board: { id: string; sha256: string }; modules: Record<string, { version: string; sha256: string }> };
 type Project = {
-  schema: number; id?: string; updated?: number; name: string; board: string; modules: string[];
+  schema: number; id?: string; updated?: number; expected_revision?: number; name: string; board: string; modules: string[];
   wiring: Partial<Record<string, number>>; confirmations: string[]; rules: Rule[]; interval: number;
   disconnected?: string[];
   packageLock?: PackageLock | null;
@@ -84,7 +86,7 @@ type WorkspaceStatus = {
   bench: {state: string; at: number} | null; canTestLed: boolean; canReset: boolean;
   deploymentDiagnostic: {code: string; action: string} | null;
 };
-type Page = 'overview' | 'boards' | 'modules' | 'wiring' | 'scenario' | 'simulation' | 'parameters' | 'deploy' | 'monitor' | 'devices' | 'commission' | 'system' | 'ide' | 'gps' | 'display';
+type Page = 'overview' | 'boards' | 'modules' | 'wiring' | 'scenario' | 'simulation' | 'parameters' | 'deploy' | 'monitor' | 'devices' | 'commission' | 'system' | 'ide' | 'gps' | 'display' | 'circuit' | 'workspace';
 type Action = 'compile' | 'clean' | 'apply' | 'flash' | 'rollback' | 'reset';
 
 const emptyProject: Project = {
@@ -94,7 +96,7 @@ const emptyProject: Project = {
 
 @Component({
   selector: 'app-root',
-  imports: [GpsReplay, DatePipe, FormsModule, LucideAngularModule, CdkDrag, CdkDragHandle, CdkDropList, RuleComposer, SystemManager, CodeWorkbench, DisplayDesigner],
+  imports: [NgTemplateOutlet, NativeWorkspace, CircuitStudio, GpsReplay, DatePipe, FormsModule, LucideAngularModule, CdkDrag, CdkDragHandle, CdkDropList, RuleComposer, SystemManager, CodeWorkbench, DisplayDesigner],
   templateUrl: './app.html',
 })
 export class App implements OnInit, OnDestroy {
@@ -116,6 +118,8 @@ export class App implements OnInit, OnDestroy {
     { id: 'gps', name: 'GPS Studio', icon: Radar, description: 'Inspect UART receiver status and measured NMEA telemetry.' },
     { id: 'display', name: 'Display Designer', icon: LayoutGrid, description: 'Compose display text and sensor bindings.' },
     { id: 'modules', name: 'Module Store', icon: Boxes, description: 'Add sensors, actuators, and cameras from the local hardware catalog.' },
+    { id: 'workspace', name: 'ParanodE Workspace', icon: LayoutGrid, description: 'Native shared engineering windows.' },
+    { id: 'circuit', name: 'Circuit Studio', icon: CircuitBoard, description: 'Shared electrical nets and real circuit analysis.' },
     { id: 'wiring', name: 'Wiring Studio', icon: Cable, description: 'Review suggested GPIOs and confirm the electrical requirements before deployment.' },
     { id: 'scenario', name: 'Scenario Studio', icon: Workflow, description: 'Build rules from sensor readings and actuator capabilities.' },
     { id: 'simulation', name: 'Simulation Studio', icon: GitBranch, description: 'Test rules with sensor inputs on a virtual clock.' },
@@ -221,6 +225,16 @@ export class App implements OnInit, OnDestroy {
     clearTimeout(this.autosaveTimer);
   }
 
+  syncWorkspaceRevision(next:{id:string;revision:number}){
+    if(this.project().id===next.id && next.revision>(this.project().expected_revision ?? 0))this.project.update(project=>({...project,expected_revision:next.revision}));
+  }
+
+  async syncCircuitProject(identifier:string){
+    const projects=await this.get<Project[]>('projects');this.recent.set(projects);
+    if(this.dirty()){this.banner.set('Engineering changes are saved. Preserve your local edits and reload the project before saving.');return;}
+    const saved=projects.find(project=>project.id===identifier);if(saved){this.replaceProject(saved);void this.check();}
+  }
+
   async initialize() {
     try {
       const [catalog, recent, preferences] = await Promise.all([this.get<Catalog>('catalog'), this.get<Project[]>('projects'), this.get<WorkspacePreferences>('system/preferences').catch(()=>null)]);
@@ -259,7 +273,7 @@ export class App implements OnInit, OnDestroy {
   readHash() {
     const id = location.hash.slice(1);
     this.page.set(this.navigation.find(item => item.id === id)?.id ?? 'overview');
-    this.title.setTitle(`${this.heading.name} · PA OS`);
+    this.title.setTitle(`${this.heading.name} · ParanodE OS`);
     if (this.page() === 'simulation' && this.ready() && !this.stimuli().length) this.exampleInputs();
   }
 
@@ -467,7 +481,7 @@ export class App implements OnInit, OnDestroy {
 
   go(page: Page) {
     this.page.set(page);
-    this.title.setTitle(`${this.heading.name} · PA OS`);
+    this.title.setTitle(`${this.heading.name} · ParanodE OS`);
     if (location.hash !== `#${page}`) location.hash = page;
     this.menuOpen.set(false);
     this.banner.set('');
@@ -776,7 +790,7 @@ export class App implements OnInit, OnDestroy {
       if (!snapshot.name.trim()) throw new Error('Enter a project name before saving.');
       const saved = await this.post<Project>('projects/save', snapshot);
       const unchanged = this.project() === snapshot;
-      this.project.update(current => unchanged ? saved : {...current, id: saved.id, updated: saved.updated});
+      this.project.update(current => unchanged ? saved : {...current, id: saved.id, updated: saved.updated, expected_revision: saved.expected_revision});
       this.dirty.set(!unchanged);
       this.recent.update(items => [saved, ...items.filter(item => item.id !== saved.id)]);
       if (this.history()) void this.loadHistory();

@@ -3,6 +3,8 @@
 #include <Wire.h>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <new>
 @INCLUDES@
 
 @DRIVERS@
@@ -48,7 +50,7 @@ struct Rule {
     uint8_t count, release;
     unsigned duration;
     bool active, waitForClear;
-    unsigned long started, lastMatch;
+    uint64_t started, lastMatch;
 };
 
 Rule rules[maxRules];
@@ -149,8 +151,8 @@ void advance(Rule &rule, unsigned long now) {
     if (rule.waitForClear && !match) rule.waitForClear = false;
     const bool blocked = rule.release == 3 && matches(rule.stop);
     if (rule.active) {
-        const bool expired = rule.release == 2 && now - rule.started >= rule.duration;
-        if (expired || blocked || (!match && rule.release <= 1 && now - rule.lastMatch >= rule.duration)) {
+        const bool expired = rule.release == 2 && uint32_t(now - rule.started) >= rule.duration;
+        if (expired || blocked || (!match && rule.release <= 1 && uint32_t(now - rule.lastMatch) >= rule.duration)) {
             rule.active = false;
             rule.waitForClear = expired && match;
         }
@@ -162,6 +164,8 @@ void advance(Rule &rule, unsigned long now) {
     if (match) rule.lastMatch = now;
 }
 
+@SCENARIO_RUNTIME@
+
 bool loadConfig(const char *config, bool persist) {
     static char buffer[maxCommand];
     if (strlen(config) >= sizeof(buffer)) return false;
@@ -172,7 +176,8 @@ bool loadConfig(const char *config, bool persist) {
     char *id = strtok_r(nullptr, " ", &save);
     char *nextRevision = strtok_r(nullptr, " ", &save);
     char *intervalToken = strtok_r(nullptr, " ", &save);
-    const bool v2 = intervalToken && !strcmp(intervalToken, "V2");
+    const bool v3 = intervalToken && !strcmp(intervalToken, "V3");
+    const bool v2 = v3 || (intervalToken && !strcmp(intervalToken, "V2"));
     if (v2) intervalToken = strtok_r(nullptr, " ", &save);
     long nextInterval, nextCount;
     if (!id || strcmp(id, topology) || !nextRevision || strlen(nextRevision) != 16 ||
@@ -181,14 +186,20 @@ bool loadConfig(const char *config, bool persist) {
         !number(strtok_r(nullptr, " ", &save), nextCount, 0, maxRules)) return false;
 
     static Rule next[maxRules];
+    std::unique_ptr<ScenarioRuntime[]> nextRuntime;
+    if (v3 && nextCount) {
+        nextRuntime.reset(new (std::nothrow) ScenarioRuntime[nextCount]());
+        if (!nextRuntime) return false; // Preserve the installed configuration on memory pressure.
+    }
     memset(next, 0, sizeof(next));
+
     for (long i = 0; i < nextCount; ++i) {
         auto &rule = next[i];
         long duration;
         if (v2) {
             long count, mode;
-            if (!expression(rule.where, save, false) ||
-                !number(strtok_r(nullptr, " ", &save), count, 1, maxActions)) return false;
+            if (!expression(rule.where, save, v3) ||
+                !number(strtok_r(nullptr, " ", &save), count, v3 ? 0 : 1, maxActions)) return false;
             rule.count = count;
             for (long j = 0; j < count; ++j)
                 if (!action(rule.actions[j], save, true)) return false;
@@ -211,9 +222,27 @@ bool loadConfig(const char *config, bool persist) {
             rule.where.count = rule.count = rule.release = 1;
         }
         rule.duration = duration;
+        if (v3 && !parseScenarioRuntime(nextRuntime[i], save, rule)) return false;
+        if (v3) {
+            for (long prior = 0; prior < i; ++prior) {
+                if (nextRuntime[prior].visual == nextRuntime[i].visual) return false;
+                for (size_t a = 0; a < rule.count; ++a)
+                    for (size_t b = 0; b < next[prior].count; ++b)
+                        if (rule.actions[a].target == next[prior].actions[b].target &&
+                            nextRuntime[i].policy != nextRuntime[prior].policy) return false;
+            }
+        }
     }
     float nextOffsets[sizeof(drivers) / sizeof(Driver)] = {};
-    if (char *extension = strtok_r(nullptr, " ", &save)) {
+    std::unique_ptr<ScenarioTransition[]> nextTransitions;
+    char *extension = strtok_r(nullptr, " ", &save);
+    if (extension && !strcmp(extension, "FSM")) {
+        if (!v3 || !parseTransitions(save, nextRuntime.get(), nextCount, nextTransitions)) return false;
+        extension = strtok_r(nullptr, " ", &save);
+    }
+    for (long i = 0; v3 && i < nextCount; ++i)
+        if (!next[i].count && !nextRuntime[i].effectCount && !nextRuntime[i].transitionCount) return false;
+    if (extension) {
         long count;
         if (strcmp(extension, "CAL") || !number(strtok_r(nullptr, " ", &save), count, 1, driverCount)) return false;
         for (long i = 0; i < count; ++i) {
@@ -232,6 +261,15 @@ bool loadConfig(const char *config, bool persist) {
         if (!storageReady || preferences.putString("config", config) != strlen(config)) return false;
     }
     memcpy(rules, next, sizeof(Rule) * nextCount);
+    scenarioRuntime = std::move(nextRuntime);
+    scenarioTransitions = std::move(nextTransitions);
+    scenarioV3 = v3;
+    scenarioClock = uint32_t(millis());
+    scenarioElapsed = 0;
+    if (v3) lastSample = scenarioClock;
+    memset(scenarioEnabled, 0, sizeof(scenarioEnabled));
+    memset(scenarioValues, 0, sizeof(scenarioValues));
+    scenarioFaults = 0;
     memcpy(offsets, nextOffsets, sizeof(offsets));
     interval = nextInterval;
     ruleCount = nextCount;
@@ -284,6 +322,7 @@ void readSerial() {
         else if (!overflow && !strcmp(command, "BOOT")) Serial.printf("BOOT %08lx\n",static_cast<unsigned long>(bootToken));
         else if (!overflow && resetRuntime(command)) {}
         else if (!overflow && benchPulse(command)) {}
+        else if (!overflow && scenarioEventCommand(command)) {}
         else if (!overflow && loadConfig(command, true)) Serial.printf("ACK %s\n", revision);
         else Serial.println("ERROR invalid or unsaved configuration");
         commandLength = 0;
@@ -324,14 +363,19 @@ void loop() {
                 ? constrain(reading + offsets[i], drivers[i].minimumReading, drivers[i].maximumReading)
                 : reading;
         }
-        for (size_t i = 0; i < ruleCount; ++i) advance(rules[i], now);
+        if (scenarioV3) sampleScenario(uint32_t(now));
+        else for (size_t i = 0; i < ruleCount; ++i) advance(rules[i], now);
     }
-    for (size_t i = 0; i < ruleCount; ++i) {
+    if (scenarioV3) {
+        memcpy(enabled, scenarioEnabled, sizeof(enabled));
+        memcpy(values, scenarioValues, sizeof(values));
+    }
+    for (size_t i = 0; !scenarioV3 && i < ruleCount; ++i) {
         Rule &rule = rules[i];
         if (!rule.active) continue;
         for (size_t j = rule.count; j > 0; --j) {
             const auto &step = rule.actions[j - 1];
-            if (!enabled[step.target] && lastSample - rule.started >= step.start) {
+            if (!enabled[step.target] && uint32_t(lastSample - rule.started) >= step.start) {
                 enabled[step.target] = true;
                 values[step.target] = step.value;
             }
@@ -348,6 +392,7 @@ void loop() {
     @DISPLAY_UPDATE@
     if (now - lastTelemetry >= 750) {
         lastTelemetry = now;
+        if (scenarioV3 && scenarioFaults) Serial.printf("SCENARIO-FAULT %lu\n", static_cast<unsigned long>(scenarioFaults));
         @GPS_TELEMETRY@
         for (size_t i = 0; i < driverCount; ++i) {
             if (!drivers[i].status && !drivers[i].read) continue;

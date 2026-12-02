@@ -1,0 +1,1001 @@
+{
+  "schema": 1,
+  "scope": "Complete approved Master Directive; these batches do not replace or reduce any Studio/phase/capability.",
+  "tasks": [
+    {
+      "id": "recover-baseline",
+      "mode": "checks",
+      "depends": [],
+      "sections": [
+        2,
+        5,
+        6,
+        30
+      ],
+      "acceptance": "Existing Project Core, PEE, HTTP, circuit and SPICE regressions pass; recovery evidence is preserved. This does not certify the complete product.",
+      "context": [
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "docs/project-core.md",
+        "docs/ngspice-adapter.md"
+      ],
+      "checks": [
+        {
+          "id": "core",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_project_core.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "pee",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_pee.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "engineering-http",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_engineering_http.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "spice",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_spice.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "shared-studio-sdk",
+      "mode": "agent",
+      "depends": [
+        "recover-baseline"
+      ],
+      "sections": [
+        3,
+        4,
+        5,
+        6,
+        8,
+        15,
+        28
+      ],
+      "acceptance": "Implement and adopt one native Studio SDK for canonical project reads, revisioned commands, event cursors, stale results, error handling and lifecycle cleanup. Migrate Circuit Studio to it without changing behavior or duplicating engineering logic. Test cross-Studio synchronization and preservation of local edits. Native Qt/QML only. Existing Angular tests cannot certify this task.",
+      "context": [
+        "native/studio_sdk.py",
+        "native/qml/Main.qml",
+        "engine/native_ipc.py",
+        "design/reference/design-tokens.json",
+        "design/reference/ParanodE-UI-UX"
+      ],
+      "checks": [
+        {
+          "id": "native-ipc",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_ipc.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-qt",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_qt.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "native/*",
+        "tests/*",
+        "engine/native_ipc.py",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "docs/*"
+      ]
+    },
+    {
+      "id": "native-workspace",
+      "mode": "agent",
+      "depends": [
+        "shared-studio-sdk"
+      ],
+      "sections": [
+        1,
+        2,
+        6,
+        25,
+        26,
+        28
+      ],
+      "acceptance": "Integrate the preserved new ParanodE Workspace visual identity/window manager with real existing Studio operations through the shared SDK. No independent sim model, mock controls, iframe launcher substitution or loss of existing functionality. Native window lifecycle/layout is Workspace state. Add functional UI acceptance. Native Qt/QML only. Existing Angular tests cannot certify this task. Capture actual Scenario Studio at reference viewport from a new Qt test tests/test_native_reference_capture.py, save .work/native-qt/scenario-studio.png. Compare against approved reference. This is a minimum gate, not full desktop acceptance.",
+      "context": [
+        "native/studio_sdk.py",
+        "native/qml/Main.qml",
+        "engine/native_ipc.py",
+        "design/reference/design-tokens.json",
+        "design/reference/ParanodE-UI-UX"
+      ],
+      "checks": [
+        {
+          "id": "native-ipc",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_ipc.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-qt",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_qt.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-reference-capture",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_reference_capture.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-visual",
+          "command": [
+            "{python}",
+            "tools/native_visual_check.py",
+            "design/reference/screenshots/scenario-studio.jpg",
+            ".work/native-qt/scenario-studio.png"
+          ],
+          "timeout_seconds": 120
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "native/*",
+        "tests/*",
+        "engine/native_ipc.py",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "docs/*"
+      ]
+    },
+    {
+      "id": "circuit-firmware-lowering",
+      "mode": "agent",
+      "depends": [
+        "shared-studio-sdk"
+      ],
+      "sections": [
+        5,
+        7,
+        8,
+        9,
+        10,
+        16,
+        28,
+        30
+      ],
+      "acceptance": "Verified native net/breadboard-to-GPIO lowering for supported existing ESP32 profiles, preserving stable component references, exact connectivity, electrical guards and common scenario semantics. Reject unmodelled cases. Test real firmware compilation when prepared toolchains exist; do not claim physical passage.",
+      "context": [
+        "engine/circuit.py",
+        "engine/component_registry.py",
+        "engine/project.py",
+        "engine/pee.py",
+        "tests/test_engineering_http.py"
+      ],
+      "checks": [
+        {
+          "id": "circuit-lowering",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_circuit_lowering.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "circuit-regression",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_circuit_graph.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "critical",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "scenario-runtime-semantics",
+      "mode": "agent",
+      "depends": [
+        "circuit-firmware-lowering"
+      ],
+      "sections": [
+        4,
+        5,
+        10,
+        11,
+        16,
+        28,
+        30
+      ],
+      "acceptance": "Complete required typed scenario events/state/arithmetic/scheduling/functions/arbitration and equivalent deterministic simulation/generated runtime behavior, extending existing IR without an incompatible model. Include native/runtime and UI evidence.",
+      "context": [
+        "engine/scenario.py",
+        "engine/scenario_composer.py",
+        "engine/runtime.cpp",
+        "native/qml/ScenarioEditor.qml",
+        "native/studio_sdk.py"
+      ],
+      "checks": [
+        {
+          "id": "scenario-contracts",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_scenario_extended.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "scenario-regression",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_project.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-scenario-runtime",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_scenario_runtime_v3.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-qt",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_qt.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "critical",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "pcb-spice-tool-adapters",
+      "mode": "agent",
+      "depends": [
+        "circuit-firmware-lowering"
+      ],
+      "sections": [
+        11,
+        12,
+        13,
+        23,
+        27,
+        30
+      ],
+      "acceptance": "Complete supported KiCad/shared-SPICE/libngspice adapters with exact pin/net mapping, controlled artifact synchronization, real tool ERC/DRC/fabrication and electrical reference acceptance. Verify versions/licenses/ARM64 capability before claims. Preserve unsupported/hardware gates explicitly.",
+      "context": [
+        "engine/spice.py",
+        "engine/ngspice_adapter.py",
+        "engine/circuit.py",
+        "docs/circuit-engine.md",
+        "docs/ngspice-adapter.md"
+      ],
+      "checks": [
+        {
+          "id": "pcb-adapters",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_pcb_adapter.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "spice",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_spice.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "build-debug-diagnostics",
+      "mode": "agent",
+      "depends": [
+        "shared-studio-sdk"
+      ],
+      "sections": [
+        15,
+        16,
+        17,
+        18,
+        26,
+        27,
+        30
+      ],
+      "acceptance": "Complete required build cancellation/recovery/provenance, toolchain adapters, clangd/static analysis, supported debug and instrument acquisition adapters with genuine tool/hardware capability matrices and executable evidence.",
+      "context": [
+        "engine/server.py",
+        "engine/ide_build.py",
+        "engine/ide_dependencies.py",
+        "src/app/code-workbench.ts",
+        "docs/ide.md"
+      ],
+      "checks": [
+        {
+          "id": "build-debug",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_build_debug_adapters.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "ide-regression",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_ide_modes.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "digital-logic-fpga",
+      "mode": "agent",
+      "depends": [
+        "shared-studio-sdk"
+      ],
+      "sections": [
+        7,
+        11,
+        14,
+        18,
+        23,
+        30
+      ],
+      "acceptance": "Implement shared digital model, truth tables/sequential logic, supported HDL generation, real simulator/waveform/synthesis adapters and compatibility-gated FPGA deployment. Preserve exact simulation provenance and missing-tool/hardware blockers.",
+      "context": [
+        "engine/project_core.py",
+        "engine/pee.py",
+        "docs/PARANODE_MASTER_DIRECTIVE.md"
+      ],
+      "checks": [
+        {
+          "id": "digital-logic",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_digital_logic.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "hdl-adapters",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_hdl_adapters.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "display-gps-iot",
+      "mode": "agent",
+      "depends": [
+        "scenario-runtime-semantics"
+      ],
+      "sections": [
+        19,
+        20,
+        21,
+        23,
+        24,
+        30
+      ],
+      "acceptance": "Complete required LVGL/display controls and generation, gpsd/geospatial/polygon/offline GPS, and real local MQTT/provisioning/auth/TLS/recovery integrations through common contracts. Never export plaintext credentials or fabricate measured data.",
+      "context": [
+        "engine/display.py",
+        "engine/gps.py",
+        "engine/modules/neo-6m/driver.inc",
+        "src/app/display-designer.ts",
+        "src/app/gps-replay.ts"
+      ],
+      "checks": [
+        {
+          "id": "gps-geospatial",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_gps_polygon.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "mqtt",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_mqtt_integration.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "display-generation",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_display_lvgl.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "mechanical-manufacturing",
+      "mode": "agent",
+      "depends": [
+        "pcb-spice-tool-adapters"
+      ],
+      "sections": [
+        12,
+        22,
+        23,
+        26,
+        30
+      ],
+      "acceptance": "Integrate optional FreeCAD/OpenCASCADE/OpenSCAD/OpenPnP workflows using authoritative board dimensions/artifacts and real supported exports. Explicit machine and low-memory/remote-host compatibility gates.",
+      "context": [
+        "engine/project_core.py",
+        "engine/pee.py",
+        "docs/PARANODE_MASTER_DIRECTIVE.md"
+      ],
+      "checks": [
+        {
+          "id": "mechanical",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_mechanical_adapters.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "manufacturing",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_manufacturing.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "engineering",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "engineering-packages-security",
+      "mode": "agent",
+      "depends": [
+        "shared-studio-sdk"
+      ],
+      "sections": [
+        7,
+        23,
+        24,
+        26,
+        27,
+        30
+      ],
+      "acceptance": "Complete signed architecture-aware engineering packages/profiles, dependencies/offline install/rollback/extension permissions/isolation, complete actual inventory/license/vulnerability evidence and least-privilege shared execution contracts.",
+      "context": [
+        "engine/package_sdk.py",
+        "engine/scenario_packages.py",
+        "engine/os_release.py",
+        "engine/sbom.py",
+        "engine/offline.py"
+      ],
+      "checks": [
+        {
+          "id": "engineering-packages",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_engineering_packages.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "security",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_security_inventory.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "critical",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "arm64-os-release",
+      "mode": "agent",
+      "depends": [
+        "native-workspace",
+        "engineering-packages-security",
+        "build-debug-diagnostics"
+      ],
+      "sections": [
+        2,
+        25,
+        26,
+        27,
+        30,
+        31
+      ],
+      "acceptance": "Build/test signed Debian ARM64 bootable OS with desktop/kiosk/headless, safe install/recovery/factory reset/signed recoverable updates, offline prepared workflows, measured profiles and artifacts. A runnable builder and actual image evidence are mandatory; physical Pi acceptance remains NOT_VERIFIED absent hardware.",
+      "context": [
+        "os/build-image.sh",
+        "os/verify-live.py",
+        "engine/host_control.py",
+        "engine/os_release.py",
+        "docs/iso-verification.md"
+      ],
+      "checks": [
+        {
+          "id": "arm64-release",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_arm64_release.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "release-integrity",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_os_release.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "critical",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    },
+    {
+      "id": "complete-product-acceptance",
+      "mode": "agent",
+      "depends": [
+        "native-workspace",
+        "scenario-runtime-semantics",
+        "pcb-spice-tool-adapters",
+        "build-debug-diagnostics",
+        "digital-logic-fpga",
+        "display-gps-iot",
+        "mechanical-manufacturing",
+        "engineering-packages-security",
+        "arm64-os-release"
+      ],
+      "sections": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "acceptance": "Audit every approved capability/Studio/phase against authoritative implementation and L0\u2013L5 evidence. Produce complete traceability, documentation, SBOM, benchmarks, signed image/checksums and physical acceptance where hardware exists. Never mark product complete with missing or NOT_VERIFIED mandatory gates.",
+      "context": [
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "docs/PARANODE_MASTER_DIRECTIVE.md",
+        "docs/PARANODE_AUTONOMOUS_DIRECTIVE.md"
+      ],
+      "checks": [
+        {
+          "id": "python-regression",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "timeout_seconds": 900
+        },
+        {
+          "id": "product-acceptance",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_product_acceptance.py"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "id": "native-qt",
+          "command": [
+            "{python}",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_native_qt.py"
+          ],
+          "timeout_seconds": 300
+        }
+      ],
+      "routing": "critical",
+      "allowed_paths": [
+        "engine/*",
+        "native/*",
+        "tests/*",
+        "docs/*",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "IMPLEMENTATION_STATUS.md",
+        "TASKS.md",
+        "os/*",
+        "public/*",
+        "src/*",
+        "tools/*"
+      ]
+    }
+  ]
+}

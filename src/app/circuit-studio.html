@@ -1,0 +1,84 @@
+<section class="panel circuit-panel">
+  <div class="panel-head"><div><h2>Circuit Studio</h2><p>Shared electrical nets · explicit ideal models · revision-bound results</p></div><button class="button neutral" (click)="load()" [disabled]="busy()">Reload circuit</button></div>
+  @if(error()){<p role="alert" class="message error">{{error()}}</p>}
+  @if(snapshot();as project){
+    <p class="inline-note">Revision {{project.revision}}. Validation covers declared connectivity; it does not prove physical wiring. Native circuit firmware lowering is unavailable until its exact pin mapping is verified.</p>
+    <div class="new-circuit"><label>New electrical project name<input [(ngModel)]="newName" maxlength="80"></label><button class="button neutral" (click)="create()" [disabled]="busy() || !newName.trim()">Create electrical project</button></div>
+    <fieldset [disabled]="busy() || outdated()">
+      <h3>Components</h3>
+      <div class="circuit-fields">
+        <label>Component identity<input aria-label="Component identity" [(ngModel)]="partId" maxlength="64"></label>
+        <label>Ideal model<select aria-label="Ideal model" [ngModel]="profileId" (ngModelChange)="chooseProfile($event)">@for(item of profiles;track item[0]){<option [value]="item[0]">{{item[1].name}}</option>}</select></label>
+        @if(parameter;as item){<label>{{item[0]}} ({{item[1].unit}})<input aria-label="Model value" type="number" [min]="item[1].minimum" [max]="item[1].maximum" [(ngModel)]="partValue"></label>}
+        @if(profileId==='ideal-dc-source'){<label>AC amplitude (V)<input aria-label="AC amplitude" type="number" min="0" max="1000" [(ngModel)]="sourceAc"></label>}
+      </div>
+      <button class="button primary" (click)="addPart()" [disabled]="!partId">Add circuit component</button>
+      <p class="inline-note">Ideal models describe computation, not a verified manufactured component or its power ratings.</p>
+      <div class="part-list">
+        @for(part of parts;track part.id){
+          <article><strong>{{part.id}}</strong><span>{{registry()[part.profile]?.name ?? part.profile}}</span>
+            @for(field of fields(part);track field[0]){<label>{{field[0]}} ({{field[1].unit}})<input type="number" [attr.aria-label]="part.id+' '+field[0]" [min]="field[1].minimum" [max]="field[1].maximum" [(ngModel)]="parameterDraft[part.id][field[0]]"></label>}
+            @if(part.profile.startsWith('ideal-')){<button class="button neutral" (click)="editPart(part)">Apply {{part.id}} values</button>}
+            <button class="button neutral" (click)="removePart(part)">Remove {{part.id}}</button>
+          </article>
+        } @empty {<p>No components. Add explicit models to begin.</p>}
+      </div>
+      <h3>Electrical nets</h3>
+      <div class="circuit-fields">
+        <label>First terminal<select aria-label="First terminal" [(ngModel)]="first">@for(terminal of terminals;track terminal.value){<option [value]="terminal.value">{{terminal.label}}</option>}</select></label>
+        <label>Second terminal<select aria-label="Second terminal" [(ngModel)]="second">@for(terminal of terminals;track terminal.value){<option [value]="terminal.value">{{terminal.label}}</option>}</select></label>
+        <label>Net label<input [(ngModel)]="netName" maxlength="64"></label>
+      </div>
+      <button class="button neutral" (click)="addNet()" [disabled]="!first || !second || first===second">Connect terminals</button>
+      @for(net of project.model.circuit.nets;track net.id){<div class="net-row"><strong>{{net.name || 'Net'}}</strong><span>@for(terminal of net.terminals;track $index){ {{terminal.component}}.{{terminal.pin}} }</span><button class="button neutral" (click)="removeNet(net.id)">Remove net {{net.name || net.id}}</button></div>}
+      <div class="circuit-viewport">
+        <svg [attr.viewBox]="'0 0 730 '+Math.max(300,Math.ceil(parts.length/3)*130+70)" role="group" aria-label="Shared circuit connectivity">
+          @for(net of project.model.circuit.nets;track net.id){<polyline [attr.points]="path(net)" fill="none" stroke="#6e9a43" stroke-width="2" />}
+          @for(part of parts;track part.id;let index=$index){
+            <g cdkDrag (cdkDragEnded)="move($event,part,index)" [attr.aria-label]="'Move '+part.id" tabindex="0">
+              <rect [attr.x]="position(part,index).x" [attr.y]="position(part,index).y" width="180" [attr.height]="Math.max(78,pins(part).length*16+40)" rx="8" fill="var(--white)" stroke="#839779" />
+              <text [attr.x]="position(part,index).x+10" [attr.y]="position(part,index).y+20">{{part.id}}</text>
+              @for(pin of pins(part);track pin;let pinIndex=$index){<text [attr.x]="position(part,index).x+10" [attr.y]="position(part,index).y+36+pinIndex*16" font-size="10">{{pin}}</text><circle [attr.cx]="position(part,index).x+85" [attr.cy]="position(part,index).y+32+pinIndex*16" r="3" fill="#6e9a43" />}
+            </g>
+          }
+        </svg>
+      </div>
+      <p class="inline-note">Drag component cards to move the Workspace view. Visual position never changes electrical nets.</p>
+      <button class="button neutral" (click)="analyze('circuit')">Validate declared circuit</button>
+      <h3>Electrical analysis</h3>
+      <p class="inline-note">ngspice: {{tool()?.state ?? 'Checking'}} {{tool()?.version ?? ''}}. {{tool()?.reason ?? ''}}</p>
+      <div class="circuit-fields">
+        <label>Analysis<select aria-label="Analysis" [(ngModel)]="analysis"><option value="op">DC operating point</option><option value="dc">DC sweep</option><option value="ac">AC sweep</option><option value="tran">Transient</option></select></label>
+        <label>Reference terminal<select aria-label="Reference terminal" [(ngModel)]="reference">@for(terminal of terminals;track terminal.value){<option [value]="terminal.value">{{terminal.label}}</option>}</select></label>
+        @if(analysis==='dc'){
+          <label>Sweep source<select [(ngModel)]="source">@for(part of sources;track part.id){<option [value]="part.id">{{part.id}}</option>}</select></label>
+          <label>Start voltage<input type="number" [(ngModel)]="sweepStart"></label><label>Stop voltage<input type="number" [(ngModel)]="sweepStop"></label><label>Voltage step<input type="number" [(ngModel)]="sweepStep"></label>
+        }
+        @if(analysis==='ac'){
+          <label>Start frequency (Hz)<input type="number" min="0" [(ngModel)]="frequencyStart"></label><label>Stop frequency (Hz)<input type="number" min="0" [(ngModel)]="frequencyStop"></label><label>Frequency points<input type="number" min="1" max="10000" [(ngModel)]="frequencyPoints"></label>
+        }
+        @if(analysis==='tran'){
+          <label>Time step (s)<input type="number" min="0" [(ngModel)]="timeStep"></label><label>Stop time (s)<input type="number" min="0" [(ngModel)]="timeStop"></label>
+          <label>Initial voltage terminal<select [(ngModel)]="initialTerminal"><option value="">Use operating point</option>@for(terminal of terminals;track terminal.value){<option [value]="terminal.value">{{terminal.label}}</option>}</select></label><label>Initial voltage (V)<input type="number" [(ngModel)]="initialVoltage"></label>
+        }
+      </div>
+      <button class="button neutral" (click)="analyze('spice-netlist')" [disabled]="!reference">Generate SPICE source</button>
+      <button class="button primary" (click)="analyze('spice')" [disabled]="!reference || tool()?.state!=='available'">Run ngspice analysis</button>
+    </fieldset>
+  }
+  @if(result();as observed){
+    <section class="electrical-evidence" aria-label="Electrical result">
+      <h3>Result · {{observed.evidence.scope}}</h3><p role="status">Source revision {{observed.revision}} · {{stale ? 'STALE: engineering inputs changed' : 'Current engineering inputs'}}</p>
+      @for(issue of observed.evidence.errors ?? [];track $index){<p class="message error">{{issue.code}}: {{issue.message}}</p>}
+      @for(issue of observed.evidence.warnings ?? [];track $index){<p class="inline-note">{{issue.code}}: {{issue.message}}</p>}
+      @if(observed.evidence.result;as plot){
+        <p>{{plot.plot}} · {{plot.point_count}} samples · {{observed.evidence.tool?.name}} {{observed.evidence.tool?.version}}</p>
+        <label>Result vector<select aria-label="Result vector" [(ngModel)]="selectedVector">@for(vector of plot.vectors;track vector.name){<option [value]="vector.name">{{vector.name}} · {{vector.unit}}</option>}</select></label>
+        @if(vector;as selected){<p>First: {{format(selected.values[0])}} · Last: {{format(selected.values.at(-1))}} {{selected.unit}}</p><svg viewBox="0 0 600 300" role="img" aria-label="Computed electrical waveform"><polyline [attr.points]="trace" fill="none" stroke="#709d3b" stroke-width="2" /></svg><p class="inline-note">Horizontal: sample index. Vertical range: {{verticalRange}} {{selected.unit}} {{typeofValue(selected.values[0]) ? '(complex magnitude)' : ''}}. Values are computed, not physically measured.</p>}
+      }
+      @if(observed.evidence.nodes){<details><summary>Exact node mapping</summary><pre>{{nodeMapping}}</pre></details>}
+      @if(observed.evidence.netlist){<details><summary>Generated SPICE source</summary><pre>{{observed.evidence.netlist}}</pre></details><button class="button neutral" (click)="download('netlist')">Export SPICE source</button>}
+      <button class="button neutral" (click)="download('result')">Export electrical result</button>
+    </section>
+  }
+</section>

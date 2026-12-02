@@ -1,0 +1,435 @@
+﻿"""Shared Qt Studio session over the existing PEE stdio IPC."""
+import json
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+from PySide6.QtCore import QObject, Property, QProcess, QSettings, QTimer, Signal, Slot
+
+
+class StudioBridge(QObject):
+    changed = Signal()
+    projectsChanged = Signal()
+    messageChanged = Signal()
+    errorChanged = Signal()
+    eventsReceived = Signal(str, 'QVariantList')
+    resultsChanged = Signal()
+    scenarioSaved = Signal(str, int)
+    scenarioFinished = Signal()
+    circuitPositionSaved = Signal(str, str, float, float)
+    circuitPositionFailed = Signal(str, str, str)
+
+    def __init__(self, data, parent=None):
+        super().__init__(parent)
+        self._snapshot = {}
+        self._projects = []
+        self._message = 'Starting PEE'
+        self._error = {}
+        self._results = {}
+        self._shown_result = None
+        self._capabilities = {}
+        self._closed = False
+        self._failed = False
+        self._generation = 0
+        self._selecting = False
+        self._syncing = False
+        self._cursor = 0
+        self._sequence = 0
+        self._pending = {}
+        self._buffer = b''
+        self._layout = QSettings(str(Path(data) / 'native-workspace.ini'), QSettings.Format.IniFormat, self)
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(500)
+        self.timer.timeout.connect(self.refresh)
+        self.process = QProcess(self)
+        self.process.setWorkingDirectory(str(Path(__file__).resolve().parents[1]))
+        self.process.readyReadStandardOutput.connect(self._receive)
+        self.process.started.connect(self._started)
+        self.process.errorOccurred.connect(
+            lambda _: self._disconnect('PEE process error: ' + self.process.errorString())
+        )
+        self.process.finished.connect(
+            lambda code, _: self._disconnect(f'PEE process exited ({code}).')
+        )
+        self.process.start(sys.executable, ['-m', 'engine.native_ipc', '--data', str(data)])
+
+    @Property('QVariantMap', notify=changed)
+    def snapshot(self):
+        return self._snapshot
+
+    @Property('QVariantList', notify=projectsChanged)
+    def projects(self):
+        return self._projects
+
+    @Property('QVariantMap', notify=errorChanged)
+    def error(self):
+        return self._error
+
+    @Property('QVariantMap', notify=resultsChanged)
+    def results(self):
+        return self._results
+
+    @Property(str, notify=messageChanged)
+    def status(self):
+        return self._message
+
+    def _installed_capabilities(self, kind):
+        hardware = self._snapshot.get('model', {}).get('hardware', {})
+        installed = {part['profile'] for part in hardware.get('components', [])}
+        return [item for item in self._capabilities.get(kind, []) if item['id'] in installed]
+
+    @Property('QVariantList', notify=changed)
+    def actuators(self):
+        return self._installed_capabilities('actuators')
+
+    @Property('QVariantList', notify=changed)
+    def sensors(self):
+        return self._installed_capabilities('sensors')
+
+    def _message_text(self, message):
+        self._shown_result = None
+        self._message = message
+        self.messageChanged.emit()
+
+    def _report(self, error):
+        self._error = error
+        self.errorChanged.emit()
+        self._message_text(error['message'])
+
+    def _clear_error(self):
+        if self._error:
+            self._error = {}
+            self.errorChanged.emit()
+
+    def _request(self, method, params, receive, failed=None, *, scoped=True):
+        failed = failed or self._report
+        if self._closed or self._failed or self.process.state() != QProcess.Running:
+            failed({'code': 'disconnected', 'message': 'PEE is disconnected.'})
+            return
+        self._sequence += 1
+        identifier = self._sequence
+        generation = self._generation if scoped else None
+        try:
+            line = json.dumps({'id': identifier, 'method': method, 'params': params},
+                              allow_nan=False).encode() + b'\n'
+        except (ValueError, TypeError) as error:
+            failed({'code': 'invalid_request', 'message': str(error)})
+            return
+        self._pending[identifier] = (generation, receive, failed)
+        if self.process.write(line) != len(line):
+            self._disconnect('Could not send request to PEE.')
+
+    def _receive(self):
+        incoming = self.process.readAllStandardOutput()
+        if self._closed or self._failed:
+            return
+        self._buffer += bytes(incoming)
+        while not self._closed and not self._failed and b'\n' in self._buffer:
+            line, self._buffer = self._buffer.split(b'\n', 1)
+            try:
+                response = json.loads(line)
+                identifier = response['id']
+                if identifier is not None and type(identifier) is not int:
+                    raise ValueError('Invalid response identifier.')
+                if 'error' in response:
+                    error = response['error']
+                    if not isinstance(error['code'], str) or not isinstance(error['message'], str):
+                        raise ValueError('Invalid error response.')
+                else:
+                    response['result']
+            except (ValueError, KeyError, TypeError):
+                self._disconnect('Invalid PEE response.', 'invalid_response')
+                return
+            request = self._pending.pop(identifier, None)
+            if request is None:
+                if identifier is None and 'error' in response:
+                    self._disconnect(error['message'], error['code'])
+                continue
+            generation, receive, failed = request
+            if generation is None or generation == self._generation:
+                if 'error' in response:
+                    failed(error)
+                else:
+                    receive(response['result'])
+
+    def _disconnect(self, message, code='disconnected'):
+        if self._closed or self._failed:
+            return
+        self._failed = True
+        self.timer.stop()
+        self._buffer = b''
+        pending, self._pending = self._pending, {}
+        error = {'code': code, 'message': message}
+        for generation, _, failed in pending.values():
+            if generation is None or generation == self._generation:
+                failed(error)
+        self._report(error)
+        self.process.closeWriteChannel()
+
+    def _started(self):
+        if self._closed:
+            return
+        self._request('capabilities', {}, self._set_capabilities, scoped=False)
+        self._request('projects', {}, self._listed, scoped=False)
+        self.timer.start()
+
+    def _set_capabilities(self, capabilities):
+        self._capabilities = capabilities
+        self.changed.emit()
+
+    def _listed(self, projects):
+        self._projects = projects
+        self.projectsChanged.emit()
+        if projects and not self._snapshot and not self._selecting:
+            self.selectProject(projects[0]['id'])
+        elif not projects:
+            self._message_text('No saved projects. Native project creation is not implemented yet.')
+
+    def _read_snapshot(self, identity, receive, failed=None):
+        self._request('snapshot', {'project_id': identity}, receive, failed)
+
+    @Slot(str)
+    def selectProject(self, identity):
+        self._generation += 1
+        self._pending = {key: request for key, request in self._pending.items() if request[0] is None}
+        self._selecting = True
+        self._syncing = False
+        self.scenarioFinished.emit()
+
+        def selected(snapshot):
+            self._selecting = False
+            if self._snapshot.get('id') != snapshot['id']:
+                self._cursor = 0
+            self._clear_error()
+            self._accept(snapshot)
+
+        def failed(error):
+            self._selecting = False
+            self._report(error)
+
+        self._read_snapshot(identity, selected, failed)
+
+    def _accept(self, snapshot):
+        previous = self._snapshot
+        if previous.get('id') == snapshot['id'] and previous['revision'] >= snapshot['revision']:
+            return
+        self._snapshot = {key: value for key, value in snapshot.items() if key != 'validation'}
+        self._update_results()
+        if self._shown_result is None and not self._error:
+            self._message_text(f"Project revision {snapshot['revision']}")
+        self.changed.emit()
+
+    @Slot()
+    def refresh(self):
+        if self._closed or self._failed or self._selecting or self._syncing or not self._snapshot:
+            return
+        identity = self._snapshot['id']
+        self._syncing = True
+
+        def failed(error):
+            self._syncing = False
+            self._report(error)
+
+        def publish(events):
+            self._syncing = False
+            if events:
+                self._cursor = events[-1]['sequence']
+                self.eventsReceived.emit(identity, events)
+
+        def received(events):
+            if events and events[-1]['revision'] > self._snapshot['revision']:
+                def synchronized(snapshot):
+                    self._accept(snapshot)
+                    publish(events)
+
+                self._read_snapshot(identity, synchronized, failed)
+            else:
+                publish(events)
+
+        self._request('events', {'project_id': identity, 'after': self._cursor}, received, failed)
+
+    def _check_revision(self, project_id, revision, failed):
+        if self._closed or self._failed:
+            failed({'code': 'disconnected', 'message': 'PEE is disconnected.'})
+            return False
+        if self._selecting or project_id != self._snapshot.get('id') or revision != self._snapshot.get('revision'):
+            failed({'code': 'conflict', 'message': 'Project revision changed. Review the draft before saving.'})
+            return False
+        return True
+
+    def command(self, name, arguments, *, project_id=None, revision=None, saved=None, failed=None):
+        """Apply a PEE command, optionally pinned to the revision an editor loaded."""
+        failed = failed or self._report
+        if project_id is None:
+            project_id = self._snapshot.get('id')
+            revision = self._snapshot.get('revision')
+        if not project_id or not self._check_revision(project_id, revision, failed):
+            if not project_id:
+                failed({'code': 'no_project', 'message': 'Select a project first.'})
+            return
+
+        def accepted(snapshot):
+            self._clear_error()
+            self._accept(snapshot)
+            if saved:
+                saved(snapshot)
+
+        def rejected(error):
+            failed(error)
+            if error['code'] == 'conflict':
+                self.refresh()
+
+        request = {'expected_revision': revision, 'command': name, 'arguments': arguments}
+        self._request('command', {'project_id': project_id, 'request': request}, accepted, rejected)
+
+    @Slot(str)
+    def rename(self, name):
+        self.command('RenameProject', {'name': name})
+
+    @Slot(result=str)
+    def newRuleIdentity(self):
+        return uuid4().hex
+
+    @Slot(str, int, 'QVariantList', int)
+    def saveScenario(self, project_id, revision, rules, interval):
+        def saved(snapshot):
+            errors = snapshot.get('validation', {}).get('errors', [])
+            message = 'Draft saved. ' + ' '.join(errors) if errors else f"Scenario saved at revision {snapshot['revision']}"
+            self._message_text(message)
+            self.scenarioSaved.emit(snapshot['id'], snapshot['revision'])
+            self.scenarioFinished.emit()
+
+        def failed(error):
+            self._report(error)
+            self.scenarioFinished.emit()
+
+        self.command('ReplaceScenario', {'rules': rules, 'interval': interval},
+                     project_id=project_id, revision=revision, saved=saved, failed=failed)
+
+    def _is_stale(self, result):
+        return (result['project_id'] != self._snapshot.get('id')
+                or result['semantic_hash'] != self._snapshot.get('semantic_hash'))
+
+    def _update_results(self):
+        if not self._results:
+            return
+        results = {kind: {**result, 'stale': self._is_stale(result)}
+                   for kind, result in self._results.items() if result['project_id'] == self._snapshot['id']}
+        if results != self._results:
+            self._results = results
+            if self._shown_result in results:
+                self._show_result(self._shown_result)
+            else:
+                self._shown_result = None
+            self.resultsChanged.emit()
+
+    def _show_result(self, kind):
+        result = self._results[kind]
+        if result['stale']:
+            self._message = f"Stale {kind} result from revision {result['revision']}. Run it again for the current inputs."
+        else:
+            self._message = json.dumps(result, ensure_ascii=False)
+        self._shown_result = kind
+        self.messageChanged.emit()
+
+    def _analyze(self, method, **arguments):
+        if not self._snapshot:
+            self._report({'code': 'no_project', 'message': 'Select a project first.'})
+            return
+        identity = self._snapshot['id']
+        revision = self._snapshot['revision']
+        if not self._check_revision(identity, revision, self._report):
+            return
+
+        def recorded(result):
+            def checked(snapshot):
+                self._clear_error()
+                self._accept(snapshot)
+                kind = result['kind']
+                self._results[kind] = {**result, 'stale': result['stale'] or self._is_stale(result)}
+                self._show_result(kind)
+                self.resultsChanged.emit()
+
+            self._read_snapshot(identity, checked)
+
+        self._request(method, {'project_id': identity, 'expected_revision': revision, **arguments}, recorded)
+
+    @Slot(str)
+    def execute(self, method):
+        if method not in ('validate', 'firmware'):
+            self._report({'code': 'unsupported_operation', 'message': 'Unsupported engineering operation.'})
+            return
+        self._analyze(method)
+
+    @Slot(str, 'QVariantMap')
+    def executeTool(self, operation, arguments):
+        self._analyze('tool', operation=operation, arguments=arguments)
+
+    @Slot(str, float, int)
+    def simulate(self, sensor, value, duration):
+        self.simulateTimeline(duration, [{'at': 0, 'sensor': sensor, 'value': value}] if sensor else [])
+
+    @Slot(int, 'QVariantList')
+    def simulateTimeline(self, duration, inputs):
+        self._analyze('simulate', duration=duration, inputs=inputs)
+
+    def _workspace_position(self, group, identity, x, y, **command_options):
+        workspace = dict(self._snapshot.get('workspace', {}))
+        positions = dict(workspace.get(group, {}))
+        positions[identity] = {'x': x, 'y': y}
+        workspace[group] = positions
+        self.command('SetWorkspace', {'workspace': workspace}, **command_options)
+
+    @Slot(str, float, float)
+    def position(self, studio, x, y):
+        self._workspace_position('nativeQtWindows', studio, x, y)
+
+    @Slot(str, result='QVariantMap')
+    def windowLayout(self, project_id):
+        key = 'projects/' + project_id.encode().hex()
+        try:
+            layout = json.loads(self._layout.value(key, '{}', type=str))
+        except ValueError:
+            return {}
+        return layout if isinstance(layout, dict) else {}
+
+    @Slot(str, 'QVariantMap')
+    def saveWindowLayout(self, project_id, layout):
+        if project_id != self._snapshot.get('id'):
+            return
+        self._layout.setValue('projects/' + project_id.encode().hex(), json.dumps(layout))
+        self._layout.sync()
+        if self._layout.status() != QSettings.Status.NoError:
+            self._report({'code': 'workspace_io', 'message': 'Could not save the local window layout.'})
+
+    @Slot(str, int, str, float, float)
+    def componentPosition(self, project_id, revision, identity, x, y):
+        def failed(error):
+            self._report(error)
+            self.circuitPositionFailed.emit(project_id, identity, error['message'])
+
+        if not self._check_revision(project_id, revision, failed):
+            return
+        components = self._snapshot['model']['hardware']['components']
+        if not any(part['id'] == identity for part in components):
+            failed({'code': 'invalid_request', 'message': 'The component is no longer in the project.'})
+            return
+        self._workspace_position('nativeCircuitPositions', identity, x, y, project_id=project_id,
+                                 revision=revision, failed=failed,
+                                 saved=lambda _: self.circuitPositionSaved.emit(project_id, identity, x, y))
+
+    @Slot()
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        self.timer.stop()
+        self._pending.clear()
+        self._buffer = b''
+        self.process.closeWriteChannel()
+        if self.process.state() != QProcess.NotRunning and not self.process.waitForFinished(2000):
+            self.process.terminate()
+            if not self.process.waitForFinished(1000):
+                self.process.kill()
+                self.process.waitForFinished(1000)

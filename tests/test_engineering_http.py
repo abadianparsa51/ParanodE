@@ -1,0 +1,180 @@
+from contextlib import ExitStack
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from engine import server
+from engine.project import new_project
+
+class EngineeringHttpTests(unittest.TestCase):
+    def setUp(self):
+        stack=ExitStack();self.addCleanup(stack.close)
+        folder=stack.enter_context(tempfile.TemporaryDirectory())
+        stack.enter_context(patch.object(server,'DATA',Path(folder)))
+        stack.enter_context(patch.object(server.Api,'log_message'))
+        http=stack.enter_context(server.ThreadingHTTPServer(('127.0.0.1',0),server.Api))
+        thread=threading.Thread(target=http.serve_forever);thread.start()
+        self.addCleanup(thread.join);self.addCleanup(http.shutdown)
+        self.client=HTTPConnection('127.0.0.1',http.server_port,timeout=5);self.addCleanup(self.client.close)
+        self.project=server.save_project(new_project('proximity-led'))
+        self.path='/api/engineering/projects/'+self.project['id']
+    def call(self,path,data=None):
+        self.client.request('GET' if data is None else 'POST',path,None if data is None else json.dumps(data),{} if data is None else {'Content-Type':'application/json'})
+        response=self.client.getresponse();return response.status,json.loads(response.read())
+    def command(self,name,args,revision):
+        return self.call(self.path+'/commands',{'expected_revision':revision,'command':name,'arguments':args})
+    def test_revision_queries_commands_results_and_conflict_status(self):
+        status,initial=self.call(self.path);self.assertEqual(status,200);self.assertEqual(initial['revision'],1)
+        status,result=self.call(self.path+'/validate',{'expected_revision':1,'arguments':{}})
+        self.assertEqual(status,200);self.assertEqual(result['evidence']['errors'],[]);self.assertFalse(result['stale'])
+        status,moved=self.command('SetWorkspace',{'workspace':{'layout':{'zoom':1.5}}},1)
+        self.assertEqual(status,200);self.assertEqual(moved['revision'],2)
+        self.assertFalse(self.call(self.path+'/results/'+result['id'])[1]['stale'])
+        status,changed=self.command('ReplaceBoard',{'board':'esp32-s3-mini'},2)
+        self.assertEqual(status,200);self.assertTrue(self.call(self.path+'/results/'+result['id'])[1]['stale'])
+        self.assertEqual(self.call('/api/projects/save',{**self.project,'name':'Concurrent tab'})[0],409)
+        self.assertEqual(self.command('RenameProject',{'name':'Stale'},2)[0],409)
+        self.assertEqual(self.call(self.path+'/simulate',{'expected_revision':2,'arguments':{'duration':200,'inputs':[]}})[0],409)
+        status,trace=self.call(self.path+'/simulate',{'expected_revision':3,'arguments':{'duration':400,'inputs':[]}})
+        self.assertEqual(status,200);self.assertEqual(trace['kind'],'simulation');self.assertEqual(trace['evidence']['mode'],'logical-simulation')
+        events=self.call(self.path+'/events')[1]
+        self.assertEqual(events['events'][-1]['revision'],3)
+        self.assertEqual(self.call(self.path+'/events?after='+str(events['cursor']))[1]['events'],[])
+        self.assertEqual(self.call(self.path+'/events?after=-1')[0],400)
+        current=self.call('/api/projects')[1][0]
+        self.assertEqual(current['board'],'esp32-s3-mini');self.assertEqual(current['expected_revision'],3)
+    def test_invalid_operation_cannot_mutate_or_execute_arbitrary_tools(self):
+        self.assertEqual(self.command('RunShell',{'command':'arbitrary'},1)[0],400)
+        self.assertEqual(self.command('ReplaceBoard',{'board':'unknown'},1)[0],400)
+        self.assertEqual(self.call(self.path)[1]['revision'],1)
+        self.assertEqual(self.call(self.path+'/validate',{'expected_revision':1,'arguments':{'unexpected':1}})[0],400)
+
+    def test_native_circuit_is_shared_and_cannot_silently_compile_legacy_wiring(self):
+        _,catalog=self.call('/api/engineering/registry')
+        self.assertIn('hc-sr04',catalog['profiles']);self.assertFalse(catalog['physical_verified'])
+        nets=[{'id':'led-ground','terminals':[{'component':'led','pin':'Cathode'},{'component':'$board','pin':'GND'}]}]
+        status,updated=self.command('ReplaceCircuit',{'nets':nets,'breadboards':[]},1)
+        self.assertEqual(status,200);self.assertEqual(updated['model']['circuit']['nets'],nets)
+        self.assertTrue(any('verified firmware net-to-pin adapter' in error for error in updated['validation']['errors']))
+        status,result=self.call(self.path+'/circuit',{'expected_revision':2,'arguments':{}})
+        self.assertEqual(status,200);self.assertEqual(result['revision'],2);self.assertEqual(result['kind'],'electrical')
+        self.assertFalse(result['evidence']['physical_verified'])
+        projection=self.call('/api/projects')[1][0]
+        self.assertEqual(projection['engineeringCircuit']['nets'],nets)
+        status,rejected=self.call('/api/ide/generated',projection)
+        self.assertEqual(status,400);self.assertIn('verified firmware net-to-pin adapter',rejected['error'])
+        self.command('ReplaceCircuit',{'nets':[],'breadboards':[]},2)
+        self.assertFalse(self.call(self.path)[1]['model']['circuit']['nets'])
+        projection=self.call('/api/projects')[1][0]
+        self.assertNotIn('engineeringCircuit',projection)
+        self.assertEqual(self.call('/api/ide/generated',projection)[0],200)
+
+    def test_native_supported_graph_generates_exact_gpio_source_with_revision_evidence(self):
+        project=new_project();project['modules']=['bh1750'];project['wiring']={'bh1750.SDA':18,'bh1750.SCL':19}
+        self.project=server.save_project(project);self.path='/api/engineering/projects/'+self.project['id']
+        nets=[{'id':name,'terminals':[{'component':'bh1750','pin':signal},{'component':'$board','pin':pin}]} for name,signal,pin in [('sda','SDA','21'),('scl','SCL','22'),('supply','VCC','3V3'),('ground','GND','GND')]]
+        status,updated=self.command('ReplaceCircuit',{'nets':nets,'breadboards':[]},1)
+        self.assertEqual(status,200);self.assertEqual(updated['validation']['errors'],[])
+        status,evidence=self.call(self.path+'/validate',{'expected_revision':2,'arguments':{}})
+        self.assertEqual(status,200);self.assertEqual(evidence['revision'],2)
+        projection=next(project for project in self.call('/api/projects')[1] if project['id']==self.project['id'])
+        status,generated=self.call('/api/ide/generated',projection)
+        self.assertEqual(status,200)
+        source=next(file['content'] for file in generated['files'] if file['path']=='src/main.cpp')
+        self.assertIn('constexpr int SDA_PIN = 21;',source);self.assertIn('constexpr int SCL_PIN = 22;',source)
+        nets[0]['terminals'][1]['pin']='19'
+        self.assertEqual(self.command('ReplaceCircuit',{'nets':nets,'breadboards':[]},2)[0],200)
+        self.assertTrue(self.call(self.path+'/results/'+evidence['id'])[1]['stale'])
+
+    @unittest.skipUnless(os.environ.get('PARANODE_KICAD'),'Real KiCad not configured')
+    def test_actual_pcb_export_revision_mapping_and_invalidation(self):
+        # An empty saved project isolates this export from the pre-existing LED circuit.
+        self.project=server.save_project(new_project());self.path='/api/engineering/projects/'+self.project['id']
+        for revision,identity in [(1,'r1'),(2,'r2')]:
+            self.assertEqual(self.command('AddCircuitComponent',{'id':identity,'profile':'ideal-resistor','parameters':{'resistance':1000}},revision)[0],200)
+        nets=[{'id':'shared','terminals':[{'component':'r1','pin':'2'},{'component':'r2','pin':'1'}]}]
+        self.assertEqual(self.command('ReplaceCircuit',{'nets':nets,'breadboards':[]},3)[0],200)
+        layout={'width_mm':40,'height_mm':30,'placements':[{'component':id,'footprint':'Resistor_SMD:R_0603_1608Metric','pads':{'1':'1','2':'2'},'x_mm':10+index*10,'y_mm':10,'rotation_deg':0} for index,id in enumerate(['r1','r2'])]}
+        status,updated=self.command('ReplacePCBLayout',{'layout':layout},4);self.assertEqual(status,200);self.assertEqual(updated['model']['pcb'],layout)
+        status,result=self.call(self.path+'/pcb-export',{'expected_revision':5,'arguments':{}})
+        self.assertEqual(status,200);self.assertEqual(result['revision'],5);self.assertEqual(result['kind'],'pcb')
+        status,drc=self.call(self.path+'/pcb-drc',{'expected_revision':5,'arguments':{}})
+        self.assertEqual(status,200);self.assertEqual(drc['revision'],5)
+        self.assertEqual(drc['evidence']['drc']['state'],'violations')
+        self.assertEqual(len(drc['evidence']['drc']['report']['unconnected_items']),1)
+        self.assertFalse(drc['evidence']['manufacturing_ready'])
+        mapped=result['evidence']['verified_pad_nets'];self.assertEqual(mapped['r1:2'],mapped['r2:1']);self.assertFalse(result['evidence']['manufacturing_ready'])
+        self.assertEqual(self.call(self.path+'/pcb-export',{'expected_revision':4,'arguments':{}})[0],409)
+        self.command('SetWorkspace',{'workspace':{'zoom':2}},5)
+        self.assertFalse(self.call(self.path+'/results/'+result['id'])[1]['stale'])
+        self.command('SetCircuitComponentParameters',{'id':'r1','parameters':{'resistance':2200}},6)
+        self.assertTrue(self.call(self.path+'/results/'+result['id'])[1]['stale'])
+
+    def test_multiple_ideal_components_preserve_parameters_through_legacy_save(self):
+        first={'id':'r1','profile':'ideal-resistor','parameters':{'resistance':1000}}
+        second={'id':'r2','profile':'ideal-resistor','parameters':{'resistance':2000}}
+        self.assertEqual(self.command('AddCircuitComponent',first,1)[0],200)
+        status,added=self.command('AddCircuitComponent',second,2)
+        self.assertEqual(status,200)
+        native=[c for c in added['model']['hardware']['components'] if c['profile']=='ideal-resistor']
+        self.assertEqual(native,[first,second])
+        projection=self.call('/api/projects')[1][0]
+        projection['name']='Native with passives'
+        self.assertEqual(self.call('/api/projects/save',projection)[0],200)
+        restored=self.call(self.path)[1]
+        self.assertEqual([c for c in restored['model']['hardware']['components'] if c['profile']=='ideal-resistor'],[first,second])
+        self.assertEqual(self.command('RemoveCircuitComponent',{'id':'r1'},restored['revision'])[0],200)
+        self.assertEqual(self.call('/api/projects/save',projection)[0],409)
+
+    def test_legacy_save_cannot_drop_new_studio_sections_or_native_circuit(self):
+        _,configured=self.command('SetSimulationConfiguration',{'configuration':{'seed':42,'clock':'virtual'}},1)
+        project=self.call('/api/projects')[1][0]
+        project['name']='Changed from compatibility UI'
+        self.assertEqual(self.call('/api/projects/save',project)[0],200)
+        snapshot=self.call(self.path)[1]
+        self.assertEqual(snapshot['model']['simulation'],{'seed':42,'clock':'virtual'})
+        native={'id':'r1','profile':'ideal-resistor','parameters':{'resistance':1000}}
+        self.assertEqual(self.command('AddCircuitComponent',native,snapshot['revision'])[0],200)
+        project=self.call('/api/projects')[1][0]
+        del project['engineeringComponents']
+        self.assertEqual(self.call('/api/projects/save',project)[0],400)
+        _,latest=self.call(self.path)
+        self.assertEqual(self.command('RemoveComponent',{'component_id':'led'},latest['revision'])[0],200)
+        self.assertTrue(any(c['id']=='r1' for c in self.call(self.path)[1]['model']['hardware']['components']))
+
+    @unittest.skipUnless(os.environ.get('PARANODE_NGSPICE'),'Real ngspice console is not configured')
+    def test_real_spice_http_is_bound_to_canonical_revision_and_invalidates_after_edit(self):
+        from test_spice import divider,REFERENCE
+        self.command('RemoveComponent',{'component_id':'hc-sr04'},1)
+        self.command('RemoveComponent',{'component_id':'led'},2)
+        self.command('ReplaceScenario',{'rules':[],'interval':200},3)
+        model=divider();revision=4
+        for component in model['hardware']['components']:
+            self.assertEqual(self.command('AddCircuitComponent',component,revision)[0],200)
+            revision+=1
+        self.assertEqual(self.command('ReplaceCircuit',model['circuit'],revision)[0],200)
+        revision+=1
+        status,generated=self.call(self.path+'/spice-netlist',{'expected_revision':revision,'arguments':{'analysis':{'type':'op','reference':REFERENCE}}})
+        self.assertEqual(status,200);self.assertEqual(generated['evidence']['scope'],'spice-source-generation')
+        self.assertNotIn('result',generated['evidence'])
+        status,observed=self.call(self.path+'/spice',{'expected_revision':revision,'arguments':{'analysis':{'type':'op','reference':REFERENCE}}})
+        self.assertEqual(status,200);self.assertEqual(observed['revision'],revision)
+        self.assertEqual(observed['evidence']['scope'],'electrical-simulation')
+        self.assertEqual(observed['evidence']['tool']['name'],'ngspice')
+        values=observed['evidence']['result']['vectors']
+        node=next(node for node,ends in observed['evidence']['nodes'].items() if {'component':'r1','pin':'2'} in ends)
+        self.assertAlmostEqual(next(v['values'][0] for v in values if v['name']=='v('+node+')'),2.5,places=8)
+        self.assertEqual(self.call('/api/engineering/tools')[1]['ngspice']['state'],'available')
+        changed=self.command('SetCircuitComponentParameters',{'id':'r2','parameters':{'resistance':2000}},revision)
+        self.assertEqual(changed[0],200)
+        self.assertEqual(changed[1]['model']['circuit']['nets'],model['circuit']['nets'])
+        self.assertTrue(self.call(self.path+'/results/'+observed['id'])[1]['stale'])
+
+        status,rerun=self.call(self.path+'/spice',{'expected_revision':revision+1,'arguments':{'analysis':{'type':'op','reference':REFERENCE}}})
+        self.assertEqual(status,200)
+        values=rerun['evidence']['result']['vectors']
+        self.assertAlmostEqual(next(v['values'][0] for v in values if v['name']=='v('+node+')'),10/3,places=8)

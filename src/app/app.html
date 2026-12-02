@@ -3,7 +3,7 @@
   <aside class="sidebar" [class.open]="menuOpen()">
     <a class="brand" href="#overview" (click)="go('overview')">
       <span class="brand-mark"><lucide-icon [img]="icons.CircuitBoard" [size]="23"></lucide-icon></span>
-      <span><strong>PA<span class="brand-accent">.</span>OS</strong><small>EMBEDDED WORKSPACE</small></span>
+      <span><strong>ParanodE OS</strong><small>ICSCO · PEE</small></span>
     </a>
     <button class="project-switch" (click)="go('overview')">
       <span class="project-icon"><lucide-icon [img]="icons.Folder" [size]="17"></lucide-icon></span>
@@ -47,6 +47,7 @@
     </header>
 
     <main class="content">
+      <ng-template #studioContent>
       @if (banner()) {
         <div class="message error" role="alert"><lucide-icon [img]="icons.CircleAlert" [size]="18"></lucide-icon><span>{{ banner() }}</span>
           @if (!ready()) { <button class="plain" (click)="initialize()">Retry</button> }
@@ -663,6 +664,11 @@
         </section>
       }
 
+      @if(page()==='circuit' && ready()){
+      @if(project().id && !dirty()){
+          @defer(when page()==='circuit'){<pa-circuit-studio [projectId]="project().id!" (changed)="syncCircuitProject($event)" />}
+        } @else {<section class="panel empty"><p>Save the current project before editing its shared circuit.</p><button class="button primary" (click)="save()" [disabled]="saving()">Save to open Circuit Studio</button></section>}
+      }
       @if (page() === 'display' && ready()) {
         <div class="heading-actions workspace-controls">
           <button class="button neutral" (click)="restoreEdit(false)" [disabled]="!undoStack().length">Undo</button>
@@ -765,6 +771,10 @@
 
       <input type="file" #importInput hidden accept=".json,application/json" (change)="importProject($event)">
       <input type="file" #scenarioInput hidden accept=".scenariopkg" (change)="installScenario($event)">
+      </ng-template>
+      @if(ready() && project().id){
+        <pa-native-workspace [projectId]="project().id!" [studioTemplate]="studioContent" [studioTitle]="heading.name" [activeStudio]="page()" [localEdits]="dirty()" (layoutChanged)="syncWorkspaceRevision($event)" (changed)="syncCircuitProject($event)" />
+      } @else {<ng-container [ngTemplateOutlet]="studioContent" />}
     </main>
   </div>
 </div>

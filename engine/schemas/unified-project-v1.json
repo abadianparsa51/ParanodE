@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:paranode:unified-project:1",
+  "title": "ParanodE Unified Project Model v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "metadata",
+    "hardware",
+    "circuit",
+    "behavior",
+    "simulation",
+    "firmware",
+    "build",
+    "deployment",
+    "diagnostics",
+    "display",
+    "gps",
+    "pcb",
+    "artifacts",
+    "extensions"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "profile"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "settings": {
+          "type": "object"
+        }
+      }
+    },
+    "circuit": {
+      "type": "object",
+      "properties": {
+        "assignments": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "disconnected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nets": {
+          "type": "array",
+          "maxItems": 2048,
+          "items": {
+            "$ref": "#/$defs/net"
+          }
+        },
+        "breadboards": {
+          "type": "array"
+        }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "array"
+        },
+        "interval": {
+          "type": "integer"
+        }
+      }
+    },
+    "simulation": {
+      "type": "object"
+    },
+    "firmware": {
+      "type": "object"
+    },
+    "build": {
+      "type": "object"
+    },
+    "deployment": {
+      "type": "object"
+    },
+    "diagnostics": {
+      "type": "object"
+    },
+    "display": {
+      "type": "object"
+    },
+    "gps": {
+      "type": "object"
+    },
+    "pcb": {
+      "type": "object"
+    },
+    "artifacts": {
+      "type": "object"
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "terminal": {
+      "type": "object",
+      "required": [
+        "component",
+        "pin"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "net": {
+      "type": "object",
+      "required": [
+        "id",
+        "terminals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "terminals": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/terminal"
+          }
+        }
+      }
+    }
+  }
+}

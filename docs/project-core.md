@@ -1,0 +1,34 @@
+# Project Core and PEE application boundary
+
+The approved scope is tracked in MASTER_IMPLEMENTATION_CHECKLIST.md. The contracts here describe implemented operations, not completion of the full engineering model.
+
+## Ownership and migration
+
+`engineering_projects` is the current revisioned semantic model and separate Workspace document. `engineering_revisions` preserves immutable snapshots, and `engineering_events` is the transactional event outbox. The legacy `projects` table is a compatibility projection for existing firmware/scenario code and APIs. Saves and PEE commands publish both within one SQLite transaction. Existing rows migrate through storage schema 5 without deleting original data. Incomplete historical drafts are preserved in `extensions.unconverted_legacy`, marked for review and refused by executable engineering adapters.
+
+The initial versioned schema is `engine/schemas/unified-project-v1.json`. Hardware, circuit and behavior still use the existing single-profile firmware adapter; typed multi-instance/circuit expansion and new Workspace integration remain unfinished. Unsupported repeated module profiles fail explicitly rather than compiling incorrect instance mappings. Unknown engineering fields are retained; legacy command conversion preserves nets, breadboard definitions and existing component identities.
+
+## Commands and queries
+
+GET `/api/engineering/projects/{id}` returns id, revision, semantic_hash, model and workspace. GET `/events?after={cursor}` returns ordered revision events and the next cursor. Read batches are bounded to 1,000 events. GET `/results/{result_id}` reports the originating revision, semantic hash, evidence and whether its semantic inputs have changed.
+
+POST `/commands` accepts exactly `expected_revision`, `command`, `arguments`. Supported commands are RenameProject, SetWorkspace, ReplaceBoard, AddComponent, RemoveComponent, ReconnectPin, ReplaceScenario, ReplaceDisplayDesigns, SetSimulationConfiguration and RestoreRevision. The dispatcher has no shell/tool execution escape. Unknown commands and arguments fail. Board changes clear wiring/approvals and relock package selection; reconnection uses existing GPIO/electrical checks. Removing a component keeps now-broken scenario references visible for explicit repair. Critical validation still blocks firmware deployment.
+
+POST `/validate` accepts expected_revision and empty arguments. POST `/simulate` accepts expected_revision and arguments containing duration/inputs, using the existing deterministic behavioral simulator. Results are recorded against a real originating revision, and rejected with HTTP 409 if semantic inputs change during execution. Workspace-only changes preserve validity, while semantic changes mark earlier results stale. No electrical/MCU emulation result is fabricated by the behavioral endpoint.
+
+Legacy GET `/api/projects` reads the canonical projection and includes expected_revision; save responses return its new revision. The Angular client preserves that token even when edits arrive during autosave. Stale token writes return HTTP 409, keeping local edits rather than overwriting another Studio's work. Older clients without a token remain compatible; full enforced optimistic writes for all adapters and the new Workspace are pending.
+
+## Evidence
+
+Focused tests cover lossless existing templates, unknown field preservation, visual/semantic separation, optimistic conflicts, transactional compatibility writes, restoring revisions, GPIO changes without behavioral changes, preserved circuit sections, real HTTP commands and simulation, event cursors, and stale-result invalidation. Tests do not establish physical wiring, flashing, ARM64 execution or external tool acceptance.
+
+
+## Native Workspace batch (2026-12-02)
+
+The Angular application hosts existing engineering views as an in-process template in the native Workspace. Circuit Studio and the project inspector are native components using `StudioClient`; there is no iframe or second simulation model. Existing Studio handlers, PEE/UPM compatibility operations, electrical review and deployment checks remain authoritative.
+
+Window open/close, minimize/restore, maximize, cascade and drag positions are persisted by `SetWorkspace` in `workspace.nativeWindows`. Unknown Workspace keys/window records survive writes. Layout changes advance the optimistic revision without changing the semantic hash. The parent updates only its revision token for visual commits, preserving local drafts and undo history. Circuit Studio can adopt a visual-only revision without replacing pending parameter edits. Semantic conflicts still require reconciliation. External layout events synchronize through SDK subscriptions; subscriptions are disposed with their host.
+
+Pending Circuit parameter edits block closing that window; pending existing-Studio edits block destructive window changes. Existing views remain available through the navigation and native taskbar. Unsupported engineering operations retain their existing explicit failures. This batch does not certify target memory use, Linux installation or physical acceptance.
+
+Functional acceptance: `python -m unittest discover -s tests -p test_workspace_native.py` after `npm run build`. The test uses an isolated temporary database and real HTTP service and Chromium, requires Playwright (`PAOS_PLAYWRIGHT` may point to an existing installation) and a browser (`PAOS_BROWSER` may specify its executable), and never skips missing prerequisites. Evidence is recorded in the implementation checkpoint.

@@ -1,0 +1,338 @@
+{
+  "acceptance-export.json": {
+    "sha256": "7fb74ae53195e0a89ecf921332a9971b03600ae9758865625eab59a96a9546bb",
+    "bytes": 6942
+  },
+  "ACCEPTANCE-REPORT.md": {
+    "sha256": "2ed84d8ec9a2615503d56107fba0ba4e09f956352d36d562a97071bd9b097b32",
+    "bytes": 5181
+  },
+  "app.js": {
+    "sha256": "1349b56c0102b490be700dbeee5eb5b69f58db9e08063acf265a0be13eccf7e0",
+    "bytes": 14995
+  },
+  "breadboard-ux.js": {
+    "sha256": "4b099900e364e4103eaddfc284df80d7254e003b2f31f637a787b0105289cca7",
+    "bytes": 25850
+  },
+  "circuit-views-model.js": {
+    "sha256": "097aaf0f33fe2c73be4bef1e5c1cbfbca0687aa76048e15aade03e2060627b1b",
+    "bytes": 4625
+  },
+  "CIRCUIT-VIEWS-REPORT.md": {
+    "sha256": "982bc56fda73b5f8214400de0c01cc60a95d6af19c52ad573214e760708663ca",
+    "bytes": 2443
+  },
+  "circuit-views.js": {
+    "sha256": "7469fef65b48c032d6cbed9b47dd5e611799ca8a7af6290d63b4fe950382266c",
+    "bytes": 12611
+  },
+  "circuit-views.test.cjs": {
+    "sha256": "e345778b92cf9d05d3802b962a99d7b07f660419b358f9fee906ba35b24c2a83",
+    "bytes": 1193
+  },
+  "ELECTRONICS-ACCEPTANCE.md": {
+    "sha256": "0aea2e38cbd65f37f3cb111ce98517925051126d15c99fd7153109935146800c",
+    "bytes": 5391
+  },
+  "electronics-solver.js": {
+    "sha256": "f8f69a0ab818240f8e9fa67e7c0d877543be1e04955cdc0a2a5b6647a2dacfb9",
+    "bytes": 7524
+  },
+  "electronics-solver.test.cjs": {
+    "sha256": "c47918f2d5d850c2f941a13319d274b7571b1061bb23f9cc040d6666c4590fb0",
+    "bytes": 2916
+  },
+  "electronics-ui.js": {
+    "sha256": "660751ba9f0683a89b63941f18e38e7ebc95ceac5b3e94d34168f67b31076e68",
+    "bytes": 20475
+  },
+  "engine.js": {
+    "sha256": "5ba52d41d7c8e7869c3001c9324448fdecb3bd46ca3fbbdd89e71fcc4d16b2db",
+    "bytes": 4855
+  },
+  "engine.test.cjs": {
+    "sha256": "9e59e1bf39aed630afef6b02e99fbdab5608db9c7d5e8316d348993d8460d11c",
+    "bytes": 2052
+  },
+  "engineering-contracts.d.ts": {
+    "sha256": "f89204a53a5e40cfca73e38c5e84f3899d694a091b962e45ff242ce182a7b308",
+    "bytes": 3198
+  },
+  "engineering-contracts.js": {
+    "sha256": "dc3fde6ff2126d5e3e4d2e359d2bb60d46d19e4ff5769c8b69128ddcda7ee8d3",
+    "bytes": 12164
+  },
+  "engineering-contracts.test.cjs": {
+    "sha256": "441c6667a1f4801d91114dffb08fef957e9f6f75536c6758bed309b9ce352f66",
+    "bytes": 2901
+  },
+  "engineering-workspace.css": {
+    "sha256": "21bc9315fbe4e9fe71afb7338939fb3d3fb700a93a96ca52daa81c3c7db4edb9",
+    "bytes": 7676
+  },
+  "engineering-workspace.js": {
+    "sha256": "27ec6374e456a997f3d23a4f2fc4cc8e69901877eda1e8caf9e693a8d84bd72e",
+    "bytes": 29244
+  },
+  "enhancements.js": {
+    "sha256": "984f0c35eac22edf6f6841a5523f9f93e86ad2fb48fdd4cf122dacf4d662e69f",
+    "bytes": 10485
+  },
+  "FOOTPRINT-ACCEPTANCE.md": {
+    "sha256": "679158e308d9022a3157f836ff7f00292d9beb45ad4a112a58664b2245538928",
+    "bytes": 3134
+  },
+  "footprint-layout.js": {
+    "sha256": "b86b12c180599f1d9df038e140f402bed409d78f76d509fa2ad4ad18608f9e4e",
+    "bytes": 6967
+  },
+  "footprint-layout.test.cjs": {
+    "sha256": "df299ebbb2e5ad84c08305876263febc946a3e0a3a21d0183db3dc196d9492f6",
+    "bytes": 1323
+  },
+  "footprint-ui.js": {
+    "sha256": "ed3e7777f84abb78eea50f0eb3487f203bbb6f736ca5d4840db54ab13ba73bd6",
+    "bytes": 10269
+  },
+  "HARDWARE-ACCEPTANCE.md": {
+    "sha256": "ef9127d5a9666022417bb6c823d228217ff5254b88fe70217ac6682b63772bcb",
+    "bytes": 5307
+  },
+  "hardware-model.js": {
+    "sha256": "e2df357b959fe5d9f177654a7393d017ee7ec29e8a696c4cc62f9cc83a3eeddf",
+    "bytes": 10699
+  },
+  "hardware-model.test.cjs": {
+    "sha256": "1e0b4da661064c0e2d222a3d307a253a3ba7fba3dd7237d9cfe35bbd01416e50",
+    "bytes": 3551
+  },
+  "hardware-project.json": {
+    "sha256": "bbeaa53e904ae4bcde440d446dd1b0af7567f8b57223e3f85d7bebba35b7b072",
+    "bytes": 13453
+  },
+  "hardware-studio.js": {
+    "sha256": "9fff11bb67c8323dbe3338398c0ef72543ee7fd33199b9944c9947bf5051d32e",
+    "bytes": 39268
+  },
+  "hardware-visuals.js": {
+    "sha256": "a2387717a0401c3f95b8ede6bcfdd1145249593942323c2b0d849dd7d6ab274d",
+    "bytes": 1368
+  },
+  "index.html": {
+    "sha256": "9e3ab79cfd92fcdbf28aa7d0b2d7301008db11612290f1827ed1bf0b4c8f268c",
+    "bytes": 2371
+  },
+  "interaction-fixes.js": {
+    "sha256": "c1648050e4ebf3643c764a4d20a603ee0bece5c7b26bfd87cd9139dc83938cb2",
+    "bytes": 54426
+  },
+  "qa-fixes.js": {
+    "sha256": "b92802077b3667b28e93ce99bf864b38739a442e865edfc2853ed34983441c71",
+    "bytes": 5146
+  },
+  "QA-REPORT.md": {
+    "sha256": "cbda69d86513e76b9ff7a0f9e5f4c3811bf4ef6ab62c9e19ec841001698c5320",
+    "bytes": 2160
+  },
+  "scenario.js": {
+    "sha256": "8a462f61cd80831a7182a7bd672ff187a7afec249e29dc1b9fe7d1079bd832cd",
+    "bytes": 9524
+  },
+  "server.cjs": {
+    "sha256": "591d1bbc2afe51c68b3bcd9b3575151662e7095070882ec68e61389c6e77bb94",
+    "bytes": 972
+  },
+  "simulation.js": {
+    "sha256": "2821adb73b34be7b488c779d99989e0198807768b4cf39c36d5986c5ae0bb6d3",
+    "bytes": 20801
+  },
+  "style.css": {
+    "sha256": "ca5bc7588d3c37022da2a240711a81bca575fd07bff7c71a1a40c76311394569",
+    "bytes": 27854
+  },
+  "WINDOW-MANAGER-ACCEPTANCE.md": {
+    "sha256": "891e9ad34a9df583a9ba39df0b68d9df0697fe4d75e006aec4efd14eeb2b7afd",
+    "bytes": 3227
+  },
+  "window-storage.js": {
+    "sha256": "7b38d287420bfd222f70d54656c06892307c2858d10c40eb19d054c391d5042a",
+    "bytes": 761
+  },
+  "window-storage.test.cjs": {
+    "sha256": "ea92ef976667b154c49392fad81b8e45c8d2a344217e076033282c1a19910f0d",
+    "bytes": 679
+  },
+  "workspace-live.js": {
+    "sha256": "7d8bc65afff5ce445de25be6a047274336c41fa40877b1f07c50c4a951351a5d",
+    "bytes": 9887
+  },
+  "workspace-manager.js": {
+    "sha256": "30db0b9574cfc61fc56dd95e266daae33df6dffda15ce84266e78b13bbdb93e0",
+    "bytes": 15145
+  },
+  "assets/paranode-master.png": {
+    "sha256": "018f113947f214b47540dbdc24ed15619746a6d8a5e7d3c4d10f2081a7a46228",
+    "bytes": 733686
+  },
+  "screenshots/board-manager.jpg": {
+    "sha256": "30267eb07831520f6f7f67c49fde04350cf26af8ba7f94a1e966e704f5460b4c",
+    "bytes": 153752
+  },
+  "screenshots/display-designer.jpg": {
+    "sha256": "2400f0bbd54be308bbd2b3b114c40baddeb538e6442cfa4155d9fa5c52fb4606",
+    "bytes": 151789
+  },
+  "screenshots/gps-studio.jpg": {
+    "sha256": "dd658e96187ac5b954dee3c248aec65afcb2edf2a023e2a0c369b65e7faa1e9a",
+    "bytes": 135358
+  },
+  "screenshots/module-store.jpg": {
+    "sha256": "9cd9ae569a2b353297181776cf0dfadf54c12c29fb4590d939b398fa73ca43ff",
+    "bytes": 159475
+  },
+  "screenshots/scenario-studio.jpg": {
+    "sha256": "8f6d8b77969abe80d3a1635a0861005cbe19498d4f22e1e6db8d618d88789f7a",
+    "bytes": 161618
+  },
+  "screenshots/wiring-studio.jpg": {
+    "sha256": "1fc8abb217dc89b2e63ee43aba22a6dfc749ded4fa46ae985826f3f4779c48dc",
+    "bytes": 170551
+  },
+  "screenshots/acceptance/board-manager.jpg": {
+    "sha256": "c82e6e05727350ac7775feab1b3743dc52ee80b3f3936c919b34d66177fd19e9",
+    "bytes": 149403
+  },
+  "screenshots/acceptance/display-designer.jpg": {
+    "sha256": "87df6d0470448bddbf54d83eb80452f7cfaec40dfd64c932a2cad51b66f10907",
+    "bytes": 156756
+  },
+  "screenshots/acceptance/gps-studio.jpg": {
+    "sha256": "26f1ca57e397c65fa89eda9163aa3b7dfab5cfd5bec40cd2519495160642a8b9",
+    "bytes": 141222
+  },
+  "screenshots/acceptance/module-store.jpg": {
+    "sha256": "11e88a56ae446448aa23f6127b84521573d10fc19fb5e9db07deb140203f1b95",
+    "bytes": 149582
+  },
+  "screenshots/acceptance/scenario-studio.jpg": {
+    "sha256": "02e2bea5f88cd781ac3789ad270db84d56cf4af81dd829788dff8e8174e84f99",
+    "bytes": 164485
+  },
+  "screenshots/acceptance/wiring-studio.jpg": {
+    "sha256": "eb3c9ccec067047fb5a0b90d654ebbee6baad6a8bccb4f190a6e9260d9e48aab",
+    "bytes": 171945
+  },
+  "screenshots/circuit-views/breadboard.jpg": {
+    "sha256": "48a95342b316752d230938d477b021cea564d96ff33dd3e621c242ce1de668e7",
+    "bytes": 185632
+  },
+  "screenshots/circuit-views/engineering.jpg": {
+    "sha256": "60e035c59a0e1a38d4ea0b12b20524847d3ff0e7993a701267b7f717e61f0bda",
+    "bytes": 147031
+  },
+  "screenshots/circuit-views/guided-build.jpg": {
+    "sha256": "f1bb0c64cf95a3a8ac80161da108d3b6c1ce18a7870218bb1e83a7b9761d6157",
+    "bytes": 128083
+  },
+  "screenshots/electronics/divider-dc.jpg": {
+    "sha256": "48662619cf9fc6b62c2b6d9c28db3db94a5ffc32c669fbf8582bc268d50f5023",
+    "bytes": 134474
+  },
+  "screenshots/electronics/rc-ac.jpg": {
+    "sha256": "eb8aec4bcca6289cc2c25a92602226de01747f5942e871dbcef96b943f2309cd",
+    "bytes": 134100
+  },
+  "screenshots/electronics/rc-transient.jpg": {
+    "sha256": "b354908880c27fafada8c14939e330e75ccd734ca7bc8b03d0bc32aaf3f061ef",
+    "bytes": 136982
+  },
+  "screenshots/engineering-workspace/boards-desktop.jpg": {
+    "sha256": "a3ac1a71c5da69403f5095249e3aa044e10f53ca696fb152fe158d06deca633b",
+    "bytes": 109098
+  },
+  "screenshots/engineering-workspace/breadboard-desktop.jpg": {
+    "sha256": "511a91ca60a58412b25fc0fd81053893d6a1c9d957a78b4ea990728552813b81",
+    "bytes": 137678
+  },
+  "screenshots/engineering-workspace/browser-acceptance.json": {
+    "sha256": "2fb37df94952407cf983f3a4072b014b0376272ac4e6b2eb8ecd56ad2666f727",
+    "bytes": 4156
+  },
+  "screenshots/engineering-workspace/display-desktop.jpg": {
+    "sha256": "50c3e500ce8ebb929808978d1c997d222134d852e65fae138c3bf4a1c7ad144b",
+    "bytes": 98691
+  },
+  "screenshots/engineering-workspace/engineering-desktop.jpg": {
+    "sha256": "8860a7fd2e2da80ffc313a095c19dcab59f1b684a97f48781d20882b2744abea",
+    "bytes": 100483
+  },
+  "screenshots/engineering-workspace/gps-desktop.jpg": {
+    "sha256": "07d048c5428aa0125ef95ab858c8ef7748290ffe94d85c9d017c6f9d5d80c596",
+    "bytes": 100496
+  },
+  "screenshots/engineering-workspace/guided-desktop.jpg": {
+    "sha256": "657b37419a64afc71e6dc3e04b1fdd802ca73c24e41bbcfe218c55ac373540db",
+    "bytes": 101712
+  },
+  "screenshots/engineering-workspace/launcher-desktop.jpg": {
+    "sha256": "fa1d25170f534749cc4a8ed29dbdbc07bb92e4ce1c628240524920914243d1e1",
+    "bytes": 115451
+  },
+  "screenshots/engineering-workspace/launcher-tablet.jpg": {
+    "sha256": "7988dc38d022c8e9202e9313bb9c94c4ed22f47b6950fa7f92e255ecf9b37045",
+    "bytes": 69867
+  },
+  "screenshots/engineering-workspace/modules-desktop.jpg": {
+    "sha256": "5e7455e79d80a29cdb01aff7b015ba95ed52429265d0db0366414e234f32f27e",
+    "bytes": 106438
+  },
+  "screenshots/engineering-workspace/scenario-desktop.jpg": {
+    "sha256": "e08afeff4725a74ecc4931774e19119ed5b7aa598f26933fbaccb8907b81b39b",
+    "bytes": 112705
+  },
+  "screenshots/footprints/breadboard.jpg": {
+    "sha256": "b6bbdea468c77d555dfd6ea7960df6db0f6816fb317245adab75faa91889a968",
+    "bytes": 198440
+  },
+  "screenshots/footprints/engineering.jpg": {
+    "sha256": "76ddfedd7e6e783cae85a808fff7de19d2d41d083c581042025d8ee558f75f14",
+    "bytes": 144827
+  },
+  "screenshots/footprints/guided-build.jpg": {
+    "sha256": "ced26edff4cf8eb3ba4231ffbbcf4a9ddb45cfdb591bb895ad099a881189f9ec",
+    "bytes": 148333
+  },
+  "screenshots/hardware-upgrade/board-manager.jpg": {
+    "sha256": "4a62c7fd7b41439352e18b6a6a0bcdec35fac4016bd5f9af0e7af3dfa7289d3e",
+    "bytes": 156466
+  },
+  "screenshots/hardware-upgrade/display-designer.jpg": {
+    "sha256": "73fb12346be4d018858a20f1d682d6643f8d37f74b7545f74c2da0164139c10a",
+    "bytes": 116295
+  },
+  "screenshots/hardware-upgrade/gps-studio.jpg": {
+    "sha256": "123e40e586ed5d3bbab10827d1fa83d726358c58ee9c034080a674909fded923",
+    "bytes": 120102
+  },
+  "screenshots/hardware-upgrade/module-store.jpg": {
+    "sha256": "db4114ed76c2a87477113e067cd24b60916263641849670dc429eef1e889a330",
+    "bytes": 157291
+  },
+  "screenshots/hardware-upgrade/scenario-studio.jpg": {
+    "sha256": "a40ee1b8d60d11bd987ecba918018bbcea4c67d3d63ccecdeffedba41d412dc7",
+    "bytes": 162478
+  },
+  "screenshots/hardware-upgrade/wiring-studio.jpg": {
+    "sha256": "692e1d895be9e556cc894f964c46afd829ff6b3107ae2fa60ca90d865bc495c2",
+    "bytes": 188546
+  },
+  "screenshots/window-manager/workspace.jpg": {
+    "sha256": "2add269785acaa43dee699daec25a9c7e12cce7f4212353b99dd61f3181fb3d5",
+    "bytes": 168212
+  },
+  "tests/workspace.cua.mjs": {
+    "sha256": "901981ffc48531461f4820ab84ce7c61e0154c3224a033760c3d034bd6c0136f",
+    "bytes": 3933
+  }
+}

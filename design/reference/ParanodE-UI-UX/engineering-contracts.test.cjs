@@ -1,0 +1,23 @@
+const A=require('node:assert/strict');
+const {definitions,Gateway,Store,ProductionAdapter}=require('./engineering-contracts');
+const id='a'.repeat(32);
+const snapshot=revision=>({id,revision,semantic_hash:'hash'+revision,model:{schema:1,metadata:{name:'Fixture'},hardware:{board:'fixture',components:[]},circuit:{nets:[],breadboards:[]}},workspace:{}});
+(async()=>{
+  A.equal(definitions.length,29);A.equal(new Set(definitions.map(d=>d.id)).size,29);
+  A.throws(()=>new Gateway('file:///etc'),/HTTP/);A.throws(()=>new Gateway('http://user:secret@localhost'),/credentials/);
+  let requests=[];
+  const gateway=new Gateway('http://127.0.0.1:8765',async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>snapshot(2)}});
+  A.throws(()=>gateway.command('bad',1,'RenameProject',{name:'X'}),/project ID/);
+  A.throws(()=>gateway.command(id,0,'RenameProject',{name:'X'}),/revision/);
+  A.throws(()=>gateway.command(id,1,'RunShell',{command:'x'}),/Unsupported/);
+  await gateway.command(id,1,'RenameProject',{name:'New'});
+  A.deepEqual(JSON.parse(requests[0].options.body),{expected_revision:1,command:'RenameProject',arguments:{name:'New'}});
+  A.equal(requests[0].options.credentials,'omit');
+  const store=new Store;let events=0;const stop=store.subscribe(()=>events++);store.accept(snapshot(1));store.result({revision:1,semantic_hash:'hash1',kind:'validate'});A.equal(store.state.results[0].stale,false);store.accept(snapshot(2));A.equal(store.state.results[0].stale,true);stop();const count=events;store.update({error:'test'});A.equal(events,count);
+  const failure=new Gateway('http://localhost',async()=>({ok:false,status:409,json:async()=>({error:'Revision changed'})}));
+  const adapter=new ProductionAdapter(failure,store);store.update({status:'READY'});await A.rejects(()=>adapter.dispatch('RenameProject',{name:'X'}),/Revision changed/);A.equal(store.state.status,'STALE');A.equal(store.state.revision,2);
+  const invalid=new Gateway('http://localhost',async()=>({ok:true,json:async()=>{throw Error('not JSON')}}));await A.rejects(()=>invalid.project(id),/invalid JSON/);
+  const bad=new ProductionAdapter({registry:async()=>({profiles:{}}),project:async()=>({})},new Store);await A.rejects(()=>bad.connect(id),/Invalid PEE/);A.equal(bad.store.state.status,'ERROR');
+  let complete;const delayed=new ProductionAdapter({registry:async()=>({profiles:{}}),project:()=>new Promise(r=>complete=r)},new Store);const pending=delayed.connect(id);delayed.disconnect();complete(snapshot(1));await pending;A.equal(delayed.store.state.mode,'prototype');A.equal(delayed.store.state.project,null);
+  console.log('PASS: 29 unique Studio definitions, safe HTTP origins, typed command envelope, revision-required writes, subscriber cleanup, stale-result tracking, HTTP 409, invalid JSON, failed connection and late-response isolation');
+})().catch(e=>{console.error(e);process.exitCode=1});

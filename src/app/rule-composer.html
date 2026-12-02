@@ -83,6 +83,17 @@
     }
   </section>
 </div>
+<pa-scenario-runtime-editor [runtime]="composer().runtime ?? {}" [signals]="sensors()" (runtimeChange)="emit({runtime: $event})" />
+@for (step of composer().actions; track step.id; let i = $index) {
+  <details><summary>Action {{ i + 1 }} expression</summary>
+    @if (step.expression; as expression) {
+      <pa-scenario-expression label="Actuator value" [expression]="expression" [runtime]="composer().runtime ?? {}" [signals]="sensors()" (expressionChange)="updateAction(i, {expression: $event})" />
+      <button type="button" (click)="updateAction(i, {expression: undefined})">Use constant value</button>
+    } @else {
+      <button type="button" (click)="updateAction(i, {expression: literal(step.value)})">Use typed expression</button>
+    }
+  </details>
+}
 @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
 
 <ng-template #condition let-node let-zone="zone" let-group="group" let-index="index">
@@ -115,16 +126,18 @@
         </label>
       </div>
     } @else {
+      @if (node.kind === 'always') { <span>Always eligible</span> } @else {
       @for (child of node.children; track child.id; let position = $index) {
         <ng-container [ngTemplateOutlet]="condition" [ngTemplateOutletContext]="{$implicit: child, zone: zone, group: node, index: position}" />
       }
       @if (node.kind !== 'not') {
         <button class="button neutral" (click)="addCondition(zone, node)" [disabled]="!sensors().length || node.children.length >= 8">Add condition</button>
       }
+      }
     }
     <label class="wrap-condition">Wrap in
       <select #groupType (change)="wrap(zone, node, $any(groupType.value)); groupType.value = ''">
-        <option value="">Choose a Boolean group</option><option value="and">AND</option><option value="or">OR</option><option value="not">NOT</option>
+        <option value="">Choose a Boolean group</option><option value="and">AND</option><option value="or">OR</option><option value="xor">XOR</option><option value="not">NOT</option>
       </select>
     </label>
   </div>

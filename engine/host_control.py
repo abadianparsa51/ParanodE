@@ -307,7 +307,13 @@ class Controller:
             if not self.pending: return {'reverted': False}
             try: self.set_display(self.pending['previous'])
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-                self.display_error = 'Display rollback could not reach the kiosk; retry after reconnecting it.'
+                self.display_error = 'Display rollback could not reach the kiosk; retrying after reconnect.'
+                if self.timer: self.timer.cancel()
+                token = self.pending['token']
+                self.pending['expires'] = self.clock()
+                self.timer = self.scheduler(2, lambda: self.expire_display(token))
+                self.timer.daemon = True
+                self.timer.start()
                 return {'reverted': False, 'error': self.display_error}
             if self.timer: self.timer.cancel()
             self.pending = None; (self.state/'pending-display.json').unlink(missing_ok=True)

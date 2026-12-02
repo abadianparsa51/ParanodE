@@ -1,0 +1,64 @@
+"""Bounded native stdio IPC boundary over the existing PEE/UPM; no HTTP runtime."""
+import argparse,json,subprocess,sys
+from pathlib import Path
+from dataclasses import asdict
+from . import storage,pee,project_core
+from .project import BOARDS,MODULES,validate,reconnect,firmware,simulate_project
+MAX_MESSAGE=100_000
+class NativeSession:
+ def __init__(self,data):self.data=Path(data)
+ def dispatch(self,request):
+  if not isinstance(request,dict) or set(request)!={'id','method','params'} or not isinstance(request['params'],dict):raise ValueError('IPC requires id, method and params.')
+  method,args=request['method'],request['params']
+  with storage.database(self.data) as db:
+   engine=pee.EngineeringEngine(db,validate,reconnect,BOARDS,MODULES)
+   if method=='projects':
+    if args:raise ValueError('projects accepts no parameters.')
+    return [engine.snapshot(row[0]) for row in db.execute('SELECT id FROM engineering_projects ORDER BY id')]
+   if method=='capabilities' and not args:
+    return {'sensors':[{'id':key,'name':module['name'],'metric':module['metric']} for key,module in MODULES.items() if module.get('metric')],
+            'actuators':[{'id':key,'name':module['name'],'action':module['action']} for key,module in MODULES.items() if module.get('action')]}
+   if method=='simulate' and set(args)=={'project_id','expected_revision','duration','inputs'}:
+    db.execute('BEGIN IMMEDIATE')
+    snapshot=engine.projects.get(args['project_id'])
+    if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:raise project_core.Conflict('Project revision changed; reload before simulation.')
+    evidence=simulate_project(engine.projection(snapshot),args['duration'],args['inputs'])
+    return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,'simulation',evidence)
+   if method=='snapshot' and set(args)=={'project_id'}:return engine.snapshot(args['project_id'])
+   if method=='tool' and set(args)=={'project_id','expected_revision','operation','arguments'}:
+    snapshot=engine.projects.get(args['project_id'])
+    if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:
+     raise project_core.Conflict('Project revision changed; reload before engineering execution.')
+    if not isinstance(args['operation'],str) or not isinstance(args['arguments'],dict):
+     raise ValueError('Engineering tools require an operation and typed arguments.')
+    kind,evidence=engine.tool_evidence(snapshot,args['operation'],args['arguments'])
+    db.execute('BEGIN IMMEDIATE')
+    return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,kind,evidence)
+   if method=='command' and set(args)=={'project_id','request'}:
+    db.execute('BEGIN IMMEDIATE');return engine.command(args['project_id'],args['request'])
+   if method=='events' and set(args)=={'project_id','after'}:
+    if type(args['after']) is not int or args['after']<0:raise ValueError('Invalid event cursor.')
+    return engine.projects.events(args['project_id'],args['after'])
+   if method in ('validate','firmware') and set(args)=={'project_id','expected_revision'}:
+    snapshot=engine.projects.get(args['project_id'])
+    if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:raise project_core.Conflict('Project revision changed; reload before engineering execution.')
+    project=engine.projection(snapshot)
+    evidence=validate(project) if method=='validate' else firmware(project)
+    return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,'validation' if method=='validate' else 'firmware',evidence)
+   raise ValueError('Unknown native method or invalid parameters.')
+ def handle(self,request):
+  identifier=request.get('id') if isinstance(request,dict) else None
+  try:return {'id':identifier,'result':self.dispatch(request)}
+  except (ValueError,FileNotFoundError) as error:return {'id':identifier,'error':{'code':'conflict' if isinstance(error,project_core.Conflict) else 'invalid_request','message':str(error)}}
+  except (RuntimeError,OSError,subprocess.SubprocessError) as error:return {'id':identifier,'error':{'code':'engineering_failed','message':str(error)}}
+def main():
+ parser=argparse.ArgumentParser();parser.add_argument('--data',required=True,type=Path);args=parser.parse_args();session=NativeSession(args.data)
+ while True:
+  line=sys.stdin.buffer.readline(MAX_MESSAGE+1)
+  if not line:return
+  if len(line)>MAX_MESSAGE:
+   print(json.dumps({'id':None,'error':{'code':'message_too_large','message':'Native IPC message exceeds 100000 bytes.'}}),flush=True);raise SystemExit(2)
+  try:response=session.handle(json.loads(line))
+  except (ValueError,UnicodeError):response={'id':None,'error':{'code':'invalid_json','message':'Malformed IPC JSON.'}}
+  print(json.dumps(response,ensure_ascii=True,allow_nan=False),flush=True)
+if __name__=='__main__':main()

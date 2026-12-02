@@ -34,10 +34,10 @@ Allowed states are TODO, IN_PROGRESS, DONE, FAILED and BLOCKED.
 | SECURITY-01 | DONE | Loopback API, image service restrictions and Ed25519 release integrity tools. Tests passed; deployment hardening tracked separately. |
 | SECURITY-02 | TODO | Full SBOM/license/vulnerability inventory, update trust enrollment and failure recovery, cross-host build reproducibility. |
 | WIRING-01 | DONE | Complete DevKit headers, reconnection/disconnection, catalog placement, rotation, undo/redo, SVG/PDF. Browser regression passed. |
-| WIRING-02 | TODO | Breadboard, resistor/protection components, manual bends, routing, component rotation, multi-select and additional buses. |
+| WIRING-02 | IN_PROGRESS | Verified canonical nets/breadboard conductors, ideal R/C/L/source ngspice analysis, native Circuit Studio and guarded supported net-to-GPIO firmware lowering. Physical resistor/protection models, manual bends/routing, rotation, multi-select and additional buses remain. |
 | WIRING-03 | BLOCKED | CAM/S3 physical geometry needs validated exact board maps. Preserve existing logical views. |
 | SCENARIO-01 | DONE | WHERE/THEN/RELEASE, Boolean groups, multiple actions, delays and legacy IR compatibility; regression tests passed. |
-| SCENARIO-02 | TODO | Schedules, counters/variables/state, manual release, reusable subscenarios and complete node graph. |
+| SCENARIO-02 | IN_PROGRESS | Existing composition/runtime preserved; autonomous extended-semantics implementation active. Schedules, counters/variables/state, reusable subscenarios and complete node graph remain acceptance requirements. |
 | PACKAGES-01 | TODO | Signed board/module packages, dependency solving, offline repository, publishers, sync, coexistence and sandboxed plugins. |
 | DEVICE-01 | TODO | Safe actuator tests, device reset, calibrated diagnostics, device health, authenticated transport, OTA/rollback, MQTT/ESP-NOW and multi-board execution. |
 | ACCEPT-01 | BLOCKED | Physical Proximity LED/GPS/display/battery acceptance and power-cycle evidence need actual connected boards and circuits. |
@@ -46,6 +46,7 @@ Allowed states are TODO, IN_PROGRESS, DONE, FAILED and BLOCKED.
 
 ## Resume checkpoint
 
+- Workspace relocated: D:/Parsa-File&Doc/ParanodE.OS-Applications/PA-OS. Resume verification: 107 Python tests passed; display rollback retry and stale-timer regressions covered.
 - Next task OS-03: first boot, editable network/display/language, power controls and experience modes. IDE-02, HW-02, DISPLAY-03, GPS-04 and HW-03 completed.
 - Latest verification: 94 Python tests; native bounded user API/control/reset/GPS/OLED harnesses; Angular (499.32 kB initial); new/legacy IDE Chromium; real Hybrid/Expert/library API builds, diagnostics, clean/export and backup recovery. Evidence under .work/releases/v0.6/ide-modes and prior task folders.
 - Production workspace is .work, preview port 8765. The latest backend and bundle are running, and three saved projects were recovered. Use isolated PAOS_DATA directories for tests. Restart production only after checking no active build/deploy or serial session.

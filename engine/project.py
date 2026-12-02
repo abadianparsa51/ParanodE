@@ -60,6 +60,13 @@ def validate(project):
     errors, notices, pending, connections = [], [], [], []
     if not isinstance(project, dict):
         raise ValueError("Expected a project object.")
+    if project.get("engineeringCircuit"):
+        from .circuit_lowering import lower
+        try:
+            project, native_checks = lower(project, BOARDS, MODULES)
+            notices.extend(item['message'] for item in native_checks['warnings'])
+        except (ValueError, KeyError, TypeError) as error:
+            errors.append("Native circuit connectivity requires a verified firmware net-to-pin adapter: " + str(error))
     if type(project.get("schema")) is not int or project["schema"] != 1:
         errors.append("Unsupported project schema.")
     name = project.get("name")
@@ -291,7 +298,8 @@ def simulate_project(project, duration, inputs):
 
 def runtime_revisions(modules, connections, lock, plan, settings=None, designs=None):
     gpio = {item["key"]: item["gpio"] for item in connections if "gpio" in item}
-    inputs = [PLATFORM, lock, gpio, (ROOT / "runtime.cpp").read_text(encoding="utf-8"), (ROOT / "runtime-reset.inc").read_text(encoding="utf-8")]
+    inputs = [PLATFORM, lock, gpio, (ROOT / "runtime.cpp").read_text(encoding="utf-8"), (ROOT / "runtime-reset.inc").read_text(encoding="utf-8"),
+              (ROOT / "runtime-scenario.inc").read_text(encoding="utf-8")]
     if settings:
         inputs.append(settings)
     if designs:
@@ -386,6 +394,7 @@ def firmware(project, source_options=None):
         metric = module["metric"]
         limit = min(100, (metric["range"][1] - metric["range"][0]) / 4) if metric and metric["unit"] else 0
         callbacks.append(f"{float(limit)!r}f")
+        callbacks.append(str(bool((module["action"] or {}).get("integer"))).lower())
         table.append('    {"' + name + '", ' + ", ".join(callbacks) + "},")
     for name in ids:
         namespace = name.replace("-", "_")
@@ -407,6 +416,7 @@ def firmware(project, source_options=None):
         "SOURCE_MODE": source_options.get("mode", "no-code"), "USER_API": source_options.get("api", ""),
         "USER_SETUP": source_options.get("setup", ""), "USER_LOOP": source_options.get("loop", ""), "USER_OUTPUTS": source_options.get("outputs", ""),
         "RESET_FUNCTIONS": (ROOT / "runtime-reset.inc").read_text(encoding="utf-8"),
+        "SCENARIO_RUNTIME": (ROOT / "runtime-scenario.inc").read_text(encoding="utf-8"),
         "INCLUDES": "\n".join(f"#include <{header}>" for header in headers),
         "DRIVERS": "\n\n".join(drivers), "DRIVER_TABLE": "\n".join(table),
         "TOPOLOGY": topology, "CONFIG": command,

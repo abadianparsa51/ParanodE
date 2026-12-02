@@ -1,0 +1,311 @@
+{
+  "version": 3,
+  "project": "Field Station",
+  "data": {
+    "widgets": [
+      "Field Station",
+      "24.8 °C",
+      "90°",
+      "90°"
+    ],
+    "board": "ESP32-S3 Super Mini",
+    "display": [
+      {
+        "text": "Field Station",
+        "style": "top: 15px; left: 20px;",
+        "binding": null
+      },
+      {
+        "text": "24.8 °C",
+        "style": "top: 60px; left: 20px;",
+        "binding": null
+      },
+      {
+        "text": "90°",
+        "style": "left: 15px; top: 150px;",
+        "binding": "Servo angle"
+      },
+      {
+        "text": "90°",
+        "style": "left: 15px; top: 150px;",
+        "binding": "Servo angle"
+      }
+    ],
+    "project": "Field Station",
+    "sim": {
+      "distance": 10,
+      "threshold": 20,
+      "angle": 90,
+      "release": 0,
+      "delay": 0,
+      "enabled": true,
+      "running": true,
+      "board": "ESP32-S3 Super Mini",
+      "modules": [
+        "SG90",
+        "NEO-6M",
+        "Relay",
+        "BH1750",
+        "HC-SR04",
+        "Battery"
+      ],
+      "wires": [
+        {
+          "module": "HC-SR04",
+          "pin": 1,
+          "rail": 5,
+          "shift": true
+        },
+        {
+          "module": "SG90",
+          "pin": 2,
+          "rail": 5,
+          "shift": false
+        },
+        {
+          "module": "NEO-6M",
+          "pin": 3,
+          "rail": 3.3,
+          "shift": false
+        }
+      ],
+      "voltage": 5,
+      "budget": 1000,
+      "servo": 90,
+      "events": [
+        "[NODE] WHERE #1: ACTIVE",
+        "[NODE] WHERE #1795859724780: ACTIVE",
+        "[NODE] THEN #1795859896730: ACTIVE",
+        "[NODE] TIMER #1795859664570: ACTIVE",
+        "[NODE] THEN #2: ACTIVE",
+        "[NODE] RELEASE #3: IDLE",
+        "[NODE] WHERE #1: ACTIVE",
+        "[NODE] WHERE #1795859724780: ACTIVE",
+        "[NODE] THEN #1795859896730: ACTIVE",
+        "[NODE] TIMER #1795859664570: ACTIVE",
+        "[NODE] THEN #2: ACTIVE",
+        "[NODE] RELEASE #3: IDLE",
+        "[BLOCKED] Install and wire required modules; resolve validation errors.",
+        "[ACTION] SG90 → 90°",
+        "[RULE] Distance: TRUE",
+        "[ACTION] SG90 → 90°",
+        "[SENSOR] HC-SR04 10 cm · [RULE] TRUE",
+        "[NODE] WHERE #1: ACTIVE",
+        "[NODE] WHERE #1795859724780: ACTIVE",
+        "[NODE] TIMER #1795859664570: ACTIVE",
+        "[NODE] THEN #2: ACTIVE",
+        "[NODE] RELEASE #3: IDLE",
+        "[NODE] WHERE #1: IDLE",
+        "[NODE] WHERE #1795859724780: IDLE"
+      ],
+      "values": {},
+      "graph": {
+        "nodes": [
+          {
+            "id": 1,
+            "type": "WHERE",
+            "x": 25,
+            "y": 60,
+            "props": {
+              "signal": "distance",
+              "operator": "<",
+              "threshold": 20
+            }
+          },
+          {
+            "id": 2,
+            "type": "THEN",
+            "x": 647,
+            "y": 47,
+            "props": {
+              "target": "servo",
+              "value": 90
+            }
+          },
+          {
+            "id": 3,
+            "type": "RELEASE",
+            "x": 846,
+            "y": 220,
+            "props": {
+              "target": "servo",
+              "value": 0
+            }
+          },
+          {
+            "id": 1795859664570,
+            "type": "TIMER",
+            "x": 404,
+            "y": 183,
+            "props": {
+              "seconds": 0
+            }
+          },
+          {
+            "id": 1795859724780,
+            "type": "WHERE",
+            "x": 65,
+            "y": 226,
+            "props": {
+              "signal": "distance",
+              "operator": "<",
+              "threshold": 20
+            }
+          },
+          {
+            "id": 1795859896730,
+            "type": "THEN",
+            "x": 189,
+            "y": 424,
+            "props": {
+              "target": "servo",
+              "value": 90
+            }
+          }
+        ],
+        "edges": [
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1795859724780,
+            1795859664570
+          ],
+          [
+            1795859664570,
+            2
+          ],
+          [
+            1795859896730,
+            3
+          ],
+          [
+            1795859896730,
+            1795859664570
+          ]
+        ],
+        "version": 2
+      },
+      "source": "Distance",
+      "gps": {
+        "position": 0,
+        "lat": 35.7219,
+        "lon": 51.3347,
+        "inside": false
+      },
+      "positions": {
+        "SG90": "translate(60px, 12px)",
+        "NEO-6M": "translate(-34px, 12px)",
+        "Relay": "translate(60px, 12px)"
+      },
+      "breadboard": {
+        "enabled": false,
+        "jumpers": [],
+        "supplies": {
+          "rail+:0": 5,
+          "rail-:0": 0
+        }
+      },
+      "actuators": {
+        "servo": 90
+      },
+      "layout": {
+        "0": {
+          "style": "z-index: 8;",
+          "max": false,
+          "hidden": false,
+          "panels": [
+            {
+              "id": "left0",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            },
+            {
+              "id": "right0",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            }
+          ]
+        },
+        "2": {
+          "style": "z-index: 4;",
+          "max": false,
+          "hidden": false,
+          "panels": [
+            {
+              "id": "left2",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            },
+            {
+              "id": "right2",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            }
+          ]
+        },
+        "3": {
+          "style": "z-index: 6;",
+          "max": false,
+          "hidden": false,
+          "panels": [
+            {
+              "id": "left3",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            },
+            {
+              "id": "right3",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            }
+          ]
+        },
+        "5": {
+          "style": "z-index: 13;",
+          "max": false,
+          "hidden": false,
+          "panels": [
+            {
+              "id": "right5",
+              "style": null,
+              "dock": "",
+              "hidden": false
+            },
+            {
+              "id": "left5",
+              "style": "order: 3; width: 210px;",
+              "dock": "",
+              "hidden": false
+            }
+          ]
+        }
+      },
+      "geo": {
+        "lat": 35.7269,
+        "lon": 51.3407,
+        "radius": 200
+      },
+      "physicalLinks": []
+    },
+    "installed": [
+      "HC-SR04"
+    ],
+    "alias": "Field controller",
+    "resolution": {
+      "width": "",
+      "height": ""
+    }
+  }
+}

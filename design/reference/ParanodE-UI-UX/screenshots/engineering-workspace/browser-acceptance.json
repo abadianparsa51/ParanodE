@@ -1,0 +1,180 @@
+{
+  "started": "2026-12-01T11:25:00.402Z",
+  "finished": "2026-12-01T11:25:58.901Z",
+  "results": [
+    {
+      "name": "29 discoverable Studios",
+      "status": "PASS"
+    },
+    {
+      "name": "Open Project Manager",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Board Manager",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Component Manager",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Wiring Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Breadboard Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Guided Build",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Schematic Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open PCB Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Scenario Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Simulation Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Power Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Digital Logic Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open FPGA Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Embedded IDE",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Build Center",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Deploy Center",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Debug Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Logic Analyzer",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Diagnostic Center",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Commissioning Center",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Display Designer",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open GPS Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open IoT Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Mechanical Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Manufacturing Studio",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Engineering Package Manager",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Module Store",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open Scenario Store",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Open System Settings",
+      "status": "PASS",
+      "detail": "One shared Workspace window"
+    },
+    {
+      "name": "Light theme",
+      "status": "PASS"
+    },
+    {
+      "name": "Keyboard command palette filters actions",
+      "status": "PASS"
+    },
+    {
+      "name": "Show Desktop",
+      "status": "PASS"
+    },
+    {
+      "name": "Save All succeeded",
+      "status": "PASS"
+    },
+    {
+      "name": "Extension layout restored",
+      "status": "PASS"
+    },
+    {
+      "name": "No JavaScript errors",
+      "status": "PASS",
+      "detail": "[]"
+    }
+  ]
+}

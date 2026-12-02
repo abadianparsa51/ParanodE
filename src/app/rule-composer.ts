@@ -1,15 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import {ScenarioRuntimeEditor} from './scenario-runtime-editor';
+import {literal, RuntimeDraft, ScenarioExpression, ValueExpression} from './scenario-expression';
 
 export type ComparisonNode = {id: string; kind: 'comparison'; source: string; op: 'lt' | 'gte'; threshold: number};
-export type BooleanNode = {id: string; kind: 'and' | 'or' | 'not'; children: ConditionNode[]};
-export type ConditionNode = ComparisonNode | BooleanNode;
-export type ActionNode = {id: string; target: string; value: number; delayMs: number};
+export type BooleanNode = {id: string; kind: 'and' | 'or' | 'not' | 'xor'; children: ConditionNode[]};
+export type ConditionNode = ComparisonNode | BooleanNode | {id: string; kind: 'always'};
+export type ActionNode = {id: string; target: string; value: number; delayMs: number; expression?: ValueExpression};
 export type ReleaseMode = 'immediate' | 'inactivity' | 'duration' | 'condition';
 export type Composer = {
   where: ConditionNode; actions: ActionNode[]; actionMode: 'parallel' | 'sequence';
   release: {mode: ReleaseMode; ms: number; when?: ConditionNode; unit?: 'ms' | 's'};
+  runtime?: RuntimeDraft;
 };
 export type Sensor = {id: string; name: string; metric: {label: string; unit: string; range: [number, number]}};
 export type Actuator = {id: string; name: string; action: {label: string; unit: string; range: [number, number]; initial?: number;
@@ -54,6 +57,7 @@ export function comparison(sensor: Sensor, id = crypto.randomUUID() as string): 
 
 export function firstComparison(node: ConditionNode): ComparisonNode | undefined {
   if (node.kind === 'comparison') return node;
+  if (node.kind === 'always') return undefined;
   for (const child of node.children) {
     const first = firstComparison(child);
     if (first) return first;
@@ -63,18 +67,18 @@ export function firstComparison(node: ConditionNode): ComparisonNode | undefined
 
 function mapNode(node: ConditionNode, id: string, edit: (node: ConditionNode) => ConditionNode): ConditionNode {
   if (node.id === id) return edit(node);
-  if (node.kind === 'comparison') return node;
+  if (!('children' in node)) return node;
   return {...node, children: node.children.map(child => mapNode(child, id, edit))};
 }
 
 function withNewIds(node: ConditionNode): ConditionNode {
   const id = crypto.randomUUID();
-  return node.kind === 'comparison' ? {...node, id} : {...node, id, children: node.children.map(withNewIds)};
+  return 'children' in node ? {...node, id, children: node.children.map(withNewIds)} : {...node, id};
 }
 
 @Component({
   selector: 'pa-rule-composer',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, ScenarioRuntimeEditor, ScenarioExpression],
   templateUrl: './rule-composer.html',
 })
 export class RuleComposer {
@@ -87,6 +91,7 @@ export class RuleComposer {
   readonly dragState = output<Block | null>();
   readonly error = signal('');
   readonly releases = releaseOptions;
+  readonly literal = literal;
 
   start(event: DragEvent, block: Block) {
     event.stopPropagation();
@@ -155,7 +160,7 @@ export class RuleComposer {
   }
 
   wrap(zone: 'where' | 'stop', node: ConditionNode, op: BooleanNode['kind']) {
-    if (!['and', 'or', 'not'].includes(op)) return;
+    if (!['and', 'or', 'not', 'xor'].includes(op)) return;
     this.editNode(zone, node.id, () => ({id: crypto.randomUUID(), kind: op, children: [node]}));
   }
 
@@ -202,7 +207,7 @@ export class RuleComposer {
       candidate = withNewIds(block.node);
     }
     if (!candidate) return this.fail('Drop a sensor, comparison setting, or condition here.');
-    if (target.kind !== 'comparison') {
+    if ('children' in target) {
       const updated = this.addChild(target, candidate);
       if (!updated) return this.fail('This group cannot contain another condition. Drop onto its child to replace it.');
       candidate = updated;
