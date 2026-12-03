@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .allocation import assign_pins
 from .metrics import resources
-from . import display
+from . import display, display_lvgl, geospatial
 from .hardware_config import resolve_settings
 from .package_sdk import load_profiles
 from .scenario import compile_plan, simulate
@@ -101,6 +101,9 @@ def validate(project):
     errors.extend(setting_errors)
     try:
         display.validate({**project, "modules": modules}, MODULES)
+        geospatial.validate(project.get("gpsConfiguration", {}))
+        if project.get("gpsConfiguration", {}).get("polygon") and "neo-6m" not in modules:
+            errors.append("Install NEO-6M before configuring a firmware geofence polygon.")
     except ValueError as error:
         errors.append(str(error))
     bom = {}
@@ -257,7 +260,8 @@ def validate(project):
                   for rail, load in rail_loads.items() if load or rail in limits],
         "i2c": [{"module": module, "address": f"0x{address:02x}"} for address, module in sorted(addresses.items())],
         "revisions": {"layout": digest(project.get("layout", {})),
-                      **(runtime_revisions(modules, connections, selected_lock, plan, settings, project.get("displayDesigns")) if not errors else {})},
+                      **(runtime_revisions(modules, connections, selected_lock, plan, settings, project.get("displayDesigns"),
+                                            project.get("gpsConfiguration", {}).get("polygon")) if not errors else {})},
         "deployable": not errors and all(item["confirmed"] for item in pending),
     }
 
@@ -296,7 +300,7 @@ def simulate_project(project, duration, inputs):
     return simulate(plan, MODULES, project["modules"], duration, inputs, project.get("displayDesigns"))
 
 
-def runtime_revisions(modules, connections, lock, plan, settings=None, designs=None):
+def runtime_revisions(modules, connections, lock, plan, settings=None, designs=None, polygon=None):
     gpio = {item["key"]: item["gpio"] for item in connections if "gpio" in item}
     inputs = [PLATFORM, lock, gpio, (ROOT / "runtime.cpp").read_text(encoding="utf-8"), (ROOT / "runtime-reset.inc").read_text(encoding="utf-8"),
               (ROOT / "runtime-scenario.inc").read_text(encoding="utf-8")]
@@ -304,6 +308,10 @@ def runtime_revisions(modules, connections, lock, plan, settings=None, designs=N
         inputs.append(settings)
     if designs:
         inputs.append(designs)
+        if any(design.get("renderer") == "lvgl" for design in designs.values()):
+            inputs.append((ROOT / "display_lvgl.py").read_text(encoding="utf-8-sig"))
+    if polygon:
+        inputs.extend([polygon, (ROOT / "gps-polygon.inc").read_text(encoding="utf-8")])
     return {
         "topology": digest(inputs),
         "scenario": digest(plan.arguments(resources(modules, MODULES, designs)[0])),
@@ -367,6 +375,10 @@ def firmware(project, source_options=None):
     drivers, table = [], []
     channel = sum(MODULES[name].get("reservedPwm", 0) for name in ids)
     headers = sorted({header for name in ids for header in MODULES[name].get("headers", [])})
+    lvgl = any(design.get("renderer") == "lvgl" for design in project.get("displayDesigns", {}).values())
+    if lvgl:
+        headers.append("lvgl.h")
+    polygon = project.get("gpsConfiguration", {}).get("polygon")
     for name in ids:
         module = MODULES[name]
         namespace = name.replace("-", "_")
@@ -385,6 +397,12 @@ def firmware(project, source_options=None):
         if "reservedUart" in module:
             definitions.append(f"constexpr int UART_NUMBER = {module['reservedUart']};")
         part = driver_source(name)
+        if name == "neo-6m" and polygon:
+            vertices = geospatial.polygon(polygon)
+            points = ", ".join(f"{{{lat!r}, {lon!r}}}" for lat, lon in vertices)
+            definitions.extend([f"constexpr unsigned FENCE_SIZE = {len(vertices)};",
+                                f"constexpr double FENCE_VERTICES[FENCE_SIZE][2] = {{{points}}};"])
+            part += "\n" + (ROOT / "gps-polygon.inc").read_text(encoding="utf-8")
         drivers.append(f"namespace {namespace} {{\n" + "\n".join(definitions) + "\n" + part + "\n}")
         callbacks = [f"{namespace}::init"]
         callbacks.append(f"{namespace}::read" if module["metric"] else "nullptr")
@@ -400,7 +418,8 @@ def firmware(project, source_options=None):
         namespace = name.replace("-", "_")
         for key, metric in sorted(MODULES[name].get("metrics", {}).items()):
             low, high = metric["range"]
-            table.append(f'    {{"{name}.{key}", nullptr, {namespace}::read_{key}, nullptr, nullptr, '
+            reader = "polygon_geofence" if name == "neo-6m" and key == "geofence" and polygon else key
+            table.append(f'    {{"{name}.{key}", nullptr, {namespace}::read_{reader}, nullptr, nullptr, '
                          f'{float(low)!r}f, {float(high)!r}f, 0, 0, 0}},')
         for key in sorted(MODULES[name].get("actions", {})):
             identifier = f"{name}.{key}"
@@ -433,6 +452,9 @@ def firmware(project, source_options=None):
     ini += "\n"
     if board.get("camera"):
         ini += "board_build.partitions = huge_app.csv\n"
+    if lvgl:
+        ini = ini.replace("build_flags = ", f"build_flags = {display_lvgl.BUILD_FLAGS} ")
+        ini += f"lib_deps = {display_lvgl.PACKAGE}\n"
     source_identity = content_digest([source, ini, source_options.get("identity")])
     source = source.replace("@SOURCE_ID@", source_identity)
     return {"source_mode": source_options.get("mode", "no-code"), "source_identity": source_identity,

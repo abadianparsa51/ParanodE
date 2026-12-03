@@ -3,10 +3,10 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
+import subprocess  # Shared with tool_process; retained for existing package-process instrumentation.
 import sys
 
-from . import storage
+from . import storage, tool_process
 from .offline import build_environment
 from .project import content_digest
 
@@ -70,7 +70,8 @@ def verify_requested(requested, current):
             raise ValueError('Resolved library identity/version differs from the requested pinned registry package.')
 
 
-def resolve(data, requested, log, existing_only=False):
+def resolve(data, requested, log, existing_only=False, cancel=None):
+    tool_process.check_cancel(cancel)
     if not requested:
         return None, {'packages': [], 'files': [], 'sha256': content_digest([])}
     cache = Path(data) / 'ide-libraries' / content_digest(requested)
@@ -89,6 +90,8 @@ def resolve(data, requested, log, existing_only=False):
     # Once published, a content-locked tree is immutable; concurrent inspectors need no writer lock.
     if lock_file.is_file():
         return locked()
+    if build_environment().get("PAOS_OFFLINE") == "1":
+        raise ValueError("Restore or prepare the pinned library content lock before offline builds.")
     if existing_only:
         raise ValueError('Compile this source revision to resolve and lock its libraries before clean or reset.')
     with storage.file_lock(cache / '.resolve.lock', 'The requested IDE libraries are being resolved by another build.'):
@@ -98,13 +101,9 @@ def resolve(data, requested, log, existing_only=False):
         for item in requested:
             arguments.extend(('--library', item['name'] + '@' + item['version']))
         log('Resolving pinned registry libraries and their transitive dependencies.')
-        with subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              encoding='utf-8', errors='replace', env=build_environment()) as process:
-            for line in process.stdout:
-                if line.strip():
-                    log(line.rstrip())
-            if process.wait():
-                raise RuntimeError('Library resolution failed. No user firmware was built or deployed.')
+        if tool_process.run(arguments, log, env=build_environment(), cancel=cancel, timeout=300):
+            raise RuntimeError('Library resolution failed. No user firmware was built or deployed.')
+        tool_process.check_cancel(cancel)
         current = inventory(package_folder)
         verify_requested(requested, current)
         if not current['packages']:

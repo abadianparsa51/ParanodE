@@ -1,10 +1,13 @@
 ﻿"""Shared Qt Studio session over the existing PEE stdio IPC."""
+import base64
+from hashlib import sha256
 import json
+import shutil
 import sys
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QObject, Property, QProcess, QSettings, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, Property, QProcess, QSaveFile, QSettings, QTimer, QUrl, Signal, Slot
 
 
 class StudioBridge(QObject):
@@ -14,8 +17,11 @@ class StudioBridge(QObject):
     errorChanged = Signal()
     eventsReceived = Signal(str, 'QVariantList')
     resultsChanged = Signal()
+    jobChanged = Signal()
     scenarioSaved = Signal(str, int)
     scenarioFinished = Signal()
+    digitalSaved = Signal(str, int)
+    digitalSaveFinished = Signal()
     circuitPositionSaved = Signal(str, str, float, float)
     circuitPositionFailed = Signal(str, str, str)
 
@@ -26,8 +32,9 @@ class StudioBridge(QObject):
         self._message = 'Starting PEE'
         self._error = {}
         self._results = {}
+        self._job = {}
+        self._polling_job = False
         self._shown_result = None
-        self._capabilities = {}
         self._closed = False
         self._failed = False
         self._generation = 0
@@ -42,6 +49,7 @@ class StudioBridge(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(500)
         self.timer.timeout.connect(self.refresh)
+        self.timer.timeout.connect(self._poll_tool_job)
         self.process = QProcess(self)
         self.process.setWorkingDirectory(str(Path(__file__).resolve().parents[1]))
         self.process.readyReadStandardOutput.connect(self._receive)
@@ -70,22 +78,21 @@ class StudioBridge(QObject):
     def results(self):
         return self._results
 
+    @Property('QVariantMap', notify=jobChanged)
+    def job(self):
+        return self._job
+
     @Property(str, notify=messageChanged)
     def status(self):
         return self._message
 
-    def _installed_capabilities(self, kind):
-        hardware = self._snapshot.get('model', {}).get('hardware', {})
-        installed = {part['profile'] for part in hardware.get('components', [])}
-        return [item for item in self._capabilities.get(kind, []) if item['id'] in installed]
-
     @Property('QVariantList', notify=changed)
     def actuators(self):
-        return self._installed_capabilities('actuators')
+        return self._snapshot.get('scenario_channels', {}).get('actuators', [])
 
     @Property('QVariantList', notify=changed)
     def sensors(self):
-        return self._installed_capabilities('sensors')
+        return self._snapshot.get('scenario_channels', {}).get('sensors', [])
 
     def _message_text(self, message):
         self._shown_result = None
@@ -170,13 +177,8 @@ class StudioBridge(QObject):
     def _started(self):
         if self._closed:
             return
-        self._request('capabilities', {}, self._set_capabilities, scoped=False)
         self._request('projects', {}, self._listed, scoped=False)
         self.timer.start()
-
-    def _set_capabilities(self, capabilities):
-        self._capabilities = capabilities
-        self.changed.emit()
 
     def _listed(self, projects):
         self._projects = projects
@@ -195,6 +197,9 @@ class StudioBridge(QObject):
         self._pending = {key: request for key, request in self._pending.items() if request[0] is None}
         self._selecting = True
         self._syncing = False
+        self._job = {}
+        self._polling_job = False
+        self.jobChanged.emit()
         self.scenarioFinished.emit()
 
         def selected(snapshot):
@@ -203,6 +208,7 @@ class StudioBridge(QObject):
                 self._cursor = 0
             self._clear_error()
             self._accept(snapshot)
+            self._poll_tool_job(force=True)
 
         def failed(error):
             self._selecting = False
@@ -287,6 +293,19 @@ class StudioBridge(QObject):
     def rename(self, name):
         self.command('RenameProject', {'name': name})
 
+    @Slot(str, str, int, str)
+    def saveStudioDocument(self, section, project_id, revision, document):
+        contracts = {'display': ('ReplaceDisplayDesigns', 'designs'), 'gps': ('ConfigureGPS', 'configuration'),
+                     'communication': ('ConfigureMQTT', 'configuration')}
+        try:
+            command, field = contracts[section]
+            value = json.loads(document)
+        except (KeyError, ValueError):
+            self._report({'code': 'invalid_request', 'message': 'Enter a valid JSON Studio document.'})
+            return
+        self.command(command, {field: value}, project_id=project_id, revision=revision,
+                     saved=lambda snapshot: self._message_text(f"Saved at revision {snapshot['revision']}."))
+
     @Slot(result=str)
     def newRuleIdentity(self):
         return uuid4().hex
@@ -309,7 +328,23 @@ class StudioBridge(QObject):
 
     def _is_stale(self, result):
         return (result['project_id'] != self._snapshot.get('id')
-                or result['semantic_hash'] != self._snapshot.get('semantic_hash'))
+                or result['semantic_hash'] != self._snapshot.get('semantic_hash')
+                or (result['kind'] == 'deployment'
+                    and result['evidence'].get('scope') == 'fpga-deployment-preflight'
+                    and result['revision'] != self._snapshot.get('revision')))
+
+    @Slot(str, int, 'QVariantMap')
+    def saveDigitalDesign(self, project_id, revision, design):
+        def accepted(snapshot):
+            self.digitalSaved.emit(snapshot['id'], snapshot['revision'])
+            self.digitalSaveFinished.emit()
+
+        def rejected(error):
+            self._report(error)
+            self.digitalSaveFinished.emit()
+
+        self.command('ReplaceDigitalDesign', {'design': design}, project_id=project_id,
+                     revision=revision, saved=accepted, failed=rejected)
 
     def _update_results(self):
         if not self._results:
@@ -328,6 +363,10 @@ class StudioBridge(QObject):
         result = self._results[kind]
         if result['stale']:
             self._message = f"Stale {kind} result from revision {result['revision']}. Run it again for the current inputs."
+        elif kind == 'digital':
+            self._message = f"{result['evidence']['scope']} completed at revision {result['revision']}."
+        elif kind == 'deployment' and result['evidence'].get('scope') == 'fpga-deployment-preflight':
+            self._message = result['evidence']['reason']
         else:
             self._message = json.dumps(result, ensure_ascii=False)
         self._shown_result = kind
@@ -365,6 +404,96 @@ class StudioBridge(QObject):
     @Slot(str, 'QVariantMap')
     def executeTool(self, operation, arguments):
         self._analyze('tool', operation=operation, arguments=arguments)
+
+    @Slot(QUrl, str, bool)
+    def exportDigitalArtifact(self, url, field, view_waveform):
+        result = self._results.get('digital')
+        try:
+            if not result or result['stale'] or self._is_stale(result) or not url.isLocalFile():
+                raise ValueError('Choose a local file and a current digital result.')
+            if field not in ('source', 'netlist', 'bitstream', 'vcd'):
+                raise ValueError('Unsupported digital artifact.')
+            evidence = result['evidence']
+            value = evidence.get(field)
+            if not value:
+                raise ValueError('The current result does not contain that artifact.')
+            content = base64.b64decode(value, validate=True) if field == 'bitstream' else value.encode('utf-8')
+            if sha256(content).hexdigest() != evidence.get(field + '_sha256'):
+                raise ValueError('Digital artifact integrity check failed.')
+            if view_waveform:
+                viewer = shutil.which('gtkwave') if field == 'vcd' else None
+                if not viewer or Path(viewer).suffix.lower() in ('.bat', '.cmd'):
+                    raise ValueError('A native GTKWave executable is required to open the VCD.')
+            destination = url.toLocalFile()
+            output = QSaveFile(destination)
+            if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            if output.write(content) != len(content) or not output.commit():
+                raise OSError(output.errorString())
+            if view_waveform and not QProcess.startDetached(viewer, [destination])[0]:
+                raise OSError('VCD saved, but GTKWave could not be started.')
+            self._clear_error()
+            self._message_text(f'Saved {field} from revision {result["revision"]}.')
+        except (ValueError, OSError) as error:
+            self._report({'code': 'digital_export_failed', 'message': str(error)})
+
+    def _accept_job(self, job):
+        job = job or {}
+        if self._job == job:
+            return
+        previous = self._job
+        self._job = job
+        self.jobChanged.emit()
+        if job.get('state') == 'running' or not job:
+            return
+        if job.get('result_id') and (previous.get('result_id') != job['result_id']):
+            def recorded(result):
+                kind = result['kind']
+                self._results[kind] = {**result, 'stale': result['stale'] or self._is_stale(result)}
+                self._show_result(kind)
+                self.resultsChanged.emit()
+
+            self._request('jobResult', {'project_id': job['project_id'], 'id': job['result_id']}, recorded)
+        elif job.get('state') != previous.get('state'):
+            self._message_text(job.get('error', job['state']))
+
+    def _poll_tool_job(self, force=False):
+        if (self._closed or self._failed or self._selecting or not self._snapshot or self._polling_job
+                or (not force and self._job.get('state') != 'running')):
+            return
+        self._polling_job = True
+
+        def received(job):
+            self._polling_job = False
+            self._accept_job(job)
+
+        def failed(error):
+            self._polling_job = False
+            self._report(error)
+
+        self._request('jobStatus', {'project_id': self._snapshot['id']}, received, failed)
+
+    @Slot(str, 'QVariantMap')
+    def startToolJob(self, operation, arguments):
+        identity, revision = self._snapshot.get('id'), self._snapshot.get('revision')
+        if not identity or not self._check_revision(identity, revision, self._report):
+            return
+        self._clear_error()
+        self._request('jobStart', {'project_id': identity, 'expected_revision': revision,
+                                  'operation': operation, 'arguments': arguments}, self._accept_job)
+
+    @Slot()
+    def cancelToolJob(self):
+        if self._job.get('state') != 'running':
+            return
+        self._request('jobCancel', {'project_id': self._job['project_id'], 'id': self._job['id']},
+                      lambda _: self._message_text('Cancellation requested.'))
+
+    @Slot()
+    def readToolCapabilities(self):
+        if self._snapshot and not self._selecting:
+            self._request('toolCapabilities', {'project_id': self._snapshot['id']},
+                          lambda result: self._message_text(json.dumps(result, indent=2)))
 
     @Slot(str, float, int)
     def simulate(self, sensor, value, duration):

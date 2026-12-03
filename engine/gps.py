@@ -101,7 +101,8 @@ def replay(records, settings=None):
         valid = row.get("state") == "valid"
         point = {**row, "elapsed": max(0, row["at"] - started), "segment": None}
         delta, crossed, began, stopped = 0.0, False, False, False
-        current_moving = valid and row["speed"] >= threshold
+        has_speed = valid and row.get("speed") is not None
+        current_moving = has_speed and row["speed"] >= threshold
         if valid:
             contiguous = (previous is not None and 0 < row["at"] - previous["at"] < 3000
                           and row.get("device_id") == previous.get("device_id")
@@ -124,8 +125,8 @@ def replay(records, settings=None):
         else:
             previous = None
         moving = current_moving
-        point.update(distance=distance if valid else None, moving=int(moving) if valid else None,
-                     movement_started=int(began) if valid else None, movement_stopped=int(stopped) if valid else None,
+        point.update(distance=distance if valid else None, moving=int(moving) if has_speed else None,
+                     movement_started=int(began) if has_speed else None, movement_stopped=int(stopped) if has_speed else None,
                      distance_event=int(crossed) if valid else None, step_metres=delta)
         frames.append(point)
     return {"mode": "recorded-telemetry-replay", "frames": frames, "distance_metres": distance,

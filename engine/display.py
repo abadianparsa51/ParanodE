@@ -3,6 +3,7 @@
 import json
 import re
 from .metrics import resources
+from . import display_lvgl
 
 DISPLAY = "st7735r-adafruit-358"
 PANELS = {DISPLAY: (128, 160), "ssd1306-adafruit-326": (128, 64)}
@@ -27,6 +28,13 @@ def validate(project, profiles):
         if module not in PANELS or module not in project["modules"] or not isinstance(design, dict):
             raise ValueError("Install a supported display before designing a screen.")
         panel_width, panel_height = PANELS[module]
+        renderer = design.get("renderer", "builtin")
+        if renderer not in ("builtin", "lvgl"):
+            raise ValueError("Choose the built-in or LVGL display renderer.")
+        if renderer == "lvgl":
+            panel_width, panel_height = display_lvgl.resolution(design, panel_width, panel_height)
+        elif set(design) & {"resolution", "theme"}:
+            raise ValueError("Configurable resolution and themes require the LVGL renderer.")
         screens = design.get("screens")
         if not isinstance(screens, list) or not 1 <= len(screens) <= 4:
             raise ValueError("A display supports one to four screens.")
@@ -58,13 +66,18 @@ def validate(project, profiles):
                 font = widget.get("font", "standard")
                 if not isinstance(font, str) or font not in FONTS:
                     raise ValueError("Choose a standard, bold or compact display font.")
-                if kind in ("metric", "bar"):
+                if kind in ("metric", "bar", "chart", "indicator", "button"):
                     decimals = widget.get("decimals", 2)
                     if type(decimals) is not int or not 0 <= decimals <= 7:
                         raise ValueError("Metric precision must be between zero and seven decimal places.")
                     source = widget.get("source")
                     if not isinstance(source, str) or source not in ids or not metrics[source]["metric"]:
                         raise ValueError("A metric widget needs an installed sensor channel.")
+                    if kind in ("chart", "indicator", "button") and renderer != "lvgl":
+                        raise ValueError("Charts, indicators and buttons require the LVGL renderer.")
+                    if kind == "button" and (metrics[source]["metric"]["range"] != [0, 1]
+                            or type(widget.get("target")) is not int or not 0 <= widget["target"] < len(screens)):
+                        raise ValueError("A display button needs a Boolean source and an existing destination screen.")
                 elif kind == "bitmap":
                     width, height, data = (widget.get(key) for key in ("width", "height", "data"))
                     image_format = widget.get("format", "mono")
@@ -81,19 +94,24 @@ def validate(project, profiles):
                         raise ValueError("Display image data exceeds the 8 KiB project limit.")
                 elif kind not in ("text", "rect", "line", "ellipse"):
                     raise ValueError("Choose a text, metric, image or drawing display widget.")
-                if kind in ("rect", "line", "ellipse", "bar"):
+                if renderer == "lvgl" and kind == "ellipse":
+                    raise ValueError("Use the built-in renderer for ellipse widgets.")
+                bounded = ("bitmap", "rect", "line", "ellipse", "bar", "chart", "indicator", "button")
+                if kind in bounded[1:]:
                     if (type(widget.get("width")) is not int or type(widget.get("height")) is not int
                             or not 1 <= widget["width"] <= panel_width or not 1 <= widget["height"] <= panel_height
                             or type(widget.get("filled", False)) is not bool or scale != 1):
                         raise ValueError("Drawing widgets need bounded dimensions, a Boolean fill and scale 1.")
-                required_height = widget["height"] if kind in ("bitmap", "rect", "line", "ellipse", "bar") else FONTS[font][1]
+                required_height = widget["height"] if kind in bounded else (14 if renderer == "lvgl" else FONTS[font][1])
                 if type(x) is not int or type(y) is not int or not 0 <= x < panel_width or not 0 <= y <= panel_height - required_height * scale:
                     raise ValueError(f"A display widget must fit within {panel_width} × {panel_height} pixels.")
-                if kind in ("bitmap", "rect", "line", "ellipse", "bar") and x + widget["width"] * scale > panel_width:
+                if kind in bounded and x + widget["width"] * scale > panel_width:
                     raise ValueError("Display image extends beyond the screen width.")
                 if kind == "text" and x + len(text) * FONTS[font][0] * scale > panel_width:
                     raise ValueError("Display text extends beyond the screen width.")
                 color(widget.get("color"))
+                if renderer == "lvgl":
+                    display_lvgl.validate_widget(widget, panel_width)
     return designs
 
 
@@ -105,6 +123,10 @@ def compile_designs(project, profiles):
     functions, calls = [], []
     for module, design in designs.items():
         namespace = module.replace("-", "_")
+        if design.get("renderer") == "lvgl":
+            functions.append(display_lvgl.compile_panel(module, namespace, design, PANELS[module], ids, expanded))
+            calls.append(f"update_{namespace}();")
+            continue
         bodies = []
         for screen_index, screen in enumerate(design["screens"]):
             body = [f"case {screen_index}: {{", f"{namespace}::fillScreen({color(screen['background'])});"]
@@ -121,7 +143,12 @@ def compile_designs(project, profiles):
                     + (f"    {namespace}::flush();\n" if module.startswith("ssd1306") else "") + "}\n")
         functions.append(function)
         calls.append(f"update_{namespace}();")
-    return "\n".join(functions) + "\nvoid updateDisplays() { " + " ".join(calls) + " }\n", "updateDisplays();"
+    hook = ""
+    if any(design.get("renderer") == "lvgl" for design in designs.values()):
+        hook = ("static const bool ready = [] { lv_init(); lv_tick_set_cb([]() -> uint32_t { return millis(); }); "
+                "return true; }(); (void)ready; ")
+        calls.append("lv_timer_handler();")
+    return "\n".join(functions) + "\nvoid updateDisplays() { " + hook + " ".join(calls) + " }\n", "updateDisplays();"
 
 
 def compile_widgets(screen, ids, namespace, profiles):

@@ -160,17 +160,19 @@ class RuleState:
     last_match: int = 0
     wait_for_clear: bool = False
 
-    def step(self, rule, readings, now, match=None, gate=True, timeout=0):
+    def step(self, rule, readings, now, match=None, gate=True, timeout=0, *, pulse_triggered=False):
         match = evaluate(rule.expression, readings) if match is None else match
         if self.wait_for_clear and (not match or not gate):
             self.wait_for_clear = False
         blocked = rule.release == "condition" and evaluate(rule.stop_expression, readings)
         if self.started is not None:
             expired = (rule.release == "duration" and now - self.started >= rule.duration_ms) or (timeout and now - self.started >= timeout)
-            if expired or blocked or (not match and rule.release in ("immediate", "inactivity")
-                                        and now - self.last_match >= rule.duration_ms):
+            # Adjacent pulses are distinct activations for a rule with no hold time.
+            following_pulse = pulse_triggered and match and rule.release in ("immediate", "inactivity") and not rule.duration_ms
+            if expired or blocked or following_pulse or (not match and rule.release in ("immediate", "inactivity")
+                                                         and now - self.last_match >= rule.duration_ms):
                 self.started = None
-                self.wait_for_clear = expired and match
+                self.wait_for_clear = expired and match and not pulse_triggered
         if self.started is None and match and gate and not blocked and not self.wait_for_clear:
             self.started = now
         if match:

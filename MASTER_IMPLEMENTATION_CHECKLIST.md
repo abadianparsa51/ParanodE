@@ -17,7 +17,7 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 | 11 | IN_PROGRESS | Simulation Studio |
 | 12 | NOT IMPLEMENTED | PCB Studio — Native KiCad Integration |
 | 13 | IN_PROGRESS | Electrical Analysis and Power Studio |
-| 14 | NOT IMPLEMENTED | Digital Logic and FPGA Studio |
+| 14 | IN_PROGRESS | Digital Logic and FPGA Studio |
 | 15 | NOT IMPLEMENTED | Embedded IDE |
 | 16 | NOT IMPLEMENTED | Firmware and Build Engine |
 | 17 | NOT IMPLEMENTED | Deployment and Debug Studio |
@@ -215,3 +215,24 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 
 - Verified write access at actual repository. Confirmed recorded controller/supervisor were not live before acquiring the existing controller lock. Recovered scenario-runtime-semantics via execution_policy.recover_window; cumulative ceiling permits continuation. Asserted task attempts/usage/policy_usage/report/session and global token counters unchanged. Preserved checkpoint .work/development/scenario-budget-window-recovery/checkpoint.json. No historical reset or duplicate supervisor.
 - Reused the previous 18 successful recovery regressions; no source-policy change required. Reran all four mandatory Scenario acceptance commands: scenario-contracts, scenario-regression, native-scenario-runtime, native-qt all PASS. Logs/evidence .work/development/scenario-budget-window-recovery. Task remains IN_PROGRESS because passing checks alone cannot certify unimplemented scope. Resume existing plan with compact context/session and provider/safety limits intact.
+
+## Scenario runtime semantics — 2026-12-02
+
+- [x] **scenario-runtime-semantics — IMPLEMENTED for the approved batch.** The compiler, logical simulator and generated ESP32 sampler use the existing typed Scenario IR. Consecutive samples can now activate an immediate rule on each external pulse, signal edge or timer tick. Timed holds finish before retriggering. A held level still requires clearing after timeout.
+- [x] The native Qt Scenario editor exposes named channels from the same project resource definitions as the compiler. A Qt interaction selected `tactile-button.click_count`, saved a change-edge subscription and sampled three edges through PEE. The revision-2 trace advanced the register through 1, 2 and 3. Native guarded state transitions, event injection and scheduled function execution are also covered. Capture: `.work/native-qt/scenario-event-timeline.png`.
+- [x] All four required commands passed, 17 tests total. Six related suites passed another 10 tests. Generated C++ parity covers registers, arithmetic, events, arbitration, timeouts, scheduled actions and guarded transitions. The ESP32 build passed for the combined servo, state-machine and named button-channel scenario. Commands, build location and binary hash are in the corresponding IMPLEMENTATION_STATUS.md checkpoint.
+- Physical acceptance and Raspberry Pi ARM64 release gates remain **NOT_VERIFIED**. The existing controller owns subsequent batch selection.
+
+## Build, debug and diagnostics — 2026-12-03
+
+- [x] Added native PEE build and diagnostic jobs with bounded tool execution, cancellation, interrupted-job recovery, frozen project and source revisions, and checksummed build outputs. Preserved the existing PlatformIO, dependency-lock and verified deployment paths.
+- [x] Added an installed-tool matrix, prepared Arduino CLI DevKit adapter, compilation-database diagnostics, ELF-backed GDB inspection and FX2 acquisition with measured sample metadata and decoder bindings. Host evidence and the remaining acceptance work are recorded in IMPLEMENTATION_STATUS.md.
+- [x] The opt-in focus suite passed all six tests with the prepared Windows cache. PlatformIO produced and hashed the ESP32 DevKit artifacts, board GDB inspected the built ELF, and clang-format produced a generated-source preview. Commands, paths and figures are in IMPLEMENTATION_STATUS.md.
+- [ ] **build-debug-diagnostics — IN_PROGRESS.** Complete executable clangd/cppcheck and Arduino CLI evidence, additional required toolchain integrations, and physical debug and analyzer runs. Physical flash, acquisition, debug and ARM64 target acceptance remain **NOT_VERIFIED**.
+
+## Digital Logic and FPGA — 2026-12-03
+
+- [x] Added the versioned UPM digital graph, revision-checked PEE editing, combinational truth tables, clocked register evaluation, and generated Verilog, SystemVerilog and VHDL-2008. The native Qt Studio uses the shared SDK and native stdio.
+- [x] Added installed-tool simulation and raw VCD provenance, Yosys synthesis, and offline iCE40UP5K SG48 place-and-route and bitstream generation. Tool verification and artifacts are recorded in IMPLEMENTATION_STATUS.md.
+- [x] Native Studio deployment preflight checks the selected build through PEE. It records a blocked result bound to the exact project revision, target and bitstream SHA-256. A native Qt smoke run exercised the preflight with the actual Yosys/nextpnr/icepack output. Integrity, project scoping and exact revision invalidation passed.
+- [ ] **digital-logic-fpga — BLOCKED on physical deployment.** Resume with a verified electrical board profile, a uniquely identified compatible board and programmer, and an explicit on-device flash readback procedure. Verilator and GTKWave host execution remain unverified. FPGA and ARM64 physical acceptance remain **NOT_VERIFIED**. Commands and artifact paths are in the latest IMPLEMENTATION_STATUS.md checkpoint.

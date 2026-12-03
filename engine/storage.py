@@ -14,10 +14,10 @@ import tempfile
 import uuid
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
-from . import devices, gps, ide, scenario_packages, project_core, pee
+from . import devices, gps, ide, scenario_packages, project_core, pee, mqtt_local
 
 DATABASE = "projects.sqlite"
-SCHEMA = 5
+SCHEMA = 6
 BACKUP_SCHEMA = 1
 SNAPSHOT = re.compile(r"paos-\d{8}T\d{6}Z-[0-9a-f]{32}\.zip")
 MAX_ENTRIES = 10_000
@@ -87,6 +87,7 @@ def migrate(db):
     gps.migrate(db)
     project_core.migrate(db)
     pee.migrate(db)
+    mqtt_local.migrate(db)
     repository = project_core.ProjectRepository(db)
     for identifier, document in db.execute("SELECT id,document FROM projects").fetchall():
         if db.execute("SELECT 1 FROM engineering_projects WHERE id=?", (identifier,)).fetchone():
@@ -146,7 +147,9 @@ def verify_database(db):
         required |= {"engineering_projects", "engineering_revisions", "engineering_events"}
     if version >= 5:
         required |= {"engineering_results"}
-    if version not in (1, 2, 3, 4, SCHEMA) or not required <= names or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+    if version >= 6:
+        required |= {"mqtt_outbox"}
+    if not 1 <= version <= SCHEMA or not required <= names or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
         raise ValueError("The backup contains an unsupported or corrupt workspace database.")
 
 

@@ -329,3 +329,62 @@ The active goal covers the remaining product backlog. TASKS.md records DONE, IN_
 
 - Verified write access at actual repository. Confirmed recorded controller/supervisor were not live before acquiring the existing controller lock. Recovered scenario-runtime-semantics via execution_policy.recover_window; cumulative ceiling permits continuation. Asserted task attempts/usage/policy_usage/report/session and global token counters unchanged. Preserved checkpoint .work/development/scenario-budget-window-recovery/checkpoint.json. No historical reset or duplicate supervisor.
 - Reused the previous 18 successful recovery regressions; no source-policy change required. Reran all four mandatory Scenario acceptance commands: scenario-contracts, scenario-regression, native-scenario-runtime, native-qt all PASS. Logs/evidence .work/development/scenario-budget-window-recovery. Task remains IN_PROGRESS because passing checks alone cannot certify unimplemented scope. Resume existing plan with compact context/session and provider/safety limits intact.
+
+## Scenario runtime semantics acceptance — 2026-12-02
+
+**IMPLEMENTED** for `scenario-runtime-semantics`. The current checkout already contained the typed V3 compiler, guarded transitions, functions, scheduling and arbitration. This batch closed the consecutive-pulse activation gap in Python and generated C++ and exposed installed named sensor and actuator channels through the native SDK. The engine derives these channels from the same snapshot and resource expansion used for compilation. Studio edits continue through the PEE revision-checked Scenario command.
+
+The sample is the unit of event delivery. Multiple injections of one event during a sample coalesce. A new matching pulse on the next sample starts an immediate rule again. A pulse coincident with an expiring timed hold can start the next activation. A continuous level times out and waits for clear. The host regression compares six samples against explicit register counts and active rules in both the simulator and compiled generated C++.
+
+All commands below used `.venv/Scripts/python.exe -m unittest discover -s tests -p <file>`; Qt ran with `QT_QUICK_CONTROLS_STYLE=Basic`.
+
+| Suite | Passed | Evidence |
+| --- | ---: | --- |
+| `test_scenario_extended.py` | 4 | Compound and legacy execution, XOR including missing readings |
+| `test_project.py` | 4 | Project regression |
+| `test_scenario_runtime_v3.py` | 8 | Typed arithmetic and functions, events and filters, state, timeouts, five arbitration policies and transactional C++ configuration |
+| `test_native_qt.py` | 1 | Host Qt Workspace and PEE integration |
+| `test_scenario_generated_timeline.py` | 1 | Generated CONFIG and sampler, ordered guarded transitions, external events, scheduled function output, clock rollover |
+| `test_scenario_pulse_activation.py` | 1 | Adjacent pulses, coalescing, held level and expiry boundary in generated C++ and simulation |
+| `test_native_scenario_timeline.py` | 1 | Native transition editing, persistence and revision-bound simulation |
+| `test_native_scenario_channels.py` | 1 | Native signal and edge selection, canonical save and three consecutive named-channel events |
+| `test_native_ipc.py` | 3 | IPC, revision conflict and invalid-input handling |
+| `test_native_studio_sdk.py` | 3 | Shared SDK and real Qt controls |
+
+Qt capture: `.work/native-qt/scenario-event-timeline.png`, SHA-256 `b8251a39f07459fc3acc8b1592bc09a21eceb4ad591d57a4d8f22de273aa1ad7`. The new native channel test checked the project revision and semantic hash on the returned simulation trace.
+
+Generated ESP32 evidence used `engine.project.write_firmware` on `tests/scenario_timeline_fixture.py`'s project with the named button change-edge counter. Build command: `.venv/Scripts/python.exe -m platformio run -d %TEMP%/paranode-scenario-esp32-g8er7euv -e paos`. The first build could not lock the shared platform directory. A temporary private copy of the installed toolchain built successfully. Build log: `%TEMP%/paranode-scenario-esp32-g8er7euv/build-private-cache.log`. Static RAM 40,808 / 327,680 bytes, flash 307,969 / 1,310,720 bytes. Source identity `9c61287fad8234ca8be2b9175357564cceaee8dbdc0061b5d748aa7f0594487c`, CONFIG revision `2ad3bbaff5b4430e`. Binary: `%TEMP%/paranode-scenario-esp32-g8er7euv/.pio/build/paos/firmware.bin`, SHA-256 `c44247477238263e1ce2339dec84a89f4b2b1ef61cea42ccac59cb9adf991312`.
+
+Physical acceptance, on-device runtime memory and Raspberry Pi ARM64 release gates remain **NOT_VERIFIED**.
+
+## Build, debug and diagnostics checkpoint — 2026-12-03
+
+**build-debug-diagnostics — IN_PROGRESS.** Native jobs run through PEE stdio and the Qt Studio SDK. The workspace lock gates recovery, stale revisions fail publication, and a cancelled compilation publishes no accepted result. The build reuses PlatformIO and the existing content-locked library cache. The existing migration service keeps its hardware verification and adds cancellation for compile and clean jobs.
+
+Evidence is under `.work/development/build-debug-diagnostics`.
+
+- `.venv/Scripts/python.exe -m unittest discover -s tests -p test_build_debug_adapters.py` passed five focused tests with the opt-in installed-tool build skipped in the baseline run. `build-debug-fast.log` records policy and argument rejection, bounded cancellation and timeout, live lock versus interrupted journal recovery, and SRZIP sample parsing. That parser fixture is software evidence.
+- The same unittest command with `test_ide_modes.py` passed eight tests. `test_deployment.py` passed five, `test_native_ipc.py` passed three, `test_native_studio_sdk.py` passed three and `test_native_qt.py` passed one. Logs are `ide.log`, `deploy.log`, `ipc.log`, `sdk.log` and `qt.log`.
+- `tool-matrix.json` contains actual native PEE version probes for PlatformIO, Xtensa GCC, board GDB, clang-format, CMake and Ninja. clangd, cppcheck and sigrok-cli failed discovery on this host. CMake and Ninja evidence is tool discovery. The first native build timed out while preparing packages. A second run reproduced a Windows GCC CreateProcess failure with a long private cache path. The opt-in logs preserve these outcomes.
+- The successful opt-in command was `.venv/Scripts/python.exe -m unittest discover -s tests -p test_build_debug_adapters.py` with `PLATFORMIO_CORE_DIR=%TEMP%/pb6074`, `PLATFORMIO_PLATFORMS_DIR=%TEMP%/pb6074/platforms`, `PLATFORMIO_PACKAGES_DIR=%TEMP%/pb6074/packages`, `PAOS_FORMAT_DIAGNOSTICS=1`, LLVM's x64 bin on PATH and `PAOS_BUILD_DIAGNOSTICS_EVIDENCE=.work/development/build-debug-diagnostics/native-build-short-cache.json`. All six tests passed in 63.783 seconds. The command used a short private copy of installed packages. The separate `PAOS_OFFLINE=1` attempt against a historical seed failed preflight and does not establish offline isolation for this run.
+- PlatformIO 6.1.18 compiled UPM revision 1. Static RAM was 40,016 of 327,680 bytes and flash was 295,389 of 1,310,720 bytes. The manifest `artifacts/6de4d946cf8847d79be9f767a302bd15.json` records source identity `d728c089610c0e5de4c390da3721d4dfca841811594b7f5a2309f621fc6cd394`. The firmware SHA-256 is `91e9b4f9805cc04f8d0ece07683a6c3c7c7f9abf1e69967d3cec2fa6ba98bb6d`. Board GDB found `setup()` at `0x400d370c` in the checked ELF. clang-format exited successfully and returned a formatted source preview. See `build-debug-short-cache.log` and `native-build-short-cache.json`.
+- The prepared Arduino CLI DevKit profile, clangd and cppcheck check-mode adapters, GDB JTAG inspection and FX2/sigrok acquisition require further execution evidence. The remaining alternate firmware paths include ESP-IDF, AVR/ARM/RISC-V and CMake/Ninja/Make project adapters. SWD needs a compatible board, debug server and probe. Physical flash, acquisition, debug and Raspberry Pi ARM64 release gates remain **NOT_VERIFIED**.
+
+## Digital Logic and FPGA checkpoint — 2026-12-03
+
+**digital-logic-fpga — IN_PROGRESS.** A revisioned UPM graph now drives digital truth tables, positive-edge register evaluation and three generated HDL formats. The native Qt Studio provides a structured design editor, job controls, a VCD timing view and checked artifact export. PEE stores actual simulator results with the project revision and semantic hash, typed stimulus, source, testbench, raw VCD, tool identity, and SHA-256 hashes. The offline device target is iCE40UP5K SG48. See docs/digital-logic.md.
+
+- `.venv/Scripts/python.exe -m unittest discover -s tests -p test_digital_logic.py` passed six tests, including a Qt launcher, save, truth-table and HDL export flow and preservation through the legacy save adapter.
+- GHDL 6.1.0 produced the expected two-bit VHDL counter waveform and published a native job result with the originating revision and hash. Targeted command `.venv/Scripts/python.exe -m unittest discover -s tests -p test_hdl_adapters.py -k ghdl -v` passed. The official GHDL archive SHA-256 is `5994c672e7a20a0e04ce013eedf4aaab3357f6cb544c5424c0b29cd01dec56dd`.
+- Existing focused regressions passed in `test_project_core.py` (4), `test_native_ipc.py` (3), `test_native_studio_sdk.py` (3), `test_native_qt.py` (1), `test_native_workspace_layout.py` (1) and `test_deployment.py` (5). Qt ran with the offscreen platform and Basic controls.
+- FPGA deployment requires explicit confirmation, exact current revision, matching target and bitstream hash. Programming is blocked until a supported electrical board profile, unique live target identity and explicit flash readback are verified together. FPGA and Raspberry Pi ARM64 physical acceptance remain **NOT_VERIFIED**.
+
+### Digital Logic and FPGA resumption — 2026-12-03
+
+**digital-logic-fpga — BLOCKED on physical deployment.** Resumed from the timed-out worker's existing host artifacts. Native Qt now offers a read-only deployment check on the selected FPGA build. PEE scopes the result to the owning project and records the exact source revision, target, build ID and bitstream SHA-256. A later revision invalidates the check even if the semantic hash stays the same. A confirmed programming request fails closed when the board compatibility and flash readback contract are unavailable.
+
+- `.venv/Scripts/python.exe -m unittest discover -s tests -p test_digital_logic.py` passed 6 tests with `QT_QPA_PLATFORM=offscreen` and `QT_QUICK_CONTROLS_STYLE=Basic`. The same discovery command with `test_native_studio_sdk.py` and `test_native_qt.py` passed 3 and 1 tests.
+- `.venv/Scripts/python.exe -m unittest discover -s tests -p test_hdl_adapters.py -v` passed 8 tests with 1 skip after adding `%TEMP%/paos-hdl-host/ucrt64/bin` to PATH. Icarus ran both Verilog and SystemVerilog, GHDL ran VHDL-2008, Yosys produced the generic netlist, and Yosys/nextpnr/IceStorm produced an offline iCE40 bitstream. Verilator was unavailable. GTKWave launch remained unverified.
+- The same discovery command with `test_fpga_deployment_preflight.py`, `test_pee.py`, and `test_native_ipc.py` passed 1, 5 and 3 tests. The new IPC regression verifies artifact binding, cross-project rejection, exact-revision invalidation, and refusal to program. A separate `.venv/Scripts/python.exe -` Qt smoke test through the real stdio worker built the counter, invoked **Check FPGA deployment**, and observed the blocker in the Studio. It also checked a wrong hash, a confirmed programming request, and invalidation on a workspace-only revision change.
+- Prior raw VCDs with SHA-256 `5d37b4a2cc47023618939263c8ae8c7ba4e82eecf82ee6634176a879949b06bf` (Icarus) and `a9e3a0203fbe053571abe9cc1dc7f26e11e26d25a38b76ce0aed551315bee3f4` (GHDL) are under `%TEMP%/paos-hdl-host/evidence/{icarus,ghdl}/vcd`. The corresponding manifests provide source, testbench, stimulus and tool provenance. The native Qt run reproduced the prior 104,090-byte offline bitstream SHA-256 `a24a0028cc20ebcf899ed9037604ee23f77e9105f9c5d9bbdd531cd42cc9c48e`. Prior bitstream and manifest are under `%TEMP%/paos-hdl-host/evidence/ice40-up5k/`. Prior tool execution output and hashes are also recorded in `.work/development/runs/00039-digital-logic-fpga/events.jsonl`, items 77–79.
+- `pnputil /enum-devices /connected` showed no identified FPGA programmer. Next action is to establish a verified electrical board profile, unique live board and programmer identity, and an explicit flash readback procedure before implementing and exercising a write path. FPGA and Raspberry Pi ARM64 physical acceptance remain **NOT_VERIFIED**.

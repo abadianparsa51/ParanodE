@@ -102,6 +102,15 @@ class Runtime:
     trigger: int = -1
     transitions: tuple[Transition, ...] = ()
 
+    @property
+    def pulse_triggered(self):
+        if self.every_ms:
+            return True
+        if self.trigger < 0:
+            return False
+        event = self.events[self.trigger]
+        return event.external or event.edge != 'level'
+
     def wire(self, visual_index):
         out = [visual_index, self.priority, POLICIES[self.policy], self.timeout_ms, self.start_ms,
                self.end_ms, self.every_ms, self.trigger, len(self.registers)]

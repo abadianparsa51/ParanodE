@@ -6,6 +6,8 @@ import json
 import time
 import uuid
 
+from . import digital_logic, geospatial, mqtt_local
+
 SCHEMA = 1
 SECTIONS = ('hardware','circuit','behavior','simulation','firmware','build','deployment','diagnostics','display','gps','pcb','artifacts','extensions')
 
@@ -31,6 +33,10 @@ def validate(model):
     ids=[c['id'] for c in components]
     if len(ids)!=len(set(ids)):
         raise ValueError('Duplicate component identity.')
+    if 'digital' in model:
+        digital_logic.validate(model['digital'])
+    geospatial.validate(model['gps'])
+    mqtt_local.validate(model.get('communication', {}))
     encoded(model)
     return model
 
@@ -51,8 +57,10 @@ def from_legacy(document):
                        'breadboards':deepcopy(document.get('engineeringCircuit',{}).get('breadboards',[]))}
     result['behavior']={'format':'paos-rules-v1','rules':deepcopy(document.get('rules',[])),'interval':document.get('interval',200)}
     result['display']=deepcopy(document.get('displayDesigns',{}))
+    result['gps']=deepcopy(document.get('gpsConfiguration',{}))
     result['extensions']={'legacy':deepcopy(document)}
     result['extensions']['legacy'].pop('layout',None)
+    result['extensions']['legacy'].pop('gpsConfiguration',None)
     return validate(result)
 
 def update_from_legacy(current, document):
@@ -64,6 +72,8 @@ def update_from_legacy(current, document):
     for key in ('metadata','hardware','circuit','behavior'):
         result[key] = {**result[key], **converted[key]}
     result['display'] = converted['display']
+    if 'gpsConfiguration' in document:
+        result['gps'] = converted['gps']
     result['extensions'] = {**result['extensions'], 'legacy': converted['extensions']['legacy']}
     return validate(result)
 
@@ -85,6 +95,7 @@ def to_legacy(model,workspace=None):
     if model['circuit'].get('nets') or model['circuit'].get('breadboards'):
         result['engineeringCircuit'] = deepcopy({key:model['circuit'].get(key,[]) for key in ('nets','breadboards')})
     if workspace and 'layout' in workspace:result['layout']=deepcopy(workspace['layout'])
+    if model['gps']:result['gpsConfiguration']=deepcopy(model['gps'])
     return result
 
 def migrate(db):

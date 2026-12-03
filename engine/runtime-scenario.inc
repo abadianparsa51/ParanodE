@@ -251,8 +251,11 @@ void sampleScenario(uint32_t now) {
         if (rule.active) {
             const bool expired = (rule.release == 2 && elapsed - rule.started >= rule.duration) ||
                 (rt.timeout && elapsed - rule.started >= rt.timeout);
-            if (expired || blocked || (!match && rule.release <= 1 && elapsed - rule.lastMatch >= rule.duration)) {
-                rule.active = false; rule.waitForClear = expired && match;
+            const bool pulseTriggered = rt.every || (rt.trigger >= 0 &&
+                (rt.events[rt.trigger].external || rt.events[rt.trigger].edge != 0));
+            const bool followingPulse = pulseTriggered && match && rule.release <= 1 && !rule.duration;
+            if (expired || blocked || followingPulse || (!match && rule.release <= 1 && elapsed - rule.lastMatch >= rule.duration)) {
+                rule.active = false; rule.waitForClear = expired && match && !pulseTriggered;
                 for (size_t e = 0; e < rt.effectCount; ++e) rt.effects[e].fired = false;
             }
         }

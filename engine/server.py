@@ -24,7 +24,7 @@ import serial
 from serial.tools.list_ports import comports
 
 from . import commissioning, devices, ide, ide_build, ide_dependencies, scenario_packages, storage
-from .offline import build_environment, preflight
+from . import tool_process
 from .project import MODULES, CATALOG, content_digest, firmware, new_project, reconnect, simulate_project, validate, write_firmware
 from .sbom import build_inventory
 from . import system_status, system_settings, project_core, pee, ngspice_adapter
@@ -43,6 +43,8 @@ def load_last_job():
         previous = json.loads(path.read_text(encoding="utf-8-sig"))
         if previous["state"] == "running":
             previous["state"] = "failed"
+            previous["cache_epoch"] = uuid.uuid4().hex
+            previous["interrupted"] = True
             previous["log"].append("The PA OS service stopped before the job could be verified.")
         return previous
     except (OSError, ValueError, KeyError, TypeError):
@@ -50,6 +52,7 @@ def load_last_job():
 
 
 job = load_last_job()
+job_cancel = threading.Event()
 backup_running = False
 host_action_running = False
 monitor = None
@@ -398,55 +401,13 @@ def persist_last_job():
 
 
 def run_platformio(folder, *args):
-    env = build_environment()
-    preflight(folder, env)
-    packages = {}
-    reading_packages = False
-    with subprocess.Popen(
-        [sys.executable, "-m", "platformio", "run", *args],
-        cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        encoding="utf-8", errors="replace", env=env,
-    ) as process:
-        for line in process.stdout:
-            if line.strip():
-                append_job(line.rstrip())
-                if line.strip() == "PACKAGES:":
-                    reading_packages = True
-                    continue
-                if reading_packages:
-                    match = re.fullmatch(r"\s*- ([\w.-]+) @ (.+)", line.rstrip())
-                    if match:
-                        packages[match[1]] = match[2]
-                    else:
-                        reading_packages = False
-        if process.wait():
-            raise RuntimeError("PlatformIO failed. See the build or upload log.")
-    return packages
+    with lock:
+        cancellation = job_cancel if job['action'] in ('compile', 'clean') else None
+    return ide_build.run_platformio(folder, *args, log=append_job, cancel=cancellation)
 
 
 def store_build(identifier, project, generated, directory, packages=None):
-    artifacts = DATA / "artifacts"
-    artifacts.mkdir(exist_ok=True)
-    images = {}
-    for name in ("firmware.bin", "bootloader.bin", "partitions.bin"):
-        payload = (directory / name).read_bytes()
-        checksum = sha256(payload).hexdigest()
-        destination = artifacts / f"{checksum}.bin"
-        if not destination.is_file() or sha256(destination.read_bytes()).hexdigest() != checksum:
-            storage.atomic_write(destination, payload)
-        images[name] = {"sha256": checksum, "bytes": len(payload)}
-    manifest = {
-        "schema": 1, "id": identifier, "board": project["board"], "project_id": project.get("id"),
-        "created_ms": time.time_ns() // 1_000_000,
-        "topology": generated["topology"], "revision": generated["revision"],
-        "composition_sha256": generated.get("composition_sha256", content_digest([generated["ini"], generated["source"]])),
-        "source_mode": generated.get("source_mode", "no-code"), "source_identity": generated.get("source_identity"),
-        "source_revision": generated.get("source_revision"), "libraries": generated.get("dependency_lock"),
-        "platform": generated["platform"], "packages": generated["packages"], "images": images,
-        "toolPackages": packages or {},
-    }
-    storage.atomic_write(artifacts / f"{identifier}.json", json.dumps(manifest, indent=2).encode())
-    return manifest
+    return ide_build.store_build(DATA, identifier, project, generated, directory, packages)
 
 
 def run_job(action, project, entry, identifier, user_source=None):
@@ -458,7 +419,8 @@ def run_job(action, project, entry, identifier, user_source=None):
         if user_source:
             mode, snapshot = user_source["mode"], user_source["snapshot"]
             _, requested = ide_build.checked_snapshot(project, mode, snapshot)
-            library_folder, library_lock = ide_dependencies.resolve(DATA, requested, append_job, existing_only=action in ("clean", "reset"))
+            library_folder, library_lock = ide_dependencies.resolve(DATA, requested, append_job, existing_only=action in ("clean", "reset"),
+                cancel=job_cancel if action in ("compile", "clean") else None)
             generated = ide_build.prepare(project, mode, snapshot, library_lock)
             with lock:
                 job.update(source_mode=mode, source_revision=snapshot["revision"], source_identity=generated["source_identity"])
@@ -528,7 +490,12 @@ def run_job(action, project, entry, identifier, user_source=None):
             return
         # A stable work folder lets SCons reuse target objects while it checks dependency changes.
         # System temp also keeps work paths away from Windows cmd.exe metacharacters in the source folder.
-        build_key = content_digest([str(DATA), project["board"], generated["topology"], generated["source_identity"]]) if user_source else content_digest([str(DATA), project["board"], generated["topology"]])
+        cache_inputs = [str(DATA), project["board"], generated["topology"]]
+        if user_source:
+            cache_inputs.append(generated["source_identity"])
+        if job.get("cache_epoch"):
+            cache_inputs.append(job["cache_epoch"])
+        build_key = content_digest(cache_inputs)
         folder = Path(tempfile.gettempdir()) / "paos-build-cache" / build_key
         folder.mkdir(parents=True, exist_ok=True)
         with build_workspace(folder):
@@ -546,8 +513,10 @@ def run_job(action, project, entry, identifier, user_source=None):
                 return
             append_job("Compiling ESP32 firmware.", "compile")
             packages = run_platformio(folder)
-            manifest = store_build(identifier, project, generated, folder / ".pio/build/paos", packages)
             with lock:
+                if action == "compile":
+                    tool_process.check_cancel(job_cancel)
+                manifest = store_build(identifier, project, generated, folder / ".pio/build/paos", packages)
                 job["artifact"] = identifier
                 job["manifest"] = True
                 job["imageRevision"] = {
@@ -579,6 +548,9 @@ def run_job(action, project, entry, identifier, user_source=None):
             devices.observe(db, device_id, live_path, topology, revision)
         outcome, detail = "verified", "Verified the firmware and scenario revision over serial."
         append_job(detail, "verify")
+    except tool_process.Cancelled as error:
+        outcome = "cancelled"
+        append_job(str(error))
     except Exception as error:
         detail = str(error)
         failed = True
@@ -592,7 +564,9 @@ def run_job(action, project, entry, identifier, user_source=None):
                 append_job(f"Could not save deployment history: {error}")
         with lock:
             if job["id"] == identifier and job["state"] == "running":
-                job["state"] = "failed" if failed else "complete"
+                cancelled = outcome == "cancelled" or (
+                    action in ("compile", "clean") and job_cancel.is_set() and not job.get("artifact"))
+                job["state"] = "cancelled" if cancelled else "failed" if failed else "complete"
             persist_last_job()
 
 
@@ -614,6 +588,17 @@ def inspected_user_source(payload):
     _, requested = ide_build.checked_snapshot(project, mode, snapshot)
     folder, library_lock = ide_dependencies.resolve(DATA, requested, lambda message: None, existing_only=True)
     return ide_build.prepare(project, mode, snapshot, library_lock), folder
+
+
+def cancel_job(identifier):
+    with lock:
+        if not job or job['id'] != identifier or job['state'] != 'running':
+            raise ValueError('The selected firmware job is no longer running.')
+        if job['action'] not in ('compile', 'clean') or job.get('artifact'):
+            raise ValueError('Only compilation and cleaning can be cancelled before artifact publication.')
+        job_cancel.set()
+        append_job('Cancellation requested.')
+        return dict(job)
 
 
 def start_job(payload):
@@ -657,8 +642,11 @@ def start_job(payload):
         if job and job["state"] == "running":
             raise RuntimeError("A deployment job is already running.")
         identifier = uuid.uuid4().hex
+        job_cancel.clear()
+        cache_epoch = job.get("cache_epoch") if job else None
         job = {"id": identifier, "action": action, "state": "running", "stage": "validate", "log": [],
-               "source_mode": mode, "source_revision": snapshot["revision"] if user_source else None, "diagnostics": []}
+               "source_mode": mode, "source_revision": snapshot["revision"] if user_source else None,
+               "diagnostics": [], "cache_epoch": cache_epoch}
         persist_last_job()
         threading.Thread(target=run_job, args=(action, project, entry, identifier, user_source), daemon=True).start()
         return dict(job)
@@ -1018,6 +1006,8 @@ class Api(BaseHTTPRequestHandler):
                                   **checks})
             if path == "/api/job":
                 return self.json(start_job(payload), 202)
+            if path == "/api/job/cancel" and isinstance(payload, dict) and set(payload) == {"id"}:
+                return self.json(cancel_job(payload["id"]), 202)
             if path == "/api/monitor":
                 if payload.get("port"):
                     start_monitor(payload["port"])

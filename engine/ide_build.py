@@ -1,9 +1,13 @@
 """Compose versioned user sources with the protected hardware/runtime contract."""
 import json
 import re
+import sys
+import time
+from hashlib import sha256
 from pathlib import Path
 
-from . import ide, storage
+from . import ide, storage, tool_process
+from .offline import build_environment, preflight
 from .project import content_digest, firmware
 
 MODES = ('no-code', 'hybrid', 'expert')
@@ -116,10 +120,77 @@ def write_build(generated, folder):
 def diagnostics(lines):
     """Extract real GCC diagnostics without synthesizing successful compiler results."""
     result = []
-    pattern = re.compile(r'^(.*?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note):\s*(.*)$')
+    pattern = re.compile(r'^(.*?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note|style|performance|portability|information):\s*(.*)$')
     for line in lines:
         match = pattern.match(line.strip())
         if match:
             result.append({'path': match[1].replace('\\', '/'), 'line': int(match[2]),
                            'column': int(match[3]) if match[3] else None, 'severity': match[4], 'message': match[5]})
     return result[-100:]
+
+
+def run_platformio(folder, *args, log, cancel=None, run_info=None):
+    env = build_environment()
+    preflight(folder, env)
+    packages = {}
+    memory = {}
+    reading_packages = False
+    command = [sys.executable, "-m", "platformio", "run", "--jobs", "1", *args]
+
+    def output(line):
+        nonlocal reading_packages
+        if not line.strip():
+            return
+        log(line)
+        if line.strip() == "PACKAGES:":
+            reading_packages = True
+        elif reading_packages:
+            match = re.fullmatch(r"\s*- ([\w.-]+) @ (.+)", line)
+            if match:
+                packages[match[1]] = match[2]
+            else:
+                reading_packages = False
+        match = re.search(r"(RAM|Flash):.*used (\d+) bytes from (\d+) bytes", line)
+        if match:
+            memory[match[1].lower()] = {"used_bytes": int(match[2]), "capacity_bytes": int(match[3])}
+
+    if tool_process.run(command, output, cwd=folder, env=env, cancel=cancel, timeout=600):
+        raise RuntimeError("PlatformIO failed. See the build or upload log.")
+    if run_info is not None:
+        from importlib.metadata import version
+        run_info.update(tool="platformio", version=version("platformio"), memory=memory)
+    return packages
+
+
+def store_build(data, identifier, project, generated, directory, packages=None, origin=None):
+    artifacts = data / "artifacts"
+    artifacts.mkdir(exist_ok=True)
+    images = {}
+    for name in ("firmware.bin", "bootloader.bin", "partitions.bin"):
+        payload = (directory / name).read_bytes()
+        checksum = sha256(payload).hexdigest()
+        destination = artifacts / f"{checksum}.bin"
+        if not destination.is_file() or sha256(destination.read_bytes()).hexdigest() != checksum:
+            storage.atomic_write(destination, payload)
+        images[name] = {"sha256": checksum, "bytes": len(payload)}
+    manifest = {
+        "schema": 1, "id": identifier, "board": project["board"], "project_id": project.get("id"),
+        "created_ms": time.time_ns() // 1_000_000,
+        "topology": generated["topology"], "revision": generated["revision"],
+        "composition_sha256": generated.get("composition_sha256", content_digest([generated["ini"], generated["source"]])),
+        "source_mode": generated.get("source_mode", "no-code"), "source_identity": generated.get("source_identity"),
+        "source_revision": generated.get("source_revision"), "libraries": generated.get("dependency_lock"),
+        "platform": generated["platform"], "packages": generated["packages"], "images": images,
+        "toolPackages": packages or {},
+    }
+    if origin is not None:
+        payload = (directory / "firmware.elf").read_bytes()
+        if not payload.startswith(b"\x7fELF"):
+            raise ValueError("PlatformIO did not emit an ELF artifact.")
+        checksum = sha256(payload).hexdigest()
+        destination = artifacts / f"{checksum}.elf"
+        if not destination.is_file() or sha256(destination.read_bytes()).hexdigest() != checksum:
+            storage.atomic_write(destination, payload)
+        manifest.update(origin=origin, symbols={"sha256": checksum, "bytes": len(payload)})
+    storage.atomic_write(artifacts / f"{identifier}.json", json.dumps(manifest, indent=2).encode())
+    return manifest

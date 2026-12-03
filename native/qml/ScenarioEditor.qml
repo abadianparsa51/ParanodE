@@ -443,6 +443,43 @@ Item {
                             else r.trigger = model[index]
                         })
                     }
+                    ColumnLayout {
+                        id:signalEventEditor
+                        readonly property var events:Array.isArray(editor.runtime.events)
+                            ? editor.runtime.events.filter(e => e?.id && !e.external) : []
+                        property string selectedId:""
+                        readonly property var current:events.find(e => e.id === selectedId) || events[0]
+                        visible:editor.inspecting && editor.selectedBlock === "EVENT" && events.length > 0
+                        Layout.fillWidth:true; enabled:!editor.saving && !editor.textDirty
+                        StudioSelect {
+                            Layout.fillWidth:true; visible:count > 1
+                            model:signalEventEditor.events.map(e => e.id)
+                            currentIndex:model.indexOf(signalEventEditor.current?.id)
+                            displayText:"Edit event · " + currentText
+                            onActivated:index => signalEventEditor.selectedId = model[index]
+                        }
+                        StudioSelect {
+                            objectName:"scenarioEventSource"; Layout.fillWidth:true
+                            model:bridge.sensors; textRole:"name"
+                            currentIndex:model.findIndex(s => s.id === signalEventEditor.current?.source?.source
+                                && signalEventEditor.current?.source?.kind === "signal")
+                            displayText:"Source · " + (currentText || "Expression")
+                            onActivated:index => {
+                                const id = signalEventEditor.current.id, source = model[index].id
+                                editor.editRuntime(r => r.events.find(e => e?.id === id).source = {kind:"signal",source:source})
+                            }
+                        }
+                        StudioSelect {
+                            objectName:"scenarioEventEdge"; Layout.fillWidth:true
+                            model:["rising","falling","change","level"]
+                            currentIndex:model.indexOf(signalEventEditor.current?.edge ?? "rising")
+                            displayText:"Edge · " + currentText
+                            onActivated:index => {
+                                const id = signalEventEditor.current.id, edge = model[index]
+                                editor.editRuntime(r => r.events.find(e => e?.id === id).edge = edge)
+                            }
+                        }
+                    }
                     StudioSelect {
                         visible:editor.inspecting && editor.selectedBlock === "THEN"
                         Layout.fillWidth:true; model:["parallel","sequence"]
@@ -480,7 +517,7 @@ Item {
                         spacing:15
                         Text { text:"PARANODE SIMULATION"; color:Design.muted; font.pixelSize:10; font.letterSpacing:2 }
                         StudioSelect {
-                            id: sensorBox
+                            id: sensorBox; objectName:"scenarioInputChannel"
                             visible:bridge.sensors.length > 1
                             Layout.fillWidth:true; textRole:"name"; model:bridge.sensors
                             readonly property var sensor:bridge.sensors[currentIndex] || null
@@ -564,7 +601,7 @@ Item {
                             Text { text:"Input time (ms)"; color:Design.muted }
                             SpinBox { id:inputTime; objectName:"scenarioInputTime"; from:0; to:runDuration.value; stepSize:100; editable:true }
                             StudioButton {
-                                text:"Add sensor value"; visible:!!sensorBox.sensor
+                                objectName:"scenarioQueueSensor"; text:"Add sensor value"; visible:!!sensorBox.sensor
                                 enabled:editor.timeline.length < 127
                                 onClicked:editor.timeline = editor.timeline.concat([{at:inputTime.value, sensor:sensorBox.sensor.id, value:sampleSlider.value}])
                             }

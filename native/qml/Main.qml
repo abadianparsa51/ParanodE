@@ -6,7 +6,8 @@ Window {
  property int stackOrder: 10
  property string workspaceProject: ""
  property var canonicalPositions: ({})
- property var windows: [project, engineering, circuit, scenario, simulation]
+ property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication]
+ readonly property bool engineeringDraft: displayEditor.dirty || gpsEditor.dirty || communicationEditor.dirty
  property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager"]
  property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤"]
  property string clockText: Qt.formatTime(new Date(), "hh:mm:ss")
@@ -27,12 +28,23 @@ Window {
   saveLayout()
  }
  function openStudio(i) {
-  if (i === 2) openWindow(circuit)
+  if (i === 0) openWindow(displayStudio)
+  else if (i === 1) openWindow(gpsStudio)
+  else if (i === 2) openWindow(circuit)
   else if (i === 3) openWindow(scenario)
  }
  function closeWindow(w) {
   if (w === scenario && scenarioEditor.unsaved) {
    draftDialog.open()
+   return
+  }
+  if (w === digital && digitalEditor.unsaved) {
+   digitalDraftDialog.open()
+   return
+  }
+  if ((w === displayStudio && displayEditor.dirty) || (w === gpsStudio && gpsEditor.dirty)
+      || (w === communication && communicationEditor.dirty)) {
+   studioDraftDialog.open()
    return
   }
   w.visible = false
@@ -92,7 +104,7 @@ Window {
  }
  Component.onCompleted: syncLayout()
  onClosing: close => {
-  if (scenarioEditor.unsaved) {
+  if (scenarioEditor.unsaved || digitalEditor.unsaved || engineeringDraft) {
    close.accepted = false
    exitDialog.open()
   }
@@ -175,8 +187,19 @@ Window {
    Column{spacing:10;width:parent.width
     Row{spacing:8;StudioButton{objectName:"validateButton";text:"Validate";onClicked:bridge.execute("validate")}
      StudioButton{objectName:"firmwareButton";text:"Generate firmware";onClicked:bridge.execute("firmware")}}
-    Flickable{width:parent.width;height:350;contentHeight:output.height;clip:true
-     Text{id:output;width:parent.width;text:bridge.status;color:Design.muted;wrapMode:Text.WrapAnywhere;font.pixelSize:12}
+    Flow {
+     width:parent.width;spacing:8
+     StudioButton{objectName:"buildButton";text:"Build firmware";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("build",{})}
+     StudioButton{objectName:"cancelBuildButton";text:"Cancel job";enabled:bridge.job.state==="running" && bridge.job.operation!=="debug-inspect";onClicked:bridge.cancelToolJob()}
+     StudioButton{text:"Tools";onClicked:bridge.readToolCapabilities()}
+     StudioButton{text:"clangd";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("clangd",{})}
+     StudioButton{text:"cppcheck";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("cppcheck",{})}
+     StudioButton{text:"Scan analyzers";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("instrument-scan",{})}
+    }
+    Flickable{width:parent.width;height:Math.max(80,parent.parent.height-y);contentHeight:output.height;clip:true
+     Text{id:output;width:parent.width
+      text:bridge.job.state==="running" ? bridge.job.operation+" · "+bridge.job.state+"\n"+bridge.job.log.join("\n") : bridge.status
+      color:Design.muted;wrapMode:Text.WrapAnywhere;font.pixelSize:12}
     }
    }
   }
@@ -207,6 +230,44 @@ Window {
    }
   }
   StudioWindow {
+   id:displayStudio; visible:false; studioId:"display-designer"; title:"Display Designer"
+   normalBounds:Qt.rect(80,56,740,565)
+   onMoved:(px,py)=>bridge.position(studioId,px,py)
+   onActivated:desktop.raiseWindow(displayStudio)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(displayStudio)
+   DisplayStudio { id:displayEditor; anchors.fill:parent }
+  }
+  StudioWindow {
+   id:gpsStudio; visible:false; studioId:"gps"; title:"GPS Studio"
+   normalBounds:Qt.rect(95,65,730,510)
+   onMoved:(px,py)=>bridge.position(studioId,px,py)
+   onActivated:desktop.raiseWindow(gpsStudio)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(gpsStudio)
+   GpsStudio { id:gpsEditor; anchors.fill:parent }
+  }
+  StudioWindow {
+   id:communication; visible:false; studioId:"communication"; title:"Communication and IoT Studio"
+   normalBounds:Qt.rect(100,70,705,500)
+   onMoved:(px,py)=>bridge.position(studioId,px,py)
+   onActivated:desktop.raiseWindow(communication)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(communication)
+   CommunicationStudio { id:communicationEditor; anchors.fill:parent }
+  }
+  StudioWindow {
+   id:digital
+   objectName:"digitalWindow"
+   visible:false; studioId:"digital"; title:"Digital Logic and FPGA Studio"
+   normalBounds:Qt.rect(100,50,720,620)
+   onMoved:(px,py)=>bridge.position(studioId,px,py)
+   onActivated:desktop.raiseWindow(digital)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(digital)
+   DigitalStudio { id:digitalEditor; anchors.fill:parent }
+  }
+  StudioWindow {
    id:scenario
    objectName:"scenarioWindow"
    visible:false; studioId:"scenario"; title:"Scenario Studio"; subtitle:"Shared project"; contentMargin:1
@@ -226,7 +287,7 @@ Window {
   }
   Rectangle {
    id:launcher
-   visible:false; x:12; y:canvas.height-height-12; width:360; height:350
+   visible:false; x:12; y:canvas.height-height-12; width:360; height:385
    color:Design.panel; border.color:Design.border; radius:6; z:desktop.stackOrder+1
    Column {
     anchors { left:parent.left; right:parent.right; top:parent.top; margins:12 }
@@ -234,6 +295,7 @@ Window {
     StudioButton { objectName:"launchScenario"; width:parent.width; text:"Scenario Studio"; onClicked:desktop.openWindow(scenario) }
     StudioButton { width:parent.width; text:"Wiring Studio"; onClicked:desktop.openWindow(circuit) }
     StudioButton { width:parent.width; text:"Simulation Studio"; onClicked:desktop.openWindow(simulation) }
+    StudioButton { objectName:"launchDigital"; width:parent.width; text:"Digital Logic and FPGA Studio"; onClicked:desktop.openWindow(digital) }
     Text { text:"Saved projects"; color:Design.muted; font.family:Design.fontFamily; font.pixelSize:11 }
     ListView {
      width:parent.width; height:180; clip:true; spacing:4; model:bridge.projects
@@ -242,7 +304,7 @@ Window {
       width:ListView.view.width; text:modelData.model.metadata.name
       active:modelData.id === desktop.workspaceProject
       onClicked:{
-       if (modelData.id !== desktop.workspaceProject && scenarioEditor.unsaved) {
+       if (modelData.id !== desktop.workspaceProject && (scenarioEditor.unsaved || digitalEditor.unsaved || desktop.engineeringDraft)) {
         switchDialog.open()
        } else if (modelData.id !== desktop.workspaceProject) {
         bridge.selectProject(modelData.id)
@@ -261,8 +323,9 @@ Window {
   Row {
    x:14; anchors.verticalCenter:parent.verticalCenter; spacing:5
    StudioButton { objectName:"workspaceLauncher"; text:"◩  Launcher"; active:launcher.visible; onClicked:launcher.visible=!launcher.visible }
-   StudioButton { text:"Display Designer"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
-   StudioButton { text:"GPS Studio"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
+   StudioButton { objectName:"openDisplay"; text:"Display Designer"; active:desktop.foreground===displayStudio; onClicked:desktop.openWindow(displayStudio) }
+   StudioButton { objectName:"openGps"; text:"GPS Studio"; active:desktop.foreground===gpsStudio; onClicked:desktop.openWindow(gpsStudio) }
+   StudioButton { objectName:"openCommunication"; text:"IoT"; active:desktop.foreground===communication; onClicked:desktop.openWindow(communication) }
    StudioButton { objectName:"openCircuit"; text:"Wiring Studio"; active:desktop.foreground===circuit; onClicked:desktop.openWindow(circuit) }
    StudioButton { text:"Scenario Studio"; active:desktop.foreground===scenario; onClicked:desktop.openWindow(scenario) }
    StudioButton { text:"Board Manager"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
@@ -274,6 +337,14 @@ Window {
   Text { anchors.right:parent.right; anchors.rightMargin:16; anchors.verticalCenter:parent.verticalCenter; text:"◉ Local session"; color:Design.muted; font.pixelSize:10 }
  }
  Dialog {
+  id:studioDraftDialog
+  anchors.centerIn:parent
+  modal:true
+  title:"Studio has unsaved edits"
+  standardButtons:Dialog.Ok
+  Label { text:"Save or reload the draft before closing the Studio." }
+ }
+ Dialog {
   id:draftDialog
   anchors.centerIn:parent
   modal:true
@@ -282,10 +353,18 @@ Window {
   Label { objectName:"draftCloseMessage"; text:"Save or discard the draft before closing Scenario Studio." }
  }
  Dialog {
+  id:digitalDraftDialog
+  anchors.centerIn:parent
+  modal:true
+  title:"Digital design has unsaved edits"
+  standardButtons:Dialog.Ok
+  Label { text:"Save or reload the draft before closing Digital Logic and FPGA Studio." }
+ }
+ Dialog {
   id:switchDialog
   anchors.centerIn:parent
   modal:true
-  title:"Scenario has unsaved edits"
+  title:scenarioEditor.unsaved ? "Scenario has unsaved edits" : digitalEditor.unsaved ? "Digital design has unsaved edits" : "Studio has unsaved edits"
   standardButtons:Dialog.Ok
   Label { text:"Save or discard the draft before switching projects." }
  }
@@ -293,7 +372,7 @@ Window {
   id:exitDialog
   anchors.centerIn:parent
   modal:true
-  title:"Scenario has unsaved edits"
+  title:scenarioEditor.unsaved ? "Scenario has unsaved edits" : digitalEditor.unsaved ? "Digital design has unsaved edits" : "Studio has unsaved edits"
   standardButtons:Dialog.Ok
   Label { text:"Save or discard the draft before exiting Workspace." }
  }

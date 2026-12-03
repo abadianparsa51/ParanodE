@@ -272,7 +272,8 @@ def simulate(plan, profiles, installed, duration, inputs, designs=None):
                 match = (gate and (not rule.expression or condition_evaluate(rule.expression, readings)) and
                          value_evaluate(runtime.when, raw_readings, rs.registers, pulses) == 1 and
                          at >= runtime.start_ms and (not runtime.end_ms or at < runtime.end_ms))
-                commands = state.step(rule, readings, at, match, gate, runtime.timeout_ms)
+                commands = state.step(rule, readings, at, match, gate, runtime.timeout_ms,
+                                      pulse_triggered=runtime.pulse_triggered)
             else:
                 commands = state.step(rule, readings, at)
             if runtime and state.started != was_started:

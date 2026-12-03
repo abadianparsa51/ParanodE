@@ -16,7 +16,7 @@ from .project import validate
 
 KEY_PREFIX = bytes.fromhex("302a300506032b6570032100")
 FIELDS = {"schema", "name", "board", "modules", "wiring", "rules", "interval", "powerLimits", "packageLock",
-          "calibration", "hardwareSettings", "displayDesigns"}
+          "calibration", "hardwareSettings", "displayDesigns", "gpsConfiguration"}
 
 
 def openssl(*args):
