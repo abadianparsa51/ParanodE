@@ -1,0 +1,438 @@
+{
+  "published": {
+    "hardware-registry": "13.8.1",
+    "hardware-inspector": "13.8.1"
+  },
+  "missing_profile_dependencies": {
+    "core-engineering": [
+      "openssl",
+      "python3",
+      "python3-pyside6-qtquick"
+    ],
+    "embedded-development": [
+      "avrdude",
+      "core-engineering",
+      "esp32-toolchain",
+      "gcc-arm-none-eabi",
+      "gcc-avr",
+      "platformio"
+    ],
+    "pcb-engineering": [
+      "core-engineering",
+      "kicad"
+    ],
+    "digital-logic": [
+      "core-engineering",
+      "ghdl",
+      "iverilog",
+      "yosys"
+    ],
+    "iot-engineering": [
+      "core-engineering",
+      "gpsd",
+      "mosquitto"
+    ],
+    "mechanical-engineering": [
+      "core-engineering",
+      "freecad"
+    ],
+    "advanced-simulation": [
+      "core-engineering",
+      "ngspice",
+      "verilator"
+    ],
+    "full-workstation": [
+      "advanced-simulation",
+      "digital-logic",
+      "embedded-development",
+      "iot-engineering",
+      "mechanical-engineering",
+      "pcb-engineering"
+    ]
+  },
+  "architecture": "arm64",
+  "release": "13.8",
+  "release_date": "Sat, 21 Nov 2026 09:15:44 UTC",
+  "source": "https://deb.debian.org/debian/dists/trixie/main/binary-arm64/Packages.xz",
+  "verified_primary_keys": [
+    "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8",
+    "04B54C3CDCA79751B16BC6B5225629DF75B188BD",
+    "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
+  ],
+  "index_sha256": "5b9a010e6730e4019e90fcb81c92ad59f061955890d691b7d111637d3f8d3dab",
+  "archive_bytes": 108474548,
+  "target": "linux-arm64",
+  "archive_count": 18,
+  "held_volumes": {
+    "deb-arm64-f9b2d71329f656882537b703": [
+      "libsemanage-common",
+      "libsemanage2",
+      "libsepol2",
+      "login.defs"
+    ],
+    "deb-arm64-1889a35ba803721e799f67eb": [
+      "libgtk-3-common",
+      "libnng1",
+      "libsecret-1-0",
+      "libsecret-common",
+      "libthai-data",
+      "libthai0",
+      "libwayland-cursor0",
+      "libwayland-egl1",
+      "libwxbase3.2-1t64",
+      "libwxgtk-gl3.2-1t64",
+      "libwxgtk3.2-1t64",
+      "libxcomposite1",
+      "libxcursor1",
+      "libxdamage1",
+      "libxfixes3",
+      "libxinerama1",
+      "libxrandr2",
+      "libxtst6",
+      "procps",
+      "python3-wxgtk4.0"
+    ],
+    "deb-arm64-eef93fb665a3cea3e8ed31e2": [
+      "libusb-0.1-4"
+    ],
+    "deb-arm64-2e9fcf31b67abda50c92794d": [
+      "libselinux1",
+      "libsmartcols1",
+      "libsqlite3-0",
+      "libssl3t64",
+      "libsystemd0",
+      "libtinfo6",
+      "libudev1",
+      "libuuid1",
+      "libzstd1",
+      "ncurses-bin"
+    ],
+    "deb-arm64-f3ee2b36815f5bffa484d128": [
+      "libsframe1",
+      "libtsan2",
+      "libubsan1",
+      "linux-libc-dev",
+      "rpcsvc-proto"
+    ],
+    "deb-arm64-e913be14a61dd6f331cb9e16": [
+      "libcoin80t64",
+      "libfreecad-python3",
+      "liblapack3",
+      "libllvm17t64"
+    ],
+    "deb-arm64-b599352c7281eb99845f23c6": [
+      "libqt5gui5t64",
+      "libqt5widgets5t64",
+      "librdmacm1t64",
+      "libshiboken2-py3-5.15t64",
+      "libsoqt520t64",
+      "libspnav0",
+      "libsz2",
+      "libtheoradec1",
+      "libtheoraenc1",
+      "libucx0",
+      "libvtk9.3",
+      "libxcb-xinerama0",
+      "libxerces-c3.2t64",
+      "libxnvctrl0",
+      "libyaml-0-2",
+      "libyaml-cpp0.8",
+      "libzipios++0v5",
+      "libzopfli1",
+      "ocl-icd-libopencl1",
+      "proj-data",
+      "python-matplotlib-data",
+      "python3-brotli",
+      "python3-contourpy",
+      "python3-cycler",
+      "python3-dateutil",
+      "python3-defcon",
+      "python3-fonttools",
+      "python3-fs",
+      "python3-kiwisolver",
+      "python3-lxml",
+      "python3-lz4",
+      "python3-matplotlib",
+      "python3-mpmath",
+      "python3-munkres",
+      "python3-numpy",
+      "python3-numpy-dev",
+      "python3-packaging",
+      "python3-pil.imagetk",
+      "python3-pivy",
+      "python3-platformdirs",
+      "python3-ply",
+      "python3-pyparsing",
+      "python3-pyside2.qtcore",
+      "python3-pyside2.qtgui",
+      "python3-pyside2.qtnetwork",
+      "python3-pyside2.qtopengl",
+      "python3-pyside2.qtsvg",
+      "python3-pyside2.qtuitools",
+      "python3-pyside2.qtwidgets",
+      "python3-pyside2.qtxml",
+      "python3-sympy",
+      "python3-tk",
+      "python3-unicodedata2",
+      "python3-yaml",
+      "python3-zopfli",
+      "python3.13-tk",
+      "shiboken2",
+      "tk8.6-blt2.5",
+      "unicode-data"
+    ],
+    "deb-arm64-67134e03e96fdab27133b90d": [
+      "libperl5.40",
+      "libstdc++-14-dev",
+      "perl",
+      "perl-modules-5.40",
+      "sphinx-rtd-theme-common",
+      "verilator"
+    ],
+    "deb-arm64-9c294ef6c05a5317334f7132": [
+      "libkrb5-3",
+      "libldap2",
+      "librtmp1",
+      "libsasl2-2",
+      "libsasl2-modules-db",
+      "libsensors-config",
+      "libsensors5",
+      "libssh2-1t64",
+      "libtasn1-6",
+      "libunistring5",
+      "libvulkan1",
+      "libwayland-client0",
+      "libwayland-server0",
+      "libx11-xcb1",
+      "libxcb-dri3-0",
+      "libxcb-glx0",
+      "libxcb-present0",
+      "libxcb-randr0",
+      "libxcb-render0",
+      "libxcb-shm0",
+      "libxcb-sync1",
+      "libxcb-xfixes0",
+      "libxkbcommon0",
+      "libxshmfence1",
+      "libxxf86vm1",
+      "mesa-libgallium",
+      "shared-mime-info",
+      "xkb-data"
+    ],
+    "deb-arm64-f4eac1561a5604a0a33d8156": [
+      "libsm6",
+      "libx11-6",
+      "libx11-data",
+      "libxau6",
+      "libxcb1",
+      "libxdmcp6",
+      "libxext6",
+      "x11-common"
+    ],
+    "deb-arm64-61d5a71fcc29e52da5d5c724": [
+      "zlib1g-dev"
+    ],
+    "deb-arm64-87177997673a8aa1be4ad1a9": [
+      "libraqm0",
+      "libraw23t64",
+      "libsharpyuv0",
+      "libtbb12",
+      "libtbbbind-2-5",
+      "libtbbmalloc2",
+      "libtiff6",
+      "libtk8.6",
+      "libwebp7",
+      "libwebpdemux2",
+      "libwebpmux3",
+      "libxi6",
+      "libxss1",
+      "occt-misc",
+      "python3-pil"
+    ],
+    "deb-arm64-312da899a9870c32e1d8e15d": [
+      "libqt6core6t64",
+      "libqt6qml6",
+      "libqt6qmlmeta6",
+      "libqt6qmlmodels6",
+      "libqt6qmlworkerscript6",
+      "libqt6quick6",
+      "libqt6widgets6",
+      "libshiboken6-py3-6.8",
+      "libts0t64",
+      "libxcb-cursor0",
+      "python3-pyside6.qtcore",
+      "python3-pyside6.qtgui",
+      "python3-pyside6.qtnetwork",
+      "python3-pyside6.qtopengl",
+      "python3-pyside6.qtqml",
+      "python3-pyside6.qtquick",
+      "python3-pyside6.qtwidgets"
+    ],
+    "deb-arm64-62c0754691b1397d2c83aae0": [
+      "libwebsockets19t64",
+      "libwrap0"
+    ],
+    "deb-arm64-593207ebdbee534f3ac1c56c": [
+      "libclang1-19",
+      "libicu76",
+      "libwacom-common",
+      "libwacom9",
+      "libxcb-icccm4",
+      "libxcb-image0",
+      "libxcb-keysyms1",
+      "libxcb-render-util0",
+      "libxcb-shape0",
+      "libxcb-util1",
+      "libxcb-xinput0",
+      "libxcb-xkb1",
+      "libxkbcommon-x11-0",
+      "libxslt1.1"
+    ],
+    "deb-arm64-9bf231f8de93de34d2dd0956": [
+      "libllvm19",
+      "libxml2",
+      "libz3-4"
+    ],
+    "deb-arm64-8f2a9a0a283d13c8f114764b": [
+      "libxxhash0"
+    ],
+    "deb-arm64-4b438306f3a43293f515af3a": [
+      "media-types"
+    ],
+    "deb-arm64-4658140ab47f7bfc8ce45a63": [
+      "libreadline8t64"
+    ],
+    "deb-arm64-c7462f5d01c4a3626e5705f1": [
+      "libstdc++6"
+    ],
+    "deb-arm64-2c64d5b56eb73fdedd64d717": [
+      "libtcl8.6"
+    ],
+    "deb-arm64-ce18887399ea2e69e0716959": [
+      "libusb-1.0-0"
+    ],
+    "deb-arm64-e1067e3b3f59e2b040aa6ae4": [
+      "libxaw7",
+      "libxmu6",
+      "libxpm4",
+      "libxt6t64",
+      "ngspice"
+    ],
+    "deb-arm64-4dabad2b23cd65a3d92f1b54": [
+      "libxft2",
+      "libxrender1"
+    ],
+    "deb-arm64-8618010663efc2e23e221114": [
+      "openssl"
+    ],
+    "deb-arm64-9888e2fb3af7590eec7a5f49": [
+      "python3-click",
+      "yosys",
+      "yosys-abc"
+    ]
+  },
+  "missing_platformio_archives": [
+    "toolchain-xtensa-esp32",
+    "toolchain-xtensa-esp32s3",
+    "toolchain-riscv32-esp"
+  ],
+  "volumes": [
+    {
+      "name": "deb-arm64-13269cdc235ecd4e1b46c694.paopkg",
+      "sha256": "baff41de6f1184bec1f4c7f6b470aef78182342124a1f8569b4868efb7e1b401",
+      "bytes": 131298
+    },
+    {
+      "name": "deb-arm64-2b646c104cd96dbc69bac734.paopkg",
+      "sha256": "57a05f5e906930158ce213b1fad39b5f5fbae08a8b9ed0e69e52d26f661ba8bd",
+      "bytes": 23658
+    },
+    {
+      "name": "deb-arm64-2b7270e0402b22551a5e7a2a.paopkg",
+      "sha256": "f450d5390d52e9775665f7de343a3659f199300a2c7d73882b1f55cfcf2c94e6",
+      "bytes": 171420
+    },
+    {
+      "name": "deb-arm64-410fcca65e2c68952a4beec5.paopkg",
+      "sha256": "477a5aab4512902e3d684e054dc73d2c69572107b7f4480235c9a3ef8f0b84a1",
+      "bytes": 601711
+    },
+    {
+      "name": "deb-arm64-4695b4d2827f9eb4c02f3e41.paopkg",
+      "sha256": "30e7345f35c61136f6eab51908305194c29675f4a937ef048b68ec26c2f47129",
+      "bytes": 191537
+    },
+    {
+      "name": "deb-arm64-5cc62ca5bcdeede1d5a7f655.paopkg",
+      "sha256": "bba8c817740dd840a0499ed490c2d7beeed8ca3e88ca88e9715b19a1842876f0",
+      "bytes": 738861
+    },
+    {
+      "name": "deb-arm64-60742fe2d9f01c3986ba56a4.paopkg",
+      "sha256": "b778e3fb20cf9a23b1c93718ae27245566f7e9991ddd96a86f8f70f2e579bb4a",
+      "bytes": 1853571
+    },
+    {
+      "name": "deb-arm64-6eec543e31a391bd69ef27e2.paopkg",
+      "sha256": "6a7a1f75718e3070fa3ea3f44d18989d5ce66d1076979b97e6bd3ac53906afbf",
+      "bytes": 125962
+    },
+    {
+      "name": "deb-arm64-75ce97f6924e309e66740c55.paopkg",
+      "sha256": "eb27ed4fa8b697457ab74de52ce314fc5103b3790cb2142492997341247b60fa",
+      "bytes": 56547614
+    },
+    {
+      "name": "deb-arm64-8239e94d2f5dd7196a90589e.paopkg",
+      "sha256": "e4205c2ac54f0948cdaf1871caff662af2c3bfa9b6e42ae356744c386d0922cc",
+      "bytes": 47393210
+    },
+    {
+      "name": "deb-arm64-aa4a4ec571fb63553c7ea871.paopkg",
+      "sha256": "863ddacfbf17975214c810f461ae4940cf461200905d6b75e5f7560c984108b1",
+      "bytes": 12495
+    },
+    {
+      "name": "deb-arm64-cefc6b0b7083fef97d8b924e.paopkg",
+      "sha256": "4ac3545c43d722f1f18d68952754e96f70cd35ae71d9e76f36abe3232aba9598",
+      "bytes": 116261
+    },
+    {
+      "name": "deb-arm64-e401bfa1d6bd027953a40713.paopkg",
+      "sha256": "f5a4a157c672f8295c43768d07ec614a4e1aafe6c25c600effbb337e1f325809",
+      "bytes": 603221
+    },
+    {
+      "name": "pio-espressif32.paopkg",
+      "sha256": "68860e6b7cce6a43651b3342fa1c4a432404b1117005b4c3f3568fc6e82a130d",
+      "bytes": 918220
+    },
+    {
+      "name": "pio-framework-arduinoespressif32.paopkg",
+      "sha256": "e2cf682ac912c95019c7a3e34d37ac9147a37eae44d362303d93244c7501f53a",
+      "bytes": 246323397
+    },
+    {
+      "name": "pio-tool-esptoolpy.paopkg",
+      "sha256": "492b1807346225a87ea65cba4d130e9bca19bf7b941e47eaaa21bf881d456398",
+      "bytes": 520488
+    },
+    {
+      "name": "pio-tool-scons.paopkg",
+      "sha256": "2af1d6114641c21a6305fe7ecb5bb816752ad43637db988cc1dfcbbd5fdf07e3",
+      "bytes": 485246
+    },
+    {
+      "name": "profiles.paopkg",
+      "sha256": "9e46288f2b6074d6c23939497a0e6d9c69c7bd7067128a9b355bc328e2e0fd5d",
+      "bytes": 133295
+    }
+  ],
+  "inspection": {
+    "target": "linux-arm64",
+    "signer": "eb5c315d0274fda9a2216aa862a222b6606dc0bcd80fca5917c1d8ede7028f91",
+    "profiles": {},
+    "closure": {}
+  },
+  "verification_scope": "Isolated signing and cross-target archive inspection on Windows"
+}

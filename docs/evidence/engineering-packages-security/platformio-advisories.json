@@ -1,0 +1,164 @@
+{
+  "host_inventory_sha256": "50dc22383692fb66c9e665fcbf5904fe1e3c6b176a4f64705f50a07b057e99d3",
+  "components": [
+    {
+      "name": "espressif32",
+      "version": "6.10.0",
+      "observed_tree_sha256": "fd8df06283efd156a7fc2cfc2c9ca15f446fb3ae64a80442e33cacaa1a578386",
+      "manifest_sha256": "e3af009560c744de005ac98465affb2969ac6decaf873bdf2054960298151ffd",
+      "vulnerabilities": {
+        "identity": [
+          "PlatformIO",
+          "espressif32",
+          "6.10.0",
+          "https://github.com/platformio/platform-espressif32",
+          "v6.10.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T08:07:07.602523+00:00",
+        "source": "https://api.osv.dev/v1/query",
+        "response_sha256": [
+          "8f45dc383b2b8e48047bc709f6070c28da0e38b1bd66ee247ab066eba79590c0",
+          "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        ],
+        "findings": [],
+        "upstream": {
+          "repository": "https://github.com/platformio/platform-espressif32",
+          "ref": "v6.10.0",
+          "scope": "upstream repository commit"
+        },
+        "commit": "4d72e44ebe60c2fde58496f9a72a0e0dd4861cf7",
+        "commit_source": "https://api.github.com/repos/platformio/platform-espressif32/commits/v6.10.0",
+        "scope": "upstream repository commit"
+      }
+    },
+    {
+      "name": "framework-arduinoespressif32",
+      "version": "3.20017.241212+sha.dcc1105b",
+      "observed_tree_sha256": "258832f512b72751cff72928de55d81ecb15df2adba7c136e6ea3b8b1f11d7d3",
+      "manifest_sha256": "f35415c75f6f43755df92bbbf7ef10c9e65c2edb2569d512636a0477be64d5bf",
+      "vulnerabilities": {
+        "identity": [
+          "PlatformIO",
+          "framework-arduinoespressif32",
+          "3.20017.241212+sha.dcc1105b",
+          "https://github.com/espressif/arduino-esp32",
+          "dcc1105b"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T08:07:08.978834+00:00",
+        "source": "https://api.osv.dev/v1/query",
+        "response_sha256": [
+          "1f317226d8e77273e16dd7e43ae376433de6ad54bc75ab3c9b35ea5da52524b7",
+          "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        ],
+        "findings": [],
+        "upstream": {
+          "repository": "https://github.com/espressif/arduino-esp32",
+          "ref": "dcc1105b",
+          "scope": "upstream repository commit"
+        },
+        "commit": "dcc1105b0cf1322a437b354c336f2abf72b7e512",
+        "commit_source": "https://api.github.com/repos/espressif/arduino-esp32/commits/dcc1105b",
+        "scope": "upstream repository commit"
+      }
+    },
+    {
+      "name": "tool-esptoolpy",
+      "version": "1.40501.0",
+      "observed_tree_sha256": "2ec848b0a10348768fb74d52b59ac553328cfd36f938c636336cf8b4f8761354",
+      "manifest_sha256": "092bd61c2583d5ae523070e2935a10c3954ffa3eb9e5149e54e061cb602d2a3f",
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "esptool",
+          "4.5.1"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T08:07:09.399677+00:00",
+        "source": "https://pypi.org/pypi/esptool/4.5.1/json",
+        "response_sha256": [
+          "a7d77b46ecbaed031372dc568ed792a28519bee8e5e6048fdaf4b69c15c65c7e"
+        ],
+        "findings": [
+          {
+            "id": "GHSA-3f38-96qm-r3fw",
+            "aliases": [
+              "CVE-2023-46894"
+            ],
+            "fixed_in": [],
+            "link": "https://osv.dev/vulnerability/GHSA-3f38-96qm-r3fw"
+          }
+        ],
+        "upstream": {
+          "ecosystem": "PyPI",
+          "name": "esptool",
+          "version": "4.5.1",
+          "evidence": "esptool/__init__.py",
+          "sha256": "60d64efb5def8f43f278d96283922188d021f48f1460be9fdc81205fd18d4d8e"
+        },
+        "scope": "identified upstream Python release"
+      }
+    },
+    {
+      "name": "tool-scons",
+      "version": "4.40801.0",
+      "observed_tree_sha256": "f6e72d4a67732ebe7e8458d4d3dcbd0ff57687830fd0ff9e3d346b19b0555894",
+      "manifest_sha256": "a9543d5b24b39d0203bc2c4c4e8ae62db6eb8842bd15d09f11d2b7a4628fe4db",
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "scons",
+          "4.8.1"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T08:07:09.928262+00:00",
+        "source": "https://pypi.org/pypi/scons/4.8.1/json",
+        "response_sha256": [
+          "5835c442e5e292cff26c80ebf5128af3361e3bd00824409b6fb995fc50d0cc53"
+        ],
+        "findings": [],
+        "upstream": {
+          "ecosystem": "PyPI",
+          "name": "scons",
+          "version": "4.8.1",
+          "evidence": "scons-local-4.8.1/SCons/__init__.py",
+          "sha256": "be42283627b48767c245ba7963753429350ff99c45d97e1f3e679fbb06bc818e"
+        },
+        "scope": "identified upstream Python release"
+      }
+    },
+    {
+      "name": "toolchain-xtensa-esp32",
+      "version": "8.4.0+2021r2-patch5",
+      "observed_tree_sha256": "4613a643ca24cd83b8279757f001102c7bf0ee9520a9debad3a1d00b5fd5e4a3",
+      "manifest_sha256": "d5b4a8ff73c6a585cc6bc9e33e8139e4238b8a3ad0640c2cbde3dfdab8b1c581",
+      "vulnerabilities": {
+        "identity": [
+          "PlatformIO",
+          "toolchain-xtensa-esp32",
+          "8.4.0+2021r2-patch5",
+          "https://github.com/espressif/crosstool-NG",
+          "esp-2021r2-patch5"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T08:07:11.284632+00:00",
+        "source": "https://api.osv.dev/v1/query",
+        "response_sha256": [
+          "f0cbfcbf6def5c0e84bf659f0b54540a2045696d4a3eb828c56b155cac0aa2a7",
+          "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        ],
+        "findings": [],
+        "upstream": {
+          "repository": "https://github.com/espressif/crosstool-NG",
+          "ref": "esp-2021r2-patch5",
+          "scope": "upstream repository commit"
+        },
+        "commit": "7dbd58403d012a07ee046836f625985396cfc1ca",
+        "commit_source": "https://api.github.com/repos/espressif/crosstool-NG/commits/esp-2021r2-patch5",
+        "scope": "upstream repository commit"
+      }
+    }
+  ],
+  "scope": "Identified upstream releases and repositories. Bundled libraries and compiler components require their own identities."
+}

@@ -1,0 +1,237 @@
+{
+  "scope": "Debian main repository binary candidates",
+  "architecture": "arm64",
+  "release": "13.8",
+  "release_date": "Sat, 21 Nov 2026 09:15:44 UTC",
+  "source": "https://deb.debian.org/debian/dists/trixie/main/binary-arm64/Packages.xz",
+  "verified_primary_keys": [
+    "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8",
+    "04B54C3CDCA79751B16BC6B5225629DF75B188BD",
+    "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
+  ],
+  "index_sha256": "5b9a010e6730e4019e90fcb81c92ad59f061955890d691b7d111637d3f8d3dab",
+  "packages": {
+    "avrdude": {
+      "Version": "7.1+dfsg-3+b3",
+      "Architecture": "arm64",
+      "Filename": "pool/main/a/avrdude/avrdude_7.1+dfsg-3+b3_arm64.deb",
+      "SHA256": "874c4e463a4b119c30a9603c1b32b3dafbc7080e85bfb4766698f4d43f9afe39",
+      "Size": "366128",
+      "Installed-Size": "1640",
+      "Source": "avrdude (7.1+dfsg-3)",
+      "Depends": "libc6 (>= 2.34), libelf1t64 (>= 0.142), libftdi1, libhidapi-libusb0 (>= 0.8.0~rc1+git20140201.3a66d4e+dfsg), libreadline8t64 (>= 6.0), libusb-0.1-4 (>= 2:0.1.12)"
+    },
+    "freecad": {
+      "Version": "1.0.0+dfsg-8+deb13u3",
+      "Architecture": "all",
+      "Filename": "pool/main/f/freecad/freecad_1.0.0+dfsg-8+deb13u3_all.deb",
+      "SHA256": "b3e025aff151944437968655b0170c853a1d2b776851ad64c9c85b75b3b2c115",
+      "Size": "28692",
+      "Installed-Size": "110",
+      "Source": null,
+      "Depends": "freecad-python3 (>= 1.0.0+dfsg-8+deb13u3), freecad-python3 (<< 1.0.0+dfsg-8+deb13u3.1~), python3:any"
+    },
+    "gcc-arm-none-eabi": {
+      "Version": "15:14.2.rel1-1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/gcc-arm-none-eabi/gcc-arm-none-eabi_14.2.rel1-1_arm64.deb",
+      "SHA256": "415bc1a0079b53a9a6f39f41824f6fd732c12cb9d9224828a66d61fec47ed6eb",
+      "Size": "53780448",
+      "Installed-Size": "515826",
+      "Source": null,
+      "Depends": "libc6 (>= 2.38), libgcc-s1 (>= 3.0), libgmp10 (>= 2:6.3.0+dfsg), libisl23 (>= 0.15), libmpc3 (>= 1.1.0), libmpfr6 (>= 3.1.3), libstdc++6 (>= 5), zlib1g (>= 1:1.2.2), binutils-arm-none-eabi"
+    },
+    "gcc-avr": {
+      "Version": "1:14.2.0-2",
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/gcc-avr/gcc-avr_14.2.0-2_arm64.deb",
+      "SHA256": "fbc69c77818b8132a1d8a08f2fc7353c6aabc3700e41af7ee6ceb3ab29e09f78",
+      "Size": "45499724",
+      "Installed-Size": "263571",
+      "Source": null,
+      "Depends": "libc6 (>= 2.38), libgmp10 (>= 2:6.3.0+dfsg), libmpc3 (>= 1.1.0), libmpfr6 (>= 3.1.3), zlib1g (>= 1:1.2.2), binutils-avr"
+    },
+    "ghdl": {
+      "Version": "5.0.1+dfsg-1+b1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/ghdl/ghdl_5.0.1+dfsg-1+b1_arm64.deb",
+      "SHA256": "0c8229dfcf7e0050a79fcf379e2f622b051732ab8f6ee71f5a59eadb6075b57e",
+      "Size": "1700",
+      "Installed-Size": "10",
+      "Source": "ghdl (5.0.1+dfsg-1)",
+      "Depends": "ghdl-common (= 5.0.1+dfsg-1+b1), ghdl-gcc | ghdl-llvm"
+    },
+    "gpsd": {
+      "Version": "3.25-5+deb13u2",
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/gpsd/gpsd_3.25-5+deb13u2_arm64.deb",
+      "SHA256": "a28dcf7ef176c116841f4d9ea13670c65b3cca539cfb3ec8c87c52966d0ac983",
+      "Size": "406372",
+      "Installed-Size": "1702",
+      "Source": null,
+      "Depends": "adduser (>= 3.34), libgps30t64 (= 3.25-5+deb13u2), netbase | systemd-sysv, python3, python3:any, libbluetooth3 (>= 4.91), libc6 (>= 2.38), libdbus-1-3 (>= 1.10), libusb-1.0-0 (>= 2:1.0.8)"
+    },
+    "iverilog": {
+      "Version": "12.0-2+b2",
+      "Architecture": "arm64",
+      "Filename": "pool/main/i/iverilog/iverilog_12.0-2+b2_arm64.deb",
+      "SHA256": "b138de4f2e5ffc50dd598696124427a5313da503a03f8c761c29326868a974e7",
+      "Size": "1851028",
+      "Installed-Size": "7742",
+      "Source": "iverilog (12.0-2)",
+      "Depends": "libbz2-1.0, libc6 (>= 2.38), libgcc-s1 (>= 3.0), libreadline8t64 (>= 6.0), libstdc++6 (>= 13.1), zlib1g (>= 1:1.2.0)"
+    },
+    "kicad": {
+      "Version": "9.0.2+dfsg-1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/k/kicad/kicad_9.0.2+dfsg-1_arm64.deb",
+      "SHA256": "91cafca4fcc7c18b2d168e6e1753a9b6b3e8119c480a3d63020da450c3edfe96",
+      "Size": "36812044",
+      "Installed-Size": "151659",
+      "Source": null,
+      "Depends": "libngspice0, python3-wxgtk4.0 (>= 4.2.0+dfsg-1~), python3:any, libc6 (>= 2.38), libcairo2 (>= 1.14.0), libcurl4t64 (>= 7.16.2), libfontconfig1 (>= 2.12.6), libfreetype6 (>= 2.2.1), libgcc-s1 (>= 4.5), libgit2-1.9 (>= 1.9.0), libgl1, libglew2.2 (>= 2.2.0-4+b2), libglib2.0-0t64 (>= 2.50.0), libglu1-mesa | libglu1, libgtk-3-0t64 (>= 3.19.12), libharfbuzz0b (>= 0.9.38), libnng1 (>= 1.10.1), libocct-data-exchange-7.8 (>= 7.8.1+dfsg1), libocct-foundation-7.8 (>= 7.8.1+dfsg1), libocct-modeling-algorithms-7.8 (>= 7.8.1+dfsg1), libocct-modeling-data-7.8 (>= 7.8.1+dfsg1), libocct-ocaf-7.8 (>= 7.8.1+dfsg1), libodbc2 (>= 2.3.1), libprotobuf32t64 (>= 3.21.12), libpython3.13 (>= 3.13.0~rc3), libsecret-1-0 (>= 0.7), libstdc++6 (>= 14), libwxbase3.2-1t64 (>= 3.2.8+dfsg), libwxgtk-gl3.2-1t64 (>= 3.2.8+dfsg), libwxgtk3.2-1t64 (>= 3.2.8+dfsg), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.1.4)"
+    },
+    "mosquitto": {
+      "Version": "2.0.21-1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/m/mosquitto/mosquitto_2.0.21-1_arm64.deb",
+      "SHA256": "08e7c2488bb502cac9503662191fdd66a57eadfc7b5150732b86585b4074f856",
+      "Size": "260560",
+      "Installed-Size": "796",
+      "Source": null,
+      "Depends": "adduser (>= 3.10), libcjson1 (>= 1.7.13), libmosquitto1 (= 2.0.21-1), sysvinit-utils (>= 3.06), libc6 (>= 2.38), libdlt2 (>= 2.18.10), libssl3t64 (>= 3.0.0), libsystemd0, libwebsockets19t64 (>= 1.6.0), libwrap0 (>= 7.6-4~)"
+    },
+    "ngspice": {
+      "Version": "44.2+ds-1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/n/ngspice/ngspice_44.2+ds-1_arm64.deb",
+      "SHA256": "3b9f21b49f68c4c1562371713a5912599e742fe680bd34f4eec5cafbe2be77ee",
+      "Size": "3834664",
+      "Installed-Size": "27399",
+      "Source": null,
+      "Depends": "libc6 (>= 2.38), libfontconfig1 (>= 2.12.6), libgcc-s1 (>= 3.0), libgomp1 (>= 4.9), libreadline8t64 (>= 6.0), libstdc++6 (>= 13.1), libtinfo6 (>= 6), libx11-6, libxaw7 (>= 2:1.0.16), libxft2 (>> 2.1.1), libxt6t64"
+    },
+    "openssl": {
+      "Version": "3.5.9-1~deb13u1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/o/openssl/openssl_3.5.9-1~deb13u1_arm64.deb",
+      "SHA256": "fe9c979716871f260fa50a920298036896677dd0a74a34c5589c18635cdef4b5",
+      "Size": "1484280",
+      "Installed-Size": "2567",
+      "Source": null,
+      "Depends": "libc6 (>= 2.34), libssl3t64 (>= 3.5.0)"
+    },
+    "python3-pyside6.qtquick": {
+      "Version": "6.8.2.1-4",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/pyside6/python3-pyside6.qtquick_6.8.2.1-4_arm64.deb",
+      "SHA256": "d135869e092f4187156f9e7045e2147e1d5e3eed28e8c422f2d1c271f0552111",
+      "Size": "235992",
+      "Installed-Size": "1289",
+      "Source": "pyside6",
+      "Depends": "python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtnetwork, python3-pyside6.qtopengl, python3-pyside6.qtqml, python3 (>= 3~), libc6 (>= 2.17), libgl1, libpyside6-py3-6.8 (>= 6.8.2.1), libqt6core6t64 (>= 6.8.2), libqt6gui6 (>= 6.8), libqt6qml6 (>= 6.8), libqt6quick6 (>= 6.8.2), libshiboken6-py3-6.8 (>= 6.8.2.1), libstdc++6 (>= 5)"
+    },
+    "python3": {
+      "Version": "3.13.5-1",
+      "Architecture": "arm64",
+      "Filename": "pool/main/p/python3-defaults/python3_3.13.5-1_arm64.deb",
+      "SHA256": "8d5be256bf3bb4f07afce1aa86f0595c6939e1a6c2ea939bdcb7b36351cbe021",
+      "Size": "28244",
+      "Installed-Size": "83",
+      "Source": "python3-defaults",
+      "Depends": "python3.13 (>= 3.13.5-1~), libpython3-stdlib (= 3.13.5-1)"
+    },
+    "verilator": {
+      "Version": "5.032-1+b2",
+      "Architecture": "arm64",
+      "Filename": "pool/main/v/verilator/verilator_5.032-1+b2_arm64.deb",
+      "SHA256": "ae5d0af2a99a66e5a766672fe591ccd1ff7d8909bba62ca26f51c5746c1e3836",
+      "Size": "6816976",
+      "Installed-Size": "33836",
+      "Source": "verilator (5.032-1)",
+      "Depends": "python3, g++, ccache, perl:any, libc6 (>= 2.38), libjs-sphinxdoc (>= 8.1), sphinx-rtd-theme-common (>= 3.0.2+dfsg)"
+    },
+    "yosys": {
+      "Version": "0.52-2",
+      "Architecture": "arm64",
+      "Filename": "pool/main/y/yosys/yosys_0.52-2_arm64.deb",
+      "SHA256": "2f912fbf7e5caa82f999ccefece13596bfb194eed2a787e623557f0343827826",
+      "Size": "5358264",
+      "Installed-Size": "24305",
+      "Source": null,
+      "Depends": "libc6 (>= 2.38), libffi8 (>= 3.4), libgcc-s1 (>= 3.3.1), libreadline8t64 (>= 6.0), libstdc++6 (>= 14), libtcl8.6 (>= 8.6.0), zlib1g (>= 1:1.2.0), python3:any, python3-click, yosys-abc (>= 0.32-1)"
+    }
+  },
+  "profiles": {
+    "core-engineering": {
+      "candidates": [
+        "openssl",
+        "python3",
+        "python3-pyside6.qtquick"
+      ],
+      "missing": []
+    },
+    "embedded-development": {
+      "candidates": [
+        "avrdude",
+        "gcc-arm-none-eabi",
+        "gcc-avr"
+      ],
+      "missing": []
+    },
+    "pcb-engineering": {
+      "candidates": [
+        "kicad"
+      ],
+      "missing": []
+    },
+    "digital-logic": {
+      "candidates": [
+        "ghdl",
+        "iverilog",
+        "yosys"
+      ],
+      "missing": []
+    },
+    "iot-engineering": {
+      "candidates": [
+        "gpsd",
+        "mosquitto"
+      ],
+      "missing": []
+    },
+    "mechanical-engineering": {
+      "candidates": [
+        "freecad"
+      ],
+      "missing": []
+    },
+    "advanced-simulation": {
+      "candidates": [
+        "ngspice",
+        "verilator"
+      ],
+      "missing": []
+    },
+    "full-workstation": {
+      "candidates": [
+        "avrdude",
+        "freecad",
+        "gcc-arm-none-eabi",
+        "gcc-avr",
+        "ghdl",
+        "gpsd",
+        "iverilog",
+        "kicad",
+        "mosquitto",
+        "ngspice",
+        "openssl",
+        "python3",
+        "python3-pyside6.qtquick",
+        "verilator",
+        "yosys"
+      ],
+      "missing": []
+    }
+  }
+}

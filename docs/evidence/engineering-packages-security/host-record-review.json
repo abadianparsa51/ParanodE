@@ -1,0 +1,50 @@
+[
+  {
+    "distribution": "bottle",
+    "version": "0.13.4",
+    "path": "../../Scripts/bottle.py",
+    "wheel": "bottle-0.13.4-py2.py3-none-any.whl",
+    "wheel_sha256": "045684fbd2764eac9cdeb824861d1551d113e8b683d8d26e296898d3dd99a12e",
+    "wheel_url": "https://files.pythonhosted.org/packages/83/f6/b55ec74cfe68c6584163faa311503c20b0da4c09883a41e8e00d6726c954/bottle-0.13.4-py2.py3-none-any.whl",
+    "installed_sha256": "2ccf5abcf43bc1b7a4d71d72147b311a96fcc378bc877a555cc3c15ca7baba31",
+    "upstream_path": "bottle-0.13.4.data/scripts/bottle.py",
+    "upstream_sha256": "16fc678180097b2edf07bc8a65d85addb85e63b50c15b0f1d78c11a85709fde3",
+    "same_script_body_after_first_line": true
+  },
+  {
+    "distribution": "pyelftools",
+    "version": "0.33",
+    "path": "../../Scripts/readelf.py",
+    "wheel": "pyelftools-0.33-py3-none-any.whl",
+    "wheel_sha256": "f215ad5f47d3f1373a21496a6c9e0707c622840d0622f23ff7ce08678b020036",
+    "wheel_url": "https://files.pythonhosted.org/packages/46/2a/f9697576603dae937727827505a6126a066affb227034e77e6f9068910da/pyelftools-0.33-py3-none-any.whl",
+    "installed_sha256": "3663cb3e3435130f08cdec0f7cb72bbddd917e54014e6c5dfa4cfc373009443f",
+    "upstream_path": "pyelftools-0.33.data/scripts/readelf.py",
+    "upstream_sha256": "7a6d9d6719afe951db1e94a45a2fccfecf3a95300162055e098f03a6bb37862c",
+    "same_script_body_after_first_line": true
+  },
+  {
+    "distribution": "PySide6_Essentials",
+    "version": "6.8.3",
+    "path": "PySide6/support/__pycache__/__init__.cpython-310.pyc",
+    "wheel": "PySide6_Essentials-6.8.3-cp39-abi3-win_amd64.whl",
+    "wheel_sha256": "3c0fae5550aff69f2166f46476c36e0ef56ce73d84829eac4559770b0c034b07",
+    "wheel_url": "https://files.pythonhosted.org/packages/8e/0f/5d8c6da7586e57ee032643e0c0e62335ef1a1add1a980160ddd1654f1d8d/PySide6_Essentials-6.8.3-cp39-abi3-win_amd64.whl",
+    "installed_sha256": "41a72df2da6ec1ad3c2472d3c831b36d944b25eaec7096afc560e2500ed6a35e",
+    "upstream_path": "PySide6/support/__pycache__/__init__.cpython-310.pyc",
+    "upstream_sha256": "53140ce7520b991784aa12077f17fb315998f29885e799ad9177d2ec4fcb3a89",
+    "installed_source_matches_wheel": true
+  },
+  {
+    "distribution": "PySide6_Essentials",
+    "version": "6.8.3",
+    "path": "PySide6/support/__pycache__/deprecated.cpython-310.pyc",
+    "wheel": "PySide6_Essentials-6.8.3-cp39-abi3-win_amd64.whl",
+    "wheel_sha256": "3c0fae5550aff69f2166f46476c36e0ef56ce73d84829eac4559770b0c034b07",
+    "wheel_url": "https://files.pythonhosted.org/packages/8e/0f/5d8c6da7586e57ee032643e0c0e62335ef1a1add1a980160ddd1654f1d8d/PySide6_Essentials-6.8.3-cp39-abi3-win_amd64.whl",
+    "installed_sha256": "00da759e6a7b03f700ac5ddd673ec3d4860ff77416a87bd2ad9bc82e8db29de1",
+    "upstream_path": "PySide6/support/__pycache__/deprecated.cpython-310.pyc",
+    "upstream_sha256": "e09352394ff32f5ef4e0e2284072d3586b699221c581516f38de8a4e3d50dbbb",
+    "installed_source_matches_wheel": true
+  }
+]

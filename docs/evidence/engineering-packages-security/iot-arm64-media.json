@@ -1,0 +1,94 @@
+{
+  "published": {
+    "gpsd": "13.8.2",
+    "mosquitto": "13.8.2",
+    "hardware-registry": "13.8.2",
+    "hardware-inspector": "13.8.2",
+    "core-engineering": "13.8.2",
+    "iot-engineering": "13.8.2"
+  },
+  "missing_profile_dependencies": {
+    "embedded-development": [
+      "esp32-toolchain",
+      "platformio"
+    ],
+    "pcb-engineering": [
+      "kicad"
+    ],
+    "digital-logic": [
+      "ghdl",
+      "iverilog",
+      "yosys"
+    ],
+    "mechanical-engineering": [
+      "freecad"
+    ],
+    "advanced-simulation": [
+      "ngspice",
+      "verilator"
+    ],
+    "full-workstation": [
+      "advanced-simulation",
+      "digital-logic",
+      "embedded-development",
+      "mechanical-engineering",
+      "pcb-engineering"
+    ]
+  },
+  "architecture": "arm64",
+  "release": "13.8",
+  "release_date": "Sat, 21 Nov 2026 09:15:44 UTC",
+  "source": "https://deb.debian.org/debian/dists/trixie/main/binary-arm64/Packages.xz",
+  "verified_primary_keys": [
+    "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8",
+    "04B54C3CDCA79751B16BC6B5225629DF75B188BD",
+    "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
+  ],
+  "index_sha256": "5b9a010e6730e4019e90fcb81c92ad59f061955890d691b7d111637d3f8d3dab",
+  "archive_bytes": 35144088,
+  "target": "linux-arm64",
+  "archive_count": 93,
+  "held_volumes": {},
+  "missing_platformio_archives": null,
+  "volumes": [
+    {
+      "name": "deb-arm64-35d8ec9011e031bd6d1afe21.paopkg",
+      "sha256": "5d64dd628177afa672defe4f4c6d8379f525492600f84398d0fe534c4a7b5be8",
+      "bytes": 7859319
+    },
+    {
+      "name": "deb-arm64-62c0754691b1397d2c83aae0.paopkg",
+      "sha256": "ddc6031c532adc0f962d4a97379fb2ded1d5882be55db9f4445d3aae0c16a381",
+      "bytes": 718251
+    },
+    {
+      "name": "deb-arm64-b3d223bef03eaff5deb0cf5f.paopkg",
+      "sha256": "ce8685768eaca9b232c8f569ed276908ec720f96d01e4169a760e908e7c313b8",
+      "bytes": 26651780
+    },
+    {
+      "name": "profiles.paopkg",
+      "sha256": "d2bd6bf101eedcaef58b15aeac66e4fbd441d77f00730572300625140920ca71",
+      "bytes": 139518
+    }
+  ],
+  "inspection": {
+    "target": "linux-arm64",
+    "signer": "72b1348260e9a3ebe71066806b0538b101d9d24b8285eba97c2f17a5f0f954e2",
+    "profiles": {
+      "core-engineering": "13.8.2",
+      "iot-engineering": "13.8.2"
+    },
+    "closure": {
+      "core-engineering": "13.8.2",
+      "hardware-registry": "13.8.2",
+      "iot-engineering": "13.8.2",
+      "gpsd": "13.8.2",
+      "deb-arm64-35d8ec9011e031bd6d1afe21": "13.8.2",
+      "deb-arm64-b3d223bef03eaff5deb0cf5f": "13.8.2",
+      "mosquitto": "13.8.2",
+      "deb-arm64-62c0754691b1397d2c83aae0": "13.8.2"
+    }
+  },
+  "verification_scope": "Isolated signing and cross-target archive inspection on Windows"
+}

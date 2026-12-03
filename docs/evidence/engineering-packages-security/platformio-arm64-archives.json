@@ -1,0 +1,116 @@
+{
+  "espressif32": {
+    "bytes": 916297,
+    "kind": "platform",
+    "license": "Apache-2.0",
+    "name": "espressif32",
+    "owner": "platformio",
+    "registry": "https://api.registry.platformio.org/v3/packages/platformio/platform/espressif32",
+    "registry_response_sha256": "b6b3ad20c913d6583ab482d87921d22828b7c86611b055d85fad4dad9501e5d0",
+    "repository": "https://github.com/platformio/platform-espressif32.git",
+    "sha256": "1f268cafd4450e399b063239cd3f23eaa228f0e3d7014a8869e740e5aa87b58c",
+    "status": "verified",
+    "systems": "*",
+    "url": "https://dl.registry.platformio.org/download/platformio/platform/espressif32/6.10.0/espressif32-6.10.0.tar.gz",
+    "version": "6.10.0"
+  },
+  "framework-arduinoespressif32": {
+    "bytes": 246321254,
+    "kind": "tool",
+    "license": "LGPL-2.1-or-later",
+    "name": "framework-arduinoespressif32",
+    "owner": "platformio",
+    "registry": "https://api.registry.platformio.org/v3/packages/platformio/tool/framework-arduinoespressif32",
+    "registry_response_sha256": "1ea4bebe2c88c18d450ef877d2d0055eafd488220205550a75471e44318041dd",
+    "repository": "https://github.com/espressif/arduino-esp32.git",
+    "sha256": "7dbcfb86f9dfd5ecf6c881ed8226239d9ef63f27e1e1a2ddd87a87762e2ffbc9",
+    "status": "verified",
+    "systems": "*",
+    "url": "https://dl.registry.platformio.org/download/platformio/tool/framework-arduinoespressif32/3.20017.241212+sha.dcc1105b/framework-arduinoespressif32-3.20017.241212+sha.dcc1105b.tar.gz",
+    "version": "3.20017.241212+sha.dcc1105b"
+  },
+  "tool-esptoolpy": {
+    "bytes": 518547,
+    "kind": "tool",
+    "license": "GPL-2.0-or-later",
+    "name": "tool-esptoolpy",
+    "owner": "platformio",
+    "registry": "https://api.registry.platformio.org/v3/packages/platformio/tool/tool-esptoolpy",
+    "registry_response_sha256": "3affd9a7ca6d95b3cf7660cc0b57c7d173aa69aa1d3eb095216d8a3ba8d873cd",
+    "repository": "https://github.com/espressif/esptool.git",
+    "sha256": "691d750c68455056348fafdff137354233e9c9b1b21dae4839e0c5e6151b0a76",
+    "status": "verified",
+    "systems": "*",
+    "url": "https://dl.registry.platformio.org/download/platformio/tool/tool-esptoolpy/1.40501.0/tool-esptoolpy-1.40501.0.tar.gz",
+    "version": "1.40501.0"
+  },
+  "tool-scons": {
+    "bytes": 483365,
+    "kind": "tool",
+    "license": "MIT",
+    "name": "tool-scons",
+    "owner": "platformio",
+    "registry": "https://api.registry.platformio.org/v3/packages/platformio/tool/tool-scons",
+    "registry_response_sha256": "a66aa26f4e69f0742cdc14961cffb1c151122986cfc975524fb02fa6d726e288",
+    "repository": "https://github.com/SCons/scons.git",
+    "sha256": "289b1abf389b730ab5a1018ed9fc84e22d301e0d16c64548eb9db5bf8ba59d06",
+    "status": "verified",
+    "systems": "*",
+    "url": "https://dl.registry.platformio.org/download/platformio/tool/tool-scons/4.40801.0/tool-scons-4.40801.0.tar.gz",
+    "version": "4.40801.0"
+  },
+  "toolchain-riscv32-esp": {
+    "bytes": 186343026,
+    "error": "Could not retrieve https://dl.registry.platformio.org/download/espressif/tool/toolchain-riscv32-esp/8.4.0+2021r2-patch5/toolchain-riscv32-esp-linux_aarch64-8.4.0+2021r2-patch5.tar.gz: HTTP Error 403: Forbidden",
+    "kind": "tool",
+    "license": "GPL-2.0-or-later",
+    "name": "toolchain-riscv32-esp",
+    "owner": "espressif",
+    "registry": "https://api.registry.platformio.org/v3/packages/espressif/tool/toolchain-riscv32-esp",
+    "registry_response_sha256": "4c12d5a1ce8b63905327348ad2aa22dbd372e4ebdf22d7690ba02321f8379490",
+    "repository": "https://github.com/espressif/crosstool-NG.git",
+    "sha256": "b6ec1fa8e4c9c496d53b7a8dfa78eb427d76c53a1638d0ac04ad4af93acdc2d8",
+    "status": "missing or invalid",
+    "systems": [
+      "linux_aarch64"
+    ],
+    "url": "https://dl.registry.platformio.org/download/espressif/tool/toolchain-riscv32-esp/8.4.0+2021r2-patch5/toolchain-riscv32-esp-linux_aarch64-8.4.0+2021r2-patch5.tar.gz",
+    "version": "8.4.0+2021r2-patch5"
+  },
+  "toolchain-xtensa-esp32": {
+    "bytes": 89620299,
+    "error": "Could not retrieve https://dl.registry.platformio.org/download/espressif/tool/toolchain-xtensa-esp32/8.4.0+2021r2-patch5/toolchain-xtensa-esp32-linux_aarch64-8.4.0+2021r2-patch5.tar.gz: HTTP Error 403: Forbidden",
+    "kind": "tool",
+    "license": "GPL-2.0-or-later",
+    "name": "toolchain-xtensa-esp32",
+    "owner": "espressif",
+    "registry": "https://api.registry.platformio.org/v3/packages/espressif/tool/toolchain-xtensa-esp32",
+    "registry_response_sha256": "eaf7fe17ee324b3924d18080ce3ffc25d16c10358c465976557f378d58055b9d",
+    "repository": "https://github.com/espressif/crosstool-NG.git",
+    "sha256": "52c3b9583f0654dfc13c75437034b0cff5883e67241630a4145738fa8652aff6",
+    "status": "missing or invalid",
+    "systems": [
+      "linux_aarch64"
+    ],
+    "url": "https://dl.registry.platformio.org/download/espressif/tool/toolchain-xtensa-esp32/8.4.0+2021r2-patch5/toolchain-xtensa-esp32-linux_aarch64-8.4.0+2021r2-patch5.tar.gz",
+    "version": "8.4.0+2021r2-patch5"
+  },
+  "toolchain-xtensa-esp32s3": {
+    "bytes": 63601288,
+    "error": "Could not retrieve https://dl.registry.platformio.org/download/espressif/tool/toolchain-xtensa-esp32s3/8.4.0+2021r2-patch5/toolchain-xtensa-esp32s3-linux_aarch64-8.4.0+2021r2-patch5.tar.gz: HTTP Error 403: Forbidden",
+    "kind": "tool",
+    "license": "GPL-2.0-or-later",
+    "name": "toolchain-xtensa-esp32s3",
+    "owner": "espressif",
+    "registry": "https://api.registry.platformio.org/v3/packages/espressif/tool/toolchain-xtensa-esp32s3",
+    "registry_response_sha256": "994284cc0edfea8c65c3255a3b06d6a1579e9bb2b4ae7838d79f0b6fa25a3ae0",
+    "repository": "https://github.com/espressif/crosstool-NG.git",
+    "sha256": "a6c6e069defb77f6bbbeceffbac53403efe30d1781815025ff3b28af88d17edd",
+    "status": "missing or invalid",
+    "systems": [
+      "linux_aarch64"
+    ],
+    "url": "https://dl.registry.platformio.org/download/espressif/tool/toolchain-xtensa-esp32s3/8.4.0+2021r2-patch5/toolchain-xtensa-esp32s3-linux_aarch64-8.4.0+2021r2-patch5.tar.gz",
+    "version": "8.4.0+2021r2-patch5"
+  }
+}

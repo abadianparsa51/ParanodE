@@ -1,0 +1,1992 @@
+{
+  "schema": 1,
+  "observed_at": "2026-12-03T06:50:53.001251+00:00",
+  "python_host": "windows-amd64",
+  "python": "3.10.0",
+  "interpreter_sha256": "beefaea165effa6069ba50bdd4d3a5cb7bcd6173629dd879af45985129e9038b",
+  "debian_root_collected": false,
+  "platformio_cache_collected": true,
+  "components": [
+    {
+      "ecosystem": "PyPI",
+      "name": "ajsonrpc",
+      "version": "1.2.0",
+      "license": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "ajsonrpc-1.2.0.dist-info/LICENSE.txt",
+          "sha256": "32e689c8ef78b7676c9107bb71ea564a8c434075420a40e277159ad36de1e096"
+        }
+      ],
+      "source": "https://github.com/pavlov99/ajsonrpc",
+      "files_listed": 38,
+      "observed_bytes": 251062,
+      "inventory_sha256": "2a8956cbda3ff691e4501d2d43831de28e3ec4452772271ce03e6463be8a3e17",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "ajsonrpc",
+          "1.2.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:14.716487+00:00",
+        "source": "https://pypi.org/pypi/ajsonrpc/1.2.0/json",
+        "response_sha256": [
+          "80b44aecd5d714aa3c393b3f2d78f5d686c52f88f3107671542337d2f2bdea23"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "anyio",
+      "version": "4.16.0",
+      "license": "MIT",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "anyio-4.16.0.dist-info/licenses/LICENSE",
+          "sha256": "5361ac9dc58f2ef5fd2e9b09c68297c17f04950909bbc8023bdb82eacf22c2b0"
+        }
+      ],
+      "source": "Documentation, https://anyio.readthedocs.io/en/latest/",
+      "files_listed": 100,
+      "observed_bytes": 1064672,
+      "inventory_sha256": "19dfb78c827034623a5e8dcc1b0529d7884b9946f1f59495d92a00c327da4ea5",
+      "file_issues": [],
+      "requires": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "typing_extensions>=4.16.0; python_version < \"3.15\"",
+        "trio>=0.32.0; extra == \"trio\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "anyio",
+          "4.16.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:15.139898+00:00",
+        "source": "https://pypi.org/pypi/anyio/4.16.0/json",
+        "response_sha256": [
+          "0ea1314e4706d64fe828b76006f7c790b193979f9fb18c6ce416939a89fca1ff"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "bottle",
+      "version": "0.13.4",
+      "license": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "bottle-0.13.4.dist-info/licenses/LICENSE",
+          "sha256": "af150257b1f7cce92b6207854f2e8f90ea9ae52d7cac758d13a47bd12e2a2443"
+        }
+      ],
+      "source": "http://bottlepy.org/",
+      "files_listed": 12,
+      "observed_bytes": 802066,
+      "inventory_sha256": "04b6a96ac860f1a3e75796baa743d07f093dde6240cc57e61ea3a8c410ecc050",
+      "file_issues": [
+        {
+          "file": "../../Scripts/bottle.py",
+          "issue": "installed content differs from RECORD"
+        }
+      ],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "bottle",
+          "0.13.4"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:17.189832+00:00",
+        "source": "https://pypi.org/pypi/bottle/0.13.4/json",
+        "response_sha256": [
+          "7f49ef50106ff81c4ecdbdb16ece6881d5ae990ee37ee07400a2dccc65efabc0"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "certifi",
+      "version": "2026.11.20",
+      "license": "MPL-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
+      ],
+      "license_files": [
+        {
+          "path": "certifi-2026.11.20.dist-info/licenses/LICENSE",
+          "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7"
+        }
+      ],
+      "source": "https://github.com/certifi/python-certifi",
+      "files_listed": 18,
+      "observed_bytes": 236067,
+      "inventory_sha256": "54c019ec4bf797b535f890904775217a2c8d3db162285e7739803b47f78ecfda",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "certifi",
+          "2026.11.20"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:17.552032+00:00",
+        "source": "https://pypi.org/pypi/certifi/2026.11.20/json",
+        "response_sha256": [
+          "6959a4fa5a31855d093cdd90f5724ea5403dbdcec1402b4b4f00a6825dfdd5f7"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "charset-normalizer",
+      "version": "3.5.3",
+      "license": "MIT",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "charset_normalizer-3.5.3.dist-info/licenses/LICENSE",
+          "sha256": "18577485d3704f1a479ded8e573c0976cfed315fd2fd17983fa988da4c2f70d1"
+        }
+      ],
+      "source": "Changelog, https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md",
+      "files_listed": 35,
+      "observed_bytes": 804361,
+      "inventory_sha256": "8ea32d7b075910d4a597c5b9f1e1fc9264b1689fd0f46c7382648f0db958f9c1",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "charset-normalizer",
+          "3.5.3"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:20.307026+00:00",
+        "source": "https://pypi.org/pypi/charset-normalizer/3.5.3/json",
+        "response_sha256": [
+          "d21167f429cd9fe4d65ee4cec6da2c12c46d827d6856d57e55957be0ee1a9fa8"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "click",
+      "version": "8.1.7",
+      "license": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [
+        {
+          "path": "click-8.1.7.dist-info/LICENSE.rst",
+          "sha256": "9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d"
+        }
+      ],
+      "source": "https://palletsprojects.com/p/click/",
+      "files_listed": 39,
+      "observed_bytes": 653279,
+      "inventory_sha256": "2461334f077f912f6ae6ba0a0d8548e86e40404335f2946929771066c3466ce4",
+      "file_issues": [],
+      "requires": [
+        "colorama ; platform_system == \"Windows\"",
+        "importlib-metadata ; python_version < \"3.8\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "click",
+          "8.1.7"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:20.662301+00:00",
+        "source": "https://pypi.org/pypi/click/8.1.7/json",
+        "response_sha256": [
+          "7299cb22def04bee3a0514f506633a20f3061b0c9a7df0503257776c11ba4530"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "colorama",
+      "version": "0.4.6",
+      "license": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [
+        {
+          "path": "colorama-0.4.6.dist-info/licenses/LICENSE.txt",
+          "sha256": "cac35c02686e5d04a5a7140bfb3b36e73aed496656e891102e428886d7930318"
+        }
+      ],
+      "source": "Homepage, https://github.com/tartley/colorama",
+      "files_listed": 31,
+      "observed_bytes": 130434,
+      "inventory_sha256": "046b139d3fb7accb3f19772a45edbd03f83ab8c04fe22151cac42f141b40dae9",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "colorama",
+          "0.4.6"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:21.037749+00:00",
+        "source": "https://pypi.org/pypi/colorama/0.4.6/json",
+        "response_sha256": [
+          "43fb351344384a44c2b7d7fff1c63496b89ac830aea714301525c1f3718addd1"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "exceptiongroup",
+      "version": "1.3.2",
+      "license": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "exceptiongroup-1.3.2.dist-info/licenses/LICENSE",
+          "sha256": "6e5070d765031e0ad403a1cbf90ae6d19a0228f802e320b7acff460aa72ed47c"
+        }
+      ],
+      "source": "Changelog, https://github.com/agronholm/exceptiongroup/blob/main/CHANGES.rst",
+      "files_listed": 18,
+      "observed_bytes": 81531,
+      "inventory_sha256": "9676a1c71d072a4ec19ccfb1c1e35b7c41c80483138e3169515ee34bc6b94664",
+      "file_issues": [],
+      "requires": [
+        "typing-extensions >= 4.6.0; python_version < '3.13'",
+        "pytest >= 6 ; extra == \"test\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "exceptiongroup",
+          "1.3.2"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:21.445357+00:00",
+        "source": "https://pypi.org/pypi/exceptiongroup/1.3.2/json",
+        "response_sha256": [
+          "d752b87a09e1f52347697aeb4bedfde0cc9dcd1523d8e296476014c989297bca"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "h11",
+      "version": "0.16.0",
+      "license": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "h11-0.16.0.dist-info/licenses/LICENSE.txt",
+          "sha256": "37db5bb85926db28a427a25867f10b1232003aea1be69ccb851138adb8e6f361"
+        }
+      ],
+      "source": "https://github.com/python-hyper/h11",
+      "files_listed": 29,
+      "observed_bytes": 162202,
+      "inventory_sha256": "f25160f8e8f031afa51b0585c88d8b0b23dd9e0373928de25b131514f32e3d5e",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "h11",
+          "0.16.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:21.871092+00:00",
+        "source": "https://pypi.org/pypi/h11/0.16.0/json",
+        "response_sha256": [
+          "97f4efb9cc00826f0408076983adc1a1e48e8f2cabf403aaf250f724e081440d"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "idna",
+      "version": "3.20",
+      "license": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "idna-3.20.dist-info/licenses/LICENSE.md",
+          "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04"
+        }
+      ],
+      "source": "Changelog, https://github.com/kjd/idna/blob/master/HISTORY.md",
+      "files_listed": 28,
+      "observed_bytes": 611121,
+      "inventory_sha256": "4fc960e4d7b6ad3bab048a3ccc94ba71e9af4916f2be0863e69ac818a12c56a7",
+      "file_issues": [],
+      "requires": [
+        "ruff >= 0.16.0 ; extra == \"all\"",
+        "mypy >= 1.11.2 ; extra == \"all\"",
+        "ty >= 0.0.37 ; extra == \"all\"",
+        "pytest >= 8.3.2 ; extra == \"all\"",
+        "hypothesis >= 6.141.1 ; extra == \"all\"",
+        "coverage >= 7.10.0 ; extra == \"all\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "idna",
+          "3.20"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:22.290893+00:00",
+        "source": "https://pypi.org/pypi/idna/3.20/json",
+        "response_sha256": [
+          "e7cbd26e23ce60f6cb3a151d2adf3b1b087bb8f10ac2d9d6db70fdccbf3bb041"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "marshmallow",
+      "version": "3.26.2",
+      "license": null,
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "marshmallow-3.26.2.dist-info/licenses/LICENSE",
+          "sha256": "906b5d9051e426144cb173ad911667b8ebd05a9c584c2c26c135b32a3ed12001"
+        }
+      ],
+      "source": "Changelog, https://marshmallow.readthedocs.io/en/latest/changelog.html",
+      "files_listed": 32,
+      "observed_bytes": 362731,
+      "inventory_sha256": "0952c53dcdbfab0dedb1685fdd866f2cd6da2c260c7cbe72f3acb5aa38c764c4",
+      "file_issues": [],
+      "requires": [
+        "packaging>=17.0",
+        "marshmallow[tests] ; extra == \"dev\"",
+        "tox ; extra == \"dev\"",
+        "pre-commit>=3.5,<5.0 ; extra == \"dev\"",
+        "autodocsumm==0.2.14 ; extra == \"docs\"",
+        "furo==2024.8.6 ; extra == \"docs\"",
+        "sphinx-copybutton==0.5.2 ; extra == \"docs\"",
+        "sphinx-issues==5.0.0 ; extra == \"docs\"",
+        "sphinx==8.1.3 ; extra == \"docs\"",
+        "sphinxext-opengraph==0.9.1 ; extra == \"docs\"",
+        "pytest ; extra == \"tests\"",
+        "simplejson ; extra == \"tests\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "marshmallow",
+          "3.26.2"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:22.791611+00:00",
+        "source": "https://pypi.org/pypi/marshmallow/3.26.2/json",
+        "response_sha256": [
+          "989ab8f5953767ce506a3439ac2dc138a70e222546024b7bf32a59fa3cb3b8cf"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "packaging",
+      "version": "26.4",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "packaging-26.4.dist-info/licenses/LICENSE",
+          "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48"
+        },
+        {
+          "path": "packaging-26.4.dist-info/licenses/LICENSE.APACHE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+        },
+        {
+          "path": "packaging-26.4.dist-info/licenses/LICENSE.BSD",
+          "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5"
+        }
+      ],
+      "source": "Documentation, https://packaging.pypa.io/",
+      "files_listed": 52,
+      "observed_bytes": 923395,
+      "inventory_sha256": "4d868b94ccae6d512237cbede1d60d832639d6ac2807cf7c9a78954f3b86148c",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "packaging",
+          "26.4"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:23.176077+00:00",
+        "source": "https://pypi.org/pypi/packaging/26.4/json",
+        "response_sha256": [
+          "43555127cd40135ada16366b068cce77e01f3837e4c26113ca553b3847fad4a1"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "pip",
+      "version": "21.2.3",
+      "license": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "pip-21.2.3.dist-info/LICENSE.txt",
+          "sha256": "8090c9b618f11bc9833d7660f7ac948e722de1b71eda150b7de7399ab7cd9e62"
+        }
+      ],
+      "source": "https://pip.pypa.io/",
+      "files_listed": 795,
+      "observed_bytes": 9517021,
+      "inventory_sha256": "0c61b4b17753519c436082578451e171fe46503d9b853ce50918e98bb2895463",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "pip",
+          "21.2.3"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:23.660324+00:00",
+        "source": "https://pypi.org/pypi/pip/21.2.3/json",
+        "response_sha256": [
+          "59ee17fd0b7608d7ee36d877975c2f81841d17615a2581cbb3ca563b3ff93df6"
+        ],
+        "findings": [
+          {
+            "id": "GHSA-mq26-g339-26xf",
+            "aliases": [
+              "CVE-2023-5752",
+              "PYSEC-2023-228"
+            ],
+            "fixed_in": [
+              "23.3"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-mq26-g339-26xf"
+          },
+          {
+            "id": "PYSEC-2023-228",
+            "aliases": [
+              "CVE-2023-5752",
+              "GHSA-mq26-g339-26xf"
+            ],
+            "fixed_in": [
+              "23.3"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2023-228"
+          },
+          {
+            "id": "GHSA-4xh5-x5gv-qwph",
+            "aliases": [
+              "CVE-2025-8869",
+              "PYSEC-2026-1795"
+            ],
+            "fixed_in": [
+              "25.3"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-4xh5-x5gv-qwph"
+          },
+          {
+            "id": "GHSA-6vgw-5pg2-w6jp",
+            "aliases": [
+              "CVE-2026-1703",
+              "PYSEC-2026-1796"
+            ],
+            "fixed_in": [
+              "26.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-6vgw-5pg2-w6jp"
+          },
+          {
+            "id": "GHSA-58qw-9mgm-455v",
+            "aliases": [
+              "CVE-2026-3219",
+              "PYSEC-2026-2875"
+            ],
+            "fixed_in": [
+              "26.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-58qw-9mgm-455v"
+          },
+          {
+            "id": "GHSA-jp4c-xjxw-mgf9",
+            "aliases": [
+              "CVE-2026-6357",
+              "PYSEC-2026-2876"
+            ],
+            "fixed_in": [
+              "26.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-jp4c-xjxw-mgf9"
+          },
+          {
+            "id": "PYSEC-2026-196",
+            "aliases": [
+              "CVE-2026-8643",
+              "GHSA-wf93-45jw-7689"
+            ],
+            "fixed_in": [
+              "26.1.2"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-196"
+          },
+          {
+            "id": "PYSEC-2026-1795",
+            "aliases": [
+              "CVE-2025-8869",
+              "GHSA-4xh5-x5gv-qwph"
+            ],
+            "fixed_in": [
+              "25.3"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-1795"
+          },
+          {
+            "id": "PYSEC-2026-1796",
+            "aliases": [
+              "CVE-2026-1703",
+              "GHSA-6vgw-5pg2-w6jp"
+            ],
+            "fixed_in": [
+              "26.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-1796"
+          },
+          {
+            "id": "GHSA-wf93-45jw-7689",
+            "aliases": [
+              "CVE-2026-8643",
+              "PYSEC-2026-196"
+            ],
+            "fixed_in": [
+              "26.1.2"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-wf93-45jw-7689"
+          },
+          {
+            "id": "PYSEC-2026-2875",
+            "aliases": [
+              "CVE-2026-3219",
+              "GHSA-58qw-9mgm-455v"
+            ],
+            "fixed_in": [
+              "26.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-2875"
+          },
+          {
+            "id": "PYSEC-2026-2876",
+            "aliases": [
+              "CVE-2026-6357",
+              "GHSA-jp4c-xjxw-mgf9"
+            ],
+            "fixed_in": [
+              "26.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-2876"
+          },
+          {
+            "id": "PYSEC-2026-3721",
+            "aliases": [
+              "CVE-2026-13346",
+              "GHSA-qwm4-qh6w-59xr"
+            ],
+            "fixed_in": [
+              "26.2"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-3721"
+          },
+          {
+            "id": "GHSA-qwm4-qh6w-59xr",
+            "aliases": [
+              "CVE-2026-13346",
+              "PYSEC-2026-3721"
+            ],
+            "fixed_in": [
+              "26.2.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-qwm4-qh6w-59xr"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "platformio",
+      "version": "6.1.18",
+      "license": "Apache Software License",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_files": [
+        {
+          "path": "platformio-6.1.18.dist-info/LICENSE",
+          "sha256": "aa53ae6e1f414b3f3041b66b7394ac86f740cb86cfb096ad89495ab74efcfd05"
+        }
+      ],
+      "source": "https://platformio.org",
+      "files_listed": 548,
+      "observed_bytes": 2302676,
+      "inventory_sha256": "0cb0c28e87912bdcef8bdb44d6efb3b538d4cee9ae4931906603e75f90970232",
+      "file_issues": [],
+      "requires": [
+        "bottle==0.13.*",
+        "click<8.1.8,>=8.0.4",
+        "colorama",
+        "marshmallow==3.*",
+        "pyelftools<1,>=0.27",
+        "pyserial==3.5.*",
+        "requests==2.*",
+        "semantic_version==2.10.*",
+        "tabulate==0.*",
+        "ajsonrpc==1.2.*",
+        "starlette<0.47,>=0.19",
+        "uvicorn<0.35,>=0.16",
+        "wsproto==1.*",
+        "chardet<6,>=3.0.2; platform_system == \"Darwin\" and \"arm\" in platform_machine"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "platformio",
+          "6.1.18"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:25.140737+00:00",
+        "source": "https://pypi.org/pypi/platformio/6.1.18/json",
+        "response_sha256": [
+          "6de1c577a462a57fd4b638aaebfb38332831f337f9aff1d190b8fd1bc3fd3092"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "pyelftools",
+      "version": "0.33",
+      "license": "Public domain",
+      "license_classifiers": [
+        "License :: Public Domain"
+      ],
+      "license_files": [
+        {
+          "path": "pyelftools-0.33.dist-info/licenses/LICENSE",
+          "sha256": "ae18bf4cb82f92af7547259177bc28bc48e4fc732518bcedfe690226288d3445"
+        }
+      ],
+      "source": "Homepage, https://github.com/eliben/pyelftools",
+      "files_listed": 113,
+      "observed_bytes": 1406173,
+      "inventory_sha256": "d481558e2711d5f519fd33497df665a246467a6b1c692ee74666996349c7ccd9",
+      "file_issues": [
+        {
+          "file": "../../Scripts/readelf.py",
+          "issue": "installed content differs from RECORD"
+        }
+      ],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "pyelftools",
+          "0.33"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:30.756116+00:00",
+        "source": "https://pypi.org/pypi/pyelftools/0.33/json",
+        "response_sha256": [
+          "7a41fff6e4d00a1729c127e902987d05c57fe50dd29412bedc9b7fd18be258bb"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "pyserial",
+      "version": "3.5",
+      "license": "BSD",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [],
+      "source": "https://github.com/pyserial/pyserial",
+      "files_listed": 67,
+      "observed_bytes": 751797,
+      "inventory_sha256": "6bbcdcc691b6e64111be6f8bb48c2dfe7f5b0883cfc734d3a1a5004afa03916c",
+      "file_issues": [],
+      "requires": [
+        "hidapi; extra == 'cp2110'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "pyserial",
+          "3.5"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:31.135444+00:00",
+        "source": "https://pypi.org/pypi/pyserial/3.5/json",
+        "response_sha256": [
+          "7d1d5b73084f2fcfc980728ef6375177f6da3f553a815977890a82b24684d8ab"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "PySide6_Essentials",
+      "version": "6.8.3",
+      "license": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "license_classifiers": [
+        "License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)",
+        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+        "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+        "License :: Other/Proprietary License"
+      ],
+      "license_files": [
+        {
+          "path": "PySide6_Essentials-6.8.3.dist-info/LicenseRef-Qt-Commercial.txt",
+          "sha256": "4f54763ac0fe2abd8f7f8d8fe370a94a08ebf84786aa0b91045bd6628deb08a3"
+        }
+      ],
+      "source": "Homepage, https://pyside.org",
+      "files_listed": 2321,
+      "observed_bytes": 194830632,
+      "inventory_sha256": "7579c537766e13d3cacb2ceebeb82cec3fd7bf1025a5c0c716e0f6a4684d27df",
+      "file_issues": [
+        {
+          "file": "PySide6/support/__pycache__/__init__.cpython-310.pyc",
+          "issue": "installed content differs from RECORD"
+        },
+        {
+          "file": "PySide6/support/__pycache__/deprecated.cpython-310.pyc",
+          "issue": "installed content differs from RECORD"
+        }
+      ],
+      "requires": [
+        "shiboken6 ==6.8.3"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "PySide6_Essentials",
+          "6.8.3"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:33.802383+00:00",
+        "source": "https://pypi.org/pypi/PySide6_Essentials/6.8.3/json",
+        "response_sha256": [
+          "3ee216ccf72b422d6e1f6c7d4debe3368535bcf7f1f993a537290506b33b79e8"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "requests",
+      "version": "2.34.2",
+      "license": "Apache-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_files": [
+        {
+          "path": "requests-2.34.2.dist-info/licenses/LICENSE",
+          "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
+        },
+        {
+          "path": "requests-2.34.2.dist-info/licenses/NOTICE",
+          "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc"
+        }
+      ],
+      "source": "Documentation, https://requests.readthedocs.io",
+      "files_listed": 46,
+      "observed_bytes": 414397,
+      "inventory_sha256": "84be2c0aacd8775b4d1676993ebde485c15ce4e1ed55c3abe7e02d00ee1746b8",
+      "file_issues": [],
+      "requires": [
+        "charset_normalizer<4,>=2",
+        "idna<4,>=2.5",
+        "urllib3<3,>=1.26",
+        "certifi>=2023.5.7",
+        "PySocks!=1.5.7,>=1.5.6; extra == \"socks\"",
+        "chardet<8,>=3.0.2; extra == \"use-chardet-on-py3\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "requests",
+          "2.34.2"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:40.421205+00:00",
+        "source": "https://pypi.org/pypi/requests/2.34.2/json",
+        "response_sha256": [
+          "8622e50ffd295ed759ec793f2a009172a4ed0204bbc5e948de23111bc3d2aeae"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "semantic-version",
+      "version": "2.10.0",
+      "license": "BSD",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [
+        {
+          "path": "semantic_version-2.10.0.dist-info/LICENSE",
+          "sha256": "a85e7ef2fbc670d26781ed6844cd31a7e8ada65d21328f75a0b02402faae37ea"
+        }
+      ],
+      "source": "https://github.com/rbarrois/python-semanticversion",
+      "files_listed": 12,
+      "observed_bytes": 103794,
+      "inventory_sha256": "a8286a577d247c5b6039942e7d2980f57ce1f170d32bc67e681203f030bad747",
+      "file_issues": [],
+      "requires": [
+        "Django (>=1.11) ; extra == 'dev'",
+        "nose2 ; extra == 'dev'",
+        "tox ; extra == 'dev'",
+        "check-manifest ; extra == 'dev'",
+        "coverage ; extra == 'dev'",
+        "flake8 ; extra == 'dev'",
+        "wheel ; extra == 'dev'",
+        "zest.releaser[recommended] ; extra == 'dev'",
+        "readme-renderer (<25.0) ; (python_version == \"3.4\") and extra == 'dev'",
+        "colorama (<=0.4.1) ; (python_version == \"3.4\") and extra == 'dev'",
+        "Sphinx ; extra == 'doc'",
+        "sphinx-rtd-theme ; extra == 'doc'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "semantic-version",
+          "2.10.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:40.824112+00:00",
+        "source": "https://pypi.org/pypi/semantic-version/2.10.0/json",
+        "response_sha256": [
+          "d4ae8edb2b9690f8b07c61f4cf6f92428f140ec484c18664a450d73b973ed74f"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "setuptools",
+      "version": "57.4.0",
+      "license": "UNKNOWN",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_files": [
+        {
+          "path": "setuptools-57.4.0.dist-info/LICENSE",
+          "sha256": "db3f0246b1f9278f15845b99fec478b8b506eb76487993722f8c6e254285faf8"
+        }
+      ],
+      "source": "https://github.com/pypa/setuptools",
+      "files_listed": 298,
+      "observed_bytes": 4149766,
+      "inventory_sha256": "1ca8b2d10e013d937e298fb6b13d936fb5613b7a569c3f7c22df699242111040",
+      "file_issues": [],
+      "requires": [
+        "sphinx ; extra == 'docs'",
+        "jaraco.packaging (>=8.2) ; extra == 'docs'",
+        "rst.linker (>=1.9) ; extra == 'docs'",
+        "jaraco.tidelift (>=1.4) ; extra == 'docs'",
+        "pygments-github-lexers (==0.0.5) ; extra == 'docs'",
+        "sphinx-inline-tabs ; extra == 'docs'",
+        "sphinxcontrib-towncrier ; extra == 'docs'",
+        "furo ; extra == 'docs'",
+        "pytest (>=4.6) ; extra == 'testing'",
+        "pytest-checkdocs (>=2.4) ; extra == 'testing'",
+        "pytest-flake8 ; extra == 'testing'",
+        "pytest-cov ; extra == 'testing'",
+        "pytest-enabler (>=1.0.1) ; extra == 'testing'",
+        "mock ; extra == 'testing'",
+        "flake8-2020 ; extra == 'testing'",
+        "virtualenv (>=13.0.0) ; extra == 'testing'",
+        "pytest-virtualenv (>=1.2.7) ; extra == 'testing'",
+        "wheel ; extra == 'testing'",
+        "paver ; extra == 'testing'",
+        "pip (>=19.1) ; extra == 'testing'",
+        "jaraco.envs ; extra == 'testing'",
+        "pytest-xdist ; extra == 'testing'",
+        "sphinx ; extra == 'testing'",
+        "jaraco.path (>=3.2.0) ; extra == 'testing'",
+        "pytest-black (>=0.3.7) ; (platform_python_implementation != \"PyPy\" and python_version < \"3.10\") and extra == 'testing'",
+        "pytest-mypy ; (platform_python_implementation != \"PyPy\" and python_version < \"3.10\") and extra == 'testing'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "setuptools",
+          "57.4.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:41.197520+00:00",
+        "source": "https://pypi.org/pypi/setuptools/57.4.0/json",
+        "response_sha256": [
+          "9d10f542c16a7544903a44e36815b7a0f64c0e64a40df874015d8b676a06b865"
+        ],
+        "findings": [
+          {
+            "id": "GHSA-r9hx-vwmv-q579",
+            "aliases": [
+              "BIT-setuptools-2022-40897",
+              "CVE-2022-40897",
+              "PYSEC-2022-43012"
+            ],
+            "fixed_in": [
+              "65.5.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-r9hx-vwmv-q579"
+          },
+          {
+            "id": "PYSEC-2022-43012",
+            "aliases": [
+              "BIT-setuptools-2022-40897",
+              "CVE-2022-40897",
+              "GHSA-r9hx-vwmv-q579"
+            ],
+            "fixed_in": [
+              "65.5.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2022-43012"
+          },
+          {
+            "id": "GHSA-5rjg-fvgr-3xxf",
+            "aliases": [
+              "BIT-setuptools-2025-47273",
+              "CVE-2025-47273",
+              "PYSEC-2025-49"
+            ],
+            "fixed_in": [
+              "78.1.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-5rjg-fvgr-3xxf"
+          },
+          {
+            "id": "PYSEC-2025-49",
+            "aliases": [
+              "CVE-2025-47273",
+              "GHSA-5rjg-fvgr-3xxf"
+            ],
+            "fixed_in": [
+              "78.1.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2025-49"
+          },
+          {
+            "id": "GHSA-cx63-2mw6-8hw5",
+            "aliases": [
+              "BIT-setuptools-2024-6345",
+              "CVE-2024-6345",
+              "PYSEC-2026-1918"
+            ],
+            "fixed_in": [
+              "70.0.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-cx63-2mw6-8hw5"
+          },
+          {
+            "id": "PYSEC-2026-1918",
+            "aliases": [
+              "CVE-2024-6345",
+              "GHSA-cx63-2mw6-8hw5"
+            ],
+            "fixed_in": [
+              "70.0.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-1918"
+          },
+          {
+            "id": "PYSEC-2026-3447",
+            "aliases": [
+              "CVE-2026-59890",
+              "GHSA-h35f-9h28-mq5c"
+            ],
+            "fixed_in": [
+              "83.0.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-3447"
+          },
+          {
+            "id": "GHSA-h35f-9h28-mq5c",
+            "aliases": [
+              "BIT-setuptools-2026-59890",
+              "CVE-2026-59890",
+              "PYSEC-2026-3447"
+            ],
+            "fixed_in": [
+              "83.0.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-h35f-9h28-mq5c"
+          },
+          {
+            "id": "GHSA-xmj3-9gf7-h52w",
+            "aliases": [],
+            "fixed_in": [
+              "84.1.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-xmj3-9gf7-h52w"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "shiboken6",
+      "version": "6.8.3",
+      "license": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "license_classifiers": [
+        "License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)",
+        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+        "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+        "License :: Other/Proprietary License"
+      ],
+      "license_files": [
+        {
+          "path": "shiboken6-6.8.3.dist-info/LicenseRef-Qt-Commercial.txt",
+          "sha256": "4f54763ac0fe2abd8f7f8d8fe370a94a08ebf84786aa0b91045bd6628deb08a3"
+        }
+      ],
+      "source": "Homepage, https://pyside.org",
+      "files_listed": 28,
+      "observed_bytes": 2858589,
+      "inventory_sha256": "2295817ca4da8f9988d7d64877267fd6d2a635ee1b71422ea6b4a5058d393cfd",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "shiboken6",
+          "6.8.3"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:43.646632+00:00",
+        "source": "https://pypi.org/pypi/shiboken6/6.8.3/json",
+        "response_sha256": [
+          "5bb73e98ff2790dcbd7aefdf95cb3b90e92e55db875eae712aee46bc997e21d3"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "starlette",
+      "version": "0.46.2",
+      "license": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [
+        {
+          "path": "starlette-0.46.2.dist-info/licenses/LICENSE.md",
+          "sha256": "dcb95677a02240243187e964f941847d19b17821cf99e5afae684fab328c19bf"
+        }
+      ],
+      "source": "Homepage, https://github.com/encode/starlette",
+      "files_listed": 74,
+      "observed_bytes": 489368,
+      "inventory_sha256": "38cdc7ecde96c9530b6e916e49b9228121e9f304ac9a1199937f2b6afb65856c",
+      "file_issues": [],
+      "requires": [
+        "anyio<5,>=3.6.2",
+        "typing-extensions>=3.10.0; python_version < '3.10'",
+        "httpx<0.29.0,>=0.27.0; extra == 'full'",
+        "itsdangerous; extra == 'full'",
+        "jinja2; extra == 'full'",
+        "python-multipart>=0.0.18; extra == 'full'",
+        "pyyaml; extra == 'full'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "starlette",
+          "0.46.2"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:44.306078+00:00",
+        "source": "https://pypi.org/pypi/starlette/0.46.2/json",
+        "response_sha256": [
+          "8e01a220d0d95a3e5e6b5f4750b591cf900c3e0e8f868c83a48c23a2d906cbaa"
+        ],
+        "findings": [
+          {
+            "id": "GHSA-2c2j-9gv5-cj73",
+            "aliases": [
+              "CVE-2025-54121",
+              "PYSEC-2026-1941"
+            ],
+            "fixed_in": [
+              "0.47.2"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-2c2j-9gv5-cj73"
+          },
+          {
+            "id": "GHSA-7f5h-v6xp-fcq8",
+            "aliases": [
+              "CVE-2025-62727",
+              "PYSEC-2026-1942"
+            ],
+            "fixed_in": [
+              "0.49.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-7f5h-v6xp-fcq8"
+          },
+          {
+            "id": "PYSEC-2026-161",
+            "aliases": [
+              "CVE-2026-48710",
+              "GHSA-86qp-5c8j-p5mr",
+              "X41-2026-002"
+            ],
+            "fixed_in": [
+              "1.0.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-161"
+          },
+          {
+            "id": "GHSA-86qp-5c8j-p5mr",
+            "aliases": [
+              "CVE-2026-48710",
+              "PYSEC-2026-161",
+              "X41-2026-002"
+            ],
+            "fixed_in": [
+              "1.0.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-86qp-5c8j-p5mr"
+          },
+          {
+            "id": "GHSA-wqp7-x3pw-xc5r",
+            "aliases": [
+              "CVE-2026-48818",
+              "PYSEC-2026-2281"
+            ],
+            "fixed_in": [
+              "1.1.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-wqp7-x3pw-xc5r"
+          },
+          {
+            "id": "GHSA-x746-7m8f-x49c",
+            "aliases": [
+              "CVE-2026-48817",
+              "PYSEC-2026-2280"
+            ],
+            "fixed_in": [
+              "1.1.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-x746-7m8f-x49c"
+          },
+          {
+            "id": "GHSA-82w8-qh3p-5jfq",
+            "aliases": [
+              "CVE-2026-54283",
+              "PYSEC-2026-249"
+            ],
+            "fixed_in": [
+              "1.3.1"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-82w8-qh3p-5jfq"
+          },
+          {
+            "id": "GHSA-jp82-jpqv-5vv3",
+            "aliases": [
+              "CVE-2026-54282",
+              "PYSEC-2026-248"
+            ],
+            "fixed_in": [
+              "1.3.0"
+            ],
+            "link": "https://osv.dev/vulnerability/GHSA-jp82-jpqv-5vv3"
+          },
+          {
+            "id": "PYSEC-2026-249",
+            "aliases": [
+              "CVE-2026-54283",
+              "GHSA-82w8-qh3p-5jfq"
+            ],
+            "fixed_in": [
+              "1.3.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-249"
+          },
+          {
+            "id": "PYSEC-2026-248",
+            "aliases": [
+              "CVE-2026-54282",
+              "GHSA-jp82-jpqv-5vv3"
+            ],
+            "fixed_in": [
+              "1.3.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-248"
+          },
+          {
+            "id": "PYSEC-2026-1942",
+            "aliases": [
+              "CVE-2025-62727",
+              "GHSA-7f5h-v6xp-fcq8"
+            ],
+            "fixed_in": [
+              "0.49.1"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-1942"
+          },
+          {
+            "id": "PYSEC-2026-1941",
+            "aliases": [
+              "CVE-2025-54121",
+              "GHSA-2c2j-9gv5-cj73"
+            ],
+            "fixed_in": [
+              "0.47.2"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-1941"
+          },
+          {
+            "id": "PYSEC-2026-2281",
+            "aliases": [
+              "CVE-2026-48818",
+              "GHSA-wqp7-x3pw-xc5r"
+            ],
+            "fixed_in": [
+              "1.1.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-2281"
+          },
+          {
+            "id": "PYSEC-2026-2280",
+            "aliases": [
+              "CVE-2026-48817",
+              "GHSA-x746-7m8f-x49c"
+            ],
+            "fixed_in": [
+              "1.1.0"
+            ],
+            "link": "https://osv.dev/vulnerability/PYSEC-2026-2280"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "tabulate",
+      "version": "0.10.0",
+      "license": "MIT",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "tabulate-0.10.0.dist-info/licenses/LICENSE",
+          "sha256": "cdfab50d37d8ead06468fb76a3abafcd05c16749ec8a18eebfa50fd48c7cb2d2"
+        }
+      ],
+      "source": "Homepage, https://github.com/astanin/python-tabulate",
+      "files_listed": 10,
+      "observed_bytes": 334135,
+      "inventory_sha256": "f9cfdd03755213bba2dcc2fa41a042a60ecca02ff7535ce176daca0b89597455",
+      "file_issues": [],
+      "requires": [
+        "wcwidth; extra == \"widechars\""
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "tabulate",
+          "0.10.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:50.294958+00:00",
+        "source": "https://pypi.org/pypi/tabulate/0.10.0/json",
+        "response_sha256": [
+          "322b7e93eb2cc071467a6576f4a7f282b1b3957418d238030f898de253057821"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+          "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+        }
+      ],
+      "source": "Bug Tracker, https://github.com/python/typing_extensions/issues",
+      "files_listed": 7,
+      "observed_bytes": 300321,
+      "inventory_sha256": "68c950a3dd8fc37db0ef2744638c9d401c2b23ed66e8a8288a938cfca1dd0580",
+      "file_issues": [],
+      "requires": [],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "typing_extensions",
+          "4.16.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:50.714196+00:00",
+        "source": "https://pypi.org/pypi/typing_extensions/4.16.0/json",
+        "response_sha256": [
+          "2140da00d62dde967f52d0be0ae28444f1d6a3fe603f52c83c23988c32122d5a"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "urllib3",
+      "version": "2.8.0",
+      "license": "MIT",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "urllib3-2.8.0.dist-info/licenses/LICENSE.txt",
+          "sha256": "130e3a64d5fdd5d096a752694634a7d9df284469de86e5732100268041e3d686"
+        }
+      ],
+      "source": "Changelog, https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+      "files_listed": 79,
+      "observed_bytes": 791852,
+      "inventory_sha256": "0792589533839eb325a5714961425ae7ef3be4dc0e5ee541c579946056324bb3",
+      "file_issues": [],
+      "requires": [
+        "brotli>=1.2.0; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi>=1.2.0.0; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "h2<5,>=4; extra == 'h2'",
+        "pysocks!=1.5.7,<2.0,>=1.5.6; extra == 'socks'",
+        "backports-zstd>=1.0.0; (python_version < '3.14') and extra == 'zstd'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "urllib3",
+          "2.8.0"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:51.073304+00:00",
+        "source": "https://pypi.org/pypi/urllib3/2.8.0/json",
+        "response_sha256": [
+          "5315e7401db3cacccd0c2ce5daf81f752a9cc3614b18c37f2b79930b7159ce2f"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "uvicorn",
+      "version": "0.34.3",
+      "license": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_files": [
+        {
+          "path": "uvicorn-0.34.3.dist-info/licenses/LICENSE.md",
+          "sha256": "efe1acf3e62fb99c288b0ec73e5a773b7268ef4320fe757ea994214e4b63c371"
+        }
+      ],
+      "source": "Changelog, https://www.uvicorn.org/release-notes",
+      "files_listed": 84,
+      "observed_bytes": 467685,
+      "inventory_sha256": "b2e91f04769ddb97ae3e3d62aa9170dfc846ac42a66c674cccd22177f77a3bf8",
+      "file_issues": [],
+      "requires": [
+        "click>=7.0",
+        "h11>=0.8",
+        "typing-extensions>=4.0; python_version < '3.11'",
+        "colorama>=0.4; (sys_platform == 'win32') and extra == 'standard'",
+        "httptools>=0.6.3; extra == 'standard'",
+        "python-dotenv>=0.13; extra == 'standard'",
+        "pyyaml>=5.1; extra == 'standard'",
+        "uvloop>=0.15.1; (sys_platform != 'win32' and (sys_platform != 'cygwin' and platform_python_implementation != 'PyPy')) and extra == 'standard'",
+        "watchfiles>=0.13; extra == 'standard'",
+        "websockets>=10.4; extra == 'standard'"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "uvicorn",
+          "0.34.3"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:52.551775+00:00",
+        "source": "https://pypi.org/pypi/uvicorn/0.34.3/json",
+        "response_sha256": [
+          "6deffad2d13600ec4e50c2c7ca1cb1eb4c3a445ca0380f081f7d6d7f70010ccc"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PyPI",
+      "name": "wsproto",
+      "version": "1.3.2",
+      "license": "MIT",
+      "license_classifiers": [],
+      "license_files": [
+        {
+          "path": "wsproto-1.3.2.dist-info/licenses/LICENSE",
+          "sha256": "c0329a8dbf3437b095f7f5cf4257d6bb855e07120cae8786586073ff7a699959"
+        }
+      ],
+      "source": "Homepage, https://github.com/python-hyper/wsproto/",
+      "files_listed": 23,
+      "observed_bytes": 142052,
+      "inventory_sha256": "1b75646d98eb944d5604072a912525e000481901c474f1c8947710e05208e1fe",
+      "file_issues": [],
+      "requires": [
+        "h11<1,>=0.16.0"
+      ],
+      "vulnerabilities": {
+        "identity": [
+          "PyPI",
+          "wsproto",
+          "1.3.2"
+        ],
+        "status": "queried",
+        "queried_at": "2026-12-03T06:50:52.989840+00:00",
+        "source": "https://pypi.org/pypi/wsproto/1.3.2/json",
+        "response_sha256": [
+          "8aa831cf9c02afdf8161e814e00c574e7e345c73f9497aeef9c709e3cc994367"
+        ],
+        "findings": []
+      }
+    },
+    {
+      "ecosystem": "PlatformIO",
+      "name": "espressif32",
+      "version": "6.10.0",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/platformio/platform-espressif32.git"
+      },
+      "license": "Apache-2.0",
+      "license_files": [
+        {
+          "path": "examples/espidf-coap-server/components/libcoap/COPYING",
+          "sha256": "43e6d8bfd92712d68580f3fe119c32cbc15609ef28de7dc9e6193f86052dfb90"
+        },
+        {
+          "path": "examples/espidf-coap-server/components/libcoap/ext/tinydtls/LICENSE",
+          "sha256": "6e8afc46a0b8410bfda2aecb0b6a69c47e1ba99e43cbb771d011ed0b28c4b81c"
+        },
+        {
+          "path": "examples/espidf-coap-server/components/libcoap/LICENSE",
+          "sha256": "d1d74c10936eeaf1e16c052d6ad361f1188a9734b029e5ae26f0d57111f8db36"
+        },
+        {
+          "path": "examples/espidf-coap-server/components/LICENSE",
+          "sha256": "d1d74c10936eeaf1e16c052d6ad361f1188a9734b029e5ae26f0d57111f8db36"
+        },
+        {
+          "path": "examples/espidf-peripherals-usb/components/esp_tinyusb/LICENSE",
+          "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "8e3f23fbc2701d897a1cddca5e72f2636e1711ab3d693c8918aca23468f428d6"
+        }
+      ],
+      "file_issues": [],
+      "files_listed": 848,
+      "inventory_sha256": "fd8df06283efd156a7fc2cfc2c9ca15f446fb3ae64a80442e33cacaa1a578386",
+      "observed_bytes": 4738920,
+      "vulnerabilities": {
+        "status": "NOT_VERIFIED",
+        "reason": "No matching advisory ecosystem configured."
+      }
+    },
+    {
+      "ecosystem": "PlatformIO",
+      "name": "framework-arduinoespressif32",
+      "version": "3.20017.241212+sha.dcc1105b",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/espressif/arduino-esp32"
+      },
+      "license": "LGPL-2.1-or-later",
+      "license_files": [
+        {
+          "path": "cores/esp32/libb64/LICENSE",
+          "sha256": "834b7afa1b3c40289a3be775d3625016be1c0d7ea7a4a26c1eb207f53dc961d8"
+        },
+        {
+          "path": "libraries/BLE/LICENSE",
+          "sha256": "7d8319b3fa758be565e482754bc39b191853d68b030ff6e5fbc0c0b4cd18db6c"
+        }
+      ],
+      "file_issues": [],
+      "files_listed": 10059,
+      "inventory_sha256": "258832f512b72751cff72928de55d81ecb15df2adba7c136e6ea3b8b1f11d7d3",
+      "observed_bytes": 771573491,
+      "vulnerabilities": {
+        "status": "NOT_VERIFIED",
+        "reason": "No matching advisory ecosystem configured."
+      }
+    },
+    {
+      "ecosystem": "PlatformIO",
+      "name": "tool-esptoolpy",
+      "version": "1.40501.0",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/espressif/esptool"
+      },
+      "license": "GPL-2.0-or-later",
+      "license_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+        }
+      ],
+      "file_issues": [],
+      "files_listed": 181,
+      "inventory_sha256": "2ec848b0a10348768fb74d52b59ac553328cfd36f938c636336cf8b4f8761354",
+      "observed_bytes": 2494208,
+      "vulnerabilities": {
+        "status": "NOT_VERIFIED",
+        "reason": "No matching advisory ecosystem configured."
+      }
+    },
+    {
+      "ecosystem": "PlatformIO",
+      "name": "tool-scons",
+      "version": "4.40801.0",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/SCons/scons.git"
+      },
+      "license": "MIT",
+      "license_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "2f6ac9a1fc98394d18b80dba9bedb9d5626006d44db3fecf7cf3e21cff7e8b1c"
+        }
+      ],
+      "file_issues": [],
+      "files_listed": 284,
+      "inventory_sha256": "f6e72d4a67732ebe7e8458d4d3dcbd0ff57687830fd0ff9e3d346b19b0555894",
+      "observed_bytes": 2960006,
+      "vulnerabilities": {
+        "status": "NOT_VERIFIED",
+        "reason": "No matching advisory ecosystem configured."
+      }
+    },
+    {
+      "ecosystem": "PlatformIO",
+      "name": "toolchain-xtensa-esp32",
+      "version": "8.4.0+2021r2-patch5",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/espressif/crosstool-NG"
+      },
+      "license": "GPL-2.0-or-later",
+      "license_files": [
+        {
+          "path": "share/licenses/binutils/bfd/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING.LIB",
+          "sha256": "56bdea73b6145ef6ac5259b3da390b981d840c24cb03b8e1cbc678de7ecfa18d"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING.LIBGLOSS",
+          "sha256": "fd3190e942375b5a15d5a3f34759361921cac05afb33f90b79d0cb132971676e"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING.NEWLIB",
+          "sha256": "19a3d496c944575951ca048e1fc0c974f030618586059732fa9def2281873f88"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/COPYING3.LIB",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/binutils/gas/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/gdb/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/include/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/binutils/include/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/libiberty/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "share/licenses/binutils/readline/readline/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/sim/arm/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/sim/ppc/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/binutils/sim/ppc/COPYING.LIB",
+          "sha256": "94b03f1a60a7fd5007149530626a895a6ef5a8b9342abfd56860c5f3956f5d23"
+        },
+        {
+          "path": "share/licenses/binutils/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/COPYING",
+          "sha256": "07bc0ccd386469c748c4cf6c8faca5667fbf8c4400386714287fa233acfd68ba"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/LICENSE",
+          "sha256": "07bc0ccd386469c748c4cf6c8faca5667fbf8c4400386714287fa233acfd68ba"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/licenses.d/by-sa/deed.en",
+          "sha256": "0eeca8b6b28b9cce130bde0cff92574d5e74875f9bc98b866a8cca058a217ae4"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/licenses.d/by-sa/legalcode",
+          "sha256": "d62d84b64993fac727272f19c2bbf8f55bd31788d04560250364394541784021"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/licenses.d/gpl.txt",
+          "sha256": "ab15fd526bd8dd18a9e77ebc139656bf4d33e97fc7238cd11bf60e2b9b8666c6"
+        },
+        {
+          "path": "share/licenses/crosstool-ng/licenses.d/lgpl.txt",
+          "sha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a"
+        },
+        {
+          "path": "share/licenses/expat/COPYING",
+          "sha256": "8c6b5b6de8fae20b317f4992729abc0e520bfba4c7606cd1e9eeb87418eebdec"
+        },
+        {
+          "path": "share/licenses/gcc/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/gcc/COPYING.LIB",
+          "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+        },
+        {
+          "path": "share/licenses/gcc/COPYING.RUNTIME",
+          "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+        },
+        {
+          "path": "share/licenses/gcc/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gcc/COPYING3.LIB",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/COPYING3.LIB",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/go/gofrontend/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        },
+        {
+          "path": "share/licenses/gcc/gcc/testsuite/gcc.dg/params/LICENSE",
+          "sha256": "4919cfb14a73cd64fcef67b107613970cf1659a09aa675dba31314f373bc7204"
+        },
+        {
+          "path": "share/licenses/gcc/include/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/gcc/include/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gcc/libffi/LICENSE",
+          "sha256": "0f4d7a0bfb83c37465d42dc305f124189196cc0cc2cc8d6f8461103682aebbc5"
+        },
+        {
+          "path": "share/licenses/gcc/libgo/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        },
+        {
+          "path": "share/licenses/gcc/libiberty/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "share/licenses/gcc/libquadmath/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "share/licenses/gcc/libsanitizer/LICENSE.TXT",
+          "sha256": "74c2b24539a53c34abddb559266d89cb653b0198cd2faf9c04763d3223db7f6d"
+        },
+        {
+          "path": "share/licenses/gcc/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+        },
+        {
+          "path": "share/licenses/gdb/bfd/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING.LIB",
+          "sha256": "56bdea73b6145ef6ac5259b3da390b981d840c24cb03b8e1cbc678de7ecfa18d"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING.LIBGLOSS",
+          "sha256": "fd3190e942375b5a15d5a3f34759361921cac05afb33f90b79d0cb132971676e"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING.NEWLIB",
+          "sha256": "19a3d496c944575951ca048e1fc0c974f030618586059732fa9def2281873f88"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/COPYING3.LIB",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/gdb/gas/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/gdb/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/include/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/gdb/include/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/libiberty/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "share/licenses/gdb/readline/readline/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/sim/arm/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/sim/ppc/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gdb/sim/ppc/COPYING.LIB",
+          "sha256": "94b03f1a60a7fd5007149530626a895a6ef5a8b9342abfd56860c5f3956f5d23"
+        },
+        {
+          "path": "share/licenses/gdb/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+        },
+        {
+          "path": "share/licenses/gmp/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/gmp/COPYING.LESSERv3",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/gmp/COPYINGv2",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+        },
+        {
+          "path": "share/licenses/gmp/COPYINGv3",
+          "sha256": "e6037104443f9a7829b2aa7c5370d0789a7bda3ca65a0b904cdc0c2e285d9195"
+        },
+        {
+          "path": "share/licenses/isl/LICENSE",
+          "sha256": "3a2c398103f6bca0f50a9a9465deca9230b370b0212af5fdf31ed88a36215c30"
+        },
+        {
+          "path": "share/licenses/mpc/COPYING.LESSER",
+          "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+        },
+        {
+          "path": "share/licenses/mpfr/COPYING",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        },
+        {
+          "path": "share/licenses/mpfr/COPYING.LESSER",
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+        },
+        {
+          "path": "share/licenses/ncurses/COPYING",
+          "sha256": "8d8caaec335cbd1da15d5e9c12cd559f6d0d5566273077cc6f651684092606b5"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING.LIB",
+          "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING.LIBGLOSS",
+          "sha256": "334f3446894be102933b75f3fea18690dd967c2e9c2782f24f4f944ec1ad7496"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING.NEWLIB",
+          "sha256": "dec5d419a7a4b27c064c8367a21e5d7b58aefc162719dc169bc4f82a88994859"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/newlib/COPYING3.LIB",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "path": "share/licenses/newlib/include/COPYING",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/newlib/include/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/newlib/newlib/libc/posix/COPYRIGHT",
+          "sha256": "b4f217294d6910b752eb4d85c1bf1540c475911efaf4b6f86227149d2bc69efe"
+        },
+        {
+          "path": "share/licenses/newlib/newlib/libc/sys/linux/linuxthreads/LICENSE",
+          "sha256": "68abe9bfe674135fff539fb4d49a9252fa443f4643dc1da665c07f7e50b490a0"
+        },
+        {
+          "path": "share/licenses/newlib/winsup/COPYING",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
+        {
+          "path": "share/licenses/newlib/winsup/COPYING.LIB",
+          "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+        },
+        {
+          "path": "share/licenses/newlib/winsup/cygwin/regex/COPYRIGHT",
+          "sha256": "b4f217294d6910b752eb4d85c1bf1540c475911efaf4b6f86227149d2bc69efe"
+        },
+        {
+          "path": "share/licenses/newlib/winsup/utils/COPYING.dumper",
+          "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+        },
+        {
+          "path": "share/licenses/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+        }
+      ],
+      "file_issues": [],
+      "files_listed": 1456,
+      "inventory_sha256": "4613a643ca24cd83b8279757f001102c7bf0ee9520a9debad3a1d00b5fd5e4a3",
+      "observed_bytes": 416518271,
+      "vulnerabilities": {
+        "status": "NOT_VERIFIED",
+        "reason": "No matching advisory ecosystem configured."
+      }
+    }
+  ],
+  "advisory_queries": 27,
+  "components_with_findings": 3,
+  "unverified_advisories": 5,
+  "missing_license_evidence": []
+}
