@@ -63,14 +63,39 @@ def contains(vertices, lat, lon):
 
 
 def validate(configuration):
-    if not isinstance(configuration, dict) or set(configuration) - {"polygon", "gpsd_device"}:
-        raise ValueError("GPS configuration supports polygon and gpsd_device.")
+    if not isinstance(configuration, dict) or set(configuration) - {"polygon", "gpsd_device", "map_lines"}:
+        raise ValueError("GPS configuration supports polygon, gpsd_device and map_lines.")
     if "polygon" in configuration:
         polygon(configuration["polygon"])
     if "gpsd_device" in configuration:
         device = configuration["gpsd_device"]
         if not isinstance(device, str) or not device.startswith("/dev/") or len(device) > 160 or not device.isprintable():
             raise ValueError("Choose a gpsd device path under /dev.")
+    lines = configuration.get("map_lines", [])
+    if (not isinstance(lines, list) or len(lines) > 32
+            or any(not isinstance(line, list) or len(line) < 2 for line in lines)
+            or sum(map(len, lines)) > 1024):
+        raise ValueError("An offline map supports up to 32 polylines and 1024 points in total.")
+    for line in lines:
+        for coordinate in line:
+            if not isinstance(coordinate, list) or len(coordinate) != 2:
+                raise ValueError("Each offline map point needs latitude and longitude.")
+            point(*coordinate)
+
+
+def circle_outline(centre, radius):
+    """Sample the same spherical small circle used by the fence predicate."""
+    lat, lon = map(math.radians, (centre["latitude"], centre["longitude"]))
+    angle = radius / 6371008.8
+    result = []
+    for degrees in range(0, 360, 5):
+        bearing = math.radians(degrees)
+        out_lat = math.asin(max(-1, min(1, math.sin(lat) * math.cos(angle)
+                                         + math.cos(lat) * math.sin(angle) * math.cos(bearing))))
+        out_lon = lon + math.atan2(math.sin(bearing) * math.sin(angle) * math.cos(lat),
+                                  math.cos(angle) - math.sin(lat) * math.sin(out_lat))
+        result.append([math.degrees(out_lat), longitude_near(math.degrees(out_lon), 0)])
+    return result
 
 
 def route_fence(route, vertices=None, circle=None):

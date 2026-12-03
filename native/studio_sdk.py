@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QObject, Property, QProcess, QSaveFile, QSettings, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QObject, Property, QProcess, QSaveFile, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
 
 
 class StudioBridge(QObject):
@@ -18,6 +19,7 @@ class StudioBridge(QObject):
     eventsReceived = Signal(str, 'QVariantList')
     resultsChanged = Signal()
     jobChanged = Signal()
+    packagesChanged = Signal()
     scenarioSaved = Signal(str, int)
     scenarioFinished = Signal()
     digitalSaved = Signal(str, int)
@@ -33,6 +35,7 @@ class StudioBridge(QObject):
         self._error = {}
         self._results = {}
         self._job = {}
+        self._packages = {}
         self._polling_job = False
         self._shown_result = None
         self._closed = False
@@ -81,6 +84,42 @@ class StudioBridge(QObject):
     @Property('QVariantMap', notify=jobChanged)
     def job(self):
         return self._job
+
+    @Property('QVariantMap', notify=packagesChanged)
+    def packages(self):
+        return self._packages
+
+    def _catalog(self, value):
+        self._packages = value
+        self.packagesChanged.emit()
+        self._clear_error()
+
+    @Slot()
+    def refreshPackages(self):
+        self._request('packageCatalog', {}, self._catalog, scoped=False)
+
+    @Slot(str)
+    def importPackageBundle(self, name):
+        self._request('packageImport', {'bundle': name}, self._catalog, scoped=False)
+
+    @Slot(str, str, str)
+    def changePackage(self, action, name, version):
+        self._request('packageChange', {'action': action, 'generation': self._packages.get('generation'),
+                                        'name': name or None, 'version': version or None},
+                      self._catalog, scoped=False)
+
+    @Slot(str, str, 'QVariantList', bool)
+    def packagePermission(self, name, digest, permissions, allow):
+        args = {'project_id': self._snapshot.get('id'), 'expected_revision': self._snapshot.get('revision'),
+                'name': name, 'digest': digest, 'permissions': permissions, 'allow': allow}
+        def accepted(_):
+            self._clear_error()
+            self._message_text('Extension permission granted.' if allow else 'Extension permission revoked.')
+        self._request('packagePermission', args, accepted)
+
+    @Slot(str, str)
+    def runExtension(self, name, digest):
+        self._analyze('packageExecute', name=name, digest=digest)
 
     @Property(str, notify=messageChanged)
     def status(self):
@@ -404,6 +443,37 @@ class StudioBridge(QObject):
     @Slot(str, 'QVariantMap')
     def executeTool(self, operation, arguments):
         self._analyze('tool', operation=operation, arguments=arguments)
+
+    @Slot(QUrl, str, int, int, result='QVariantMap')
+    def displayImage(self, url, background, width, height):
+        backdrop = QColor(background)
+        if not url.isLocalFile() or not backdrop.isValid() or not (1 <= width <= 64 and 1 <= height <= 64):
+            self._report({'code': 'invalid_image', 'message': 'Choose a local image and valid display dimensions.'})
+            return {}
+        reader = QImageReader(url.toLocalFile())
+        size = reader.size()
+        if not size.isValid() or size.isEmpty() or size.width() * size.height() > 16_000_000:
+            self._report({'code': 'invalid_image', 'message': 'Choose a supported image with at most 16 million pixels.'})
+            return {}
+        if size.width() > width or size.height() > height:
+            size.scale(QSize(width, height), Qt.AspectRatioMode.KeepAspectRatio)
+            reader.setScaledSize(QSize(max(1, size.width()), max(1, size.height())))
+        image = reader.read()
+        if image.isNull() or image.width() > width or image.height() > height:
+            self._report({'code': 'invalid_image', 'message': 'The image could not be decoded at display size.'})
+            return {}
+        flattened = QImage(image.size(), QImage.Format.Format_RGB32)
+        flattened.fill(backdrop)
+        painter = QPainter(flattened)
+        painter.drawImage(0, 0, image)
+        painter.end()
+        data = bytearray()
+        for y in range(flattened.height()):
+            for x in range(flattened.width()):
+                pixel = flattened.pixel(x, y)
+                rgb565 = ((pixel >> 8) & 0xF800) | ((pixel >> 5) & 0x07E0) | ((pixel >> 3) & 0x1F)
+                data.extend(rgb565.to_bytes(2, 'big'))
+        return {'format': 'rgb565', 'width': image.width(), 'height': image.height(), 'data': data.hex()}
 
     @Slot(QUrl, str, bool)
     def exportDigitalArtifact(self, url, field, view_waveform):

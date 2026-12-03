@@ -26,11 +26,11 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 | 20 | NOT IMPLEMENTED | GPS and Geospatial Studio |
 | 21 | NOT IMPLEMENTED | Communication and IoT Studio |
 | 22 | NOT IMPLEMENTED | Mechanical and Manufacturing Studio |
-| 23 | NOT IMPLEMENTED | Engineering Package Manager |
-| 24 | NOT IMPLEMENTED | Module and Scenario Marketplace |
+| 23 | IN_PROGRESS | Engineering Package Manager |
+| 24 | IN_PROGRESS | Module and Scenario Marketplace |
 | 25 | NOT IMPLEMENTED | Operating System Integration |
 | 26 | NOT IMPLEMENTED | Performance and Resource Management |
-| 27 | NOT IMPLEMENTED | Security and Reliability |
+| 27 | IN_PROGRESS | Security and Reliability |
 | 28 | NOT IMPLEMENTED | Mandatory Architecture Rules |
 | 29 | IN_PROGRESS | Implementation Order |
 | 30 | IN_PROGRESS | Mandatory Acceptance Tests |
@@ -236,3 +236,25 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 - [x] Added installed-tool simulation and raw VCD provenance, Yosys synthesis, and offline iCE40UP5K SG48 place-and-route and bitstream generation. Tool verification and artifacts are recorded in IMPLEMENTATION_STATUS.md.
 - [x] Native Studio deployment preflight checks the selected build through PEE. It records a blocked result bound to the exact project revision, target and bitstream SHA-256. A native Qt smoke run exercised the preflight with the actual Yosys/nextpnr/icepack output. Integrity, project scoping and exact revision invalidation passed.
 - [ ] **digital-logic-fpga — BLOCKED on physical deployment.** Resume with a verified electrical board profile, a uniquely identified compatible board and programmer, and an explicit on-device flash readback procedure. Verilator and GTKWave host execution remain unverified. FPGA and ARM64 physical acceptance remain **NOT_VERIFIED**. Commands and artifact paths are in the latest IMPLEMENTATION_STATUS.md checkpoint.
+
+- [x] Documented the iCEBreaker v1.0e candidate, onboard-only pin mapping and explicit serial-bound flash readback procedure in `docs/digital-logic.md`. Verified host IceStorm readback arguments and inventoried five connected Windows USB instances with no matching FPGA programmer.
+- [ ] **Deployment remains BLOCKED.** Verify the actual board revision, electrical setup and unique onboard programmer. Capture JEDEC identity and repeatable readback on that board before enabling a write path. Physical acceptance remains **NOT_VERIFIED**.
+
+## Display, GPS and IoT — 2026-12-03
+
+- [x] Reused the UPM/PEE LVGL generator, offline fence and local MQTT adapters. Added native layout controls, RGB565 import and button preview, GPS projection and offline linework, and a TLS provisioning check with broker-enforced authentication.
+- [x] All three named checks passed with the prepared host dependencies. The ESP32 LVGL build succeeded and the native Qt, GPS protocol fixture and real Mosquitto checks passed. Commands and source/artifact provenance are in IMPLEMENTATION_STATUS.md.
+- [ ] **display-gps-iot — IN_PROGRESS.** Complete device-side provisioning beyond verification of operator-provisioned host credentials, verify against the native Linux gpsd daemon, and verify display/GPS/IoT on hardware. Physical and ARM64 acceptance remain **NOT_VERIFIED**.
+
+## Engineering packages and security — 2026-12-03
+
+- [x] The native Module Store imports offline Ed25519 bundles, activates exact dependency closures, removes explicit installations and rolls back to the previous selection. Immutable versions retain signer identity, target compatibility and file hashes. Signed extensions have per-project permissions and revision-bound PEE results.
+- [x] Verified portable Core Engineering publication with the real bundled hardware locks. Executed a signed WebAssembly extension through PEE, checked its limited input and verified rejection of imports and fuel exhaustion. Verified 15 Debian ARM64 binary candidates against the signed Trixie index.
+- [x] Recorded host file, license and vulnerability evidence under `docs/evidence/engineering-packages-security/`. The five PlatformIO entries still need upstream vulnerability coverage.
+- [ ] **engineering-packages-security — IN_PROGRESS.** Publish the remaining target profile payloads and collect the installed ARM64 release inventory, advisory coverage and profile resource measurements. Physical acceptance remains **NOT_VERIFIED**. See the matching IMPLEMENTATION_STATUS.md checkpoint.
+
+## Engineering package media resumption ? 2026-12-03
+
+- [x] Resolved the combined Debian ARM64 recipes against the pinned signed release. Published a complete IoT Engineering offline edition with 93 real archives and verified its four signed volumes and exact dependency closure in an isolated publisher catalog.
+- [x] Added transactional multi-volume import, bounded export and verified file staging. Collected version-specific upstream advisory evidence for all five previously uncovered PlatformIO wrappers and reviewed the four host RECORD findings.
+- [ ] **engineering-packages-security ? IN_PROGRESS.** Finish the remaining target profile media, install and exercise it against the actual native release root, expand bundled-component advisory coverage and measure on the Pi. Physical acceptance is **NOT_VERIFIED**. The matching IMPLEMENTATION_STATUS.md checkpoint lists commands and artifacts.

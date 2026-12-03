@@ -43,7 +43,7 @@ def compile_widget(widget, token, screen, width, ids, profiles):
     parent = f"screens[{screen}]"
     source = widget.get("source")
     reading = f"readings[{ids.index(source)}]" if source is not None else ""
-    build, update = [], []
+    build, update, events = [], [], []
     create = {"text": "label", "metric": "label", "bitmap": "image", "line": "line",
               "rect": "obj", "bar": "bar", "chart": "chart", "indicator": "obj", "button": "button"}[kind]
     build.append(f"{obj} = lv_{create}_create({parent});")
@@ -113,7 +113,7 @@ def compile_widget(widget, token, screen, width, ids, profiles):
             build.extend([style(obj, "bg_color", colour), f"lv_obj_t *{label} = lv_label_create({obj});",
                           f"lv_label_set_text({label}, {text}); lv_obj_center({label});",
                           f"lv_obj_add_event_cb({obj}, [](lv_event_t *) {{ localScreen = {widget['target']}; }}, LV_EVENT_CLICKED, nullptr);"])
-            update.extend([f"const bool pressed{suffix} = isfinite({reading}) && {reading} >= 1;",
+            events.extend([f"const bool pressed{suffix} = isfinite({reading}) && {reading} >= 1;",
                            f"if (screen == {screen} && pressed{suffix} && !held{suffix}) "
                            f"lv_obj_send_event({obj}, LV_EVENT_CLICKED, nullptr);",
                            f"held{suffix} = pressed{suffix};"])
@@ -123,23 +123,24 @@ def compile_widget(widget, token, screen, width, ids, profiles):
         declarations.append(f"lv_chart_series_t *{series};")
     if kind == "button":
         declarations.append(f"bool held{suffix};")
-    return declarations, build, update
+    return declarations, build, update, events
 
 
 def compile_panel(module, driver, design, panel, ids, profiles):
     width, height = resolution(design, *panel)
     namespace = f"lvgl_{driver}"
-    declarations, build, update = [], [], []
+    declarations, build, update, events = [], [], [], []
     for index, screen in enumerate(design["screens"]):
         build.extend([f"screens[{index}] = lv_obj_create(nullptr);",
                       style(f"screens[{index}]", "bg_color", hex_color(screen["background"])),
                       f"lv_obj_remove_flag(screens[{index}], LV_OBJ_FLAG_SCROLLABLE);"])
         for number, widget in enumerate(screen["widgets"]):
-            declared, created, sampled = compile_widget({**widget, "_background": screen["background"]},
-                                                         f"{index}_{number}", index, width, ids, profiles)
+            declared, created, sampled, bound_events = compile_widget(
+                {**widget, "_background": screen["background"]}, f"{index}_{number}", index, width, ids, profiles)
             declarations.extend(declared)
             build.extend(created)
             update.extend(sampled)
+            events.extend(bound_events)
     if design.get("theme") == "flat":
         theme = "lv_display_set_theme(panel, nullptr);"
     else:
@@ -205,6 +206,7 @@ void update_{driver}() {{
         lv_obj_invalidate(lv_display_get_screen_active(panel));
     }}
     if (screens[screen] != lv_display_get_screen_active(panel)) lv_screen_load(screens[screen]);
+    {chr(10).join(events)}
     if (uint32_t(now - sampledAt) >= 250) {{
         sampledAt = now;
         {chr(10).join(update)}

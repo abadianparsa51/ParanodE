@@ -18,6 +18,11 @@ ColumnLayout {
                 credential: "", publish: [], subscribe: []}, null, 2)
         }
         StudioButton { text: "Check connection"; onClicked: bridge.executeTool("mqtt-status", {}) }
+        StudioButton {
+            text: "Verify provisioning"
+            enabled: studio.config.tls === true && !!studio.config.credential
+            onClicked: bridge.executeTool("mqtt-provision", {})
+        }
         StudioButton { text: "Refresh outbox"; onClicked: bridge.executeTool("mqtt-outbox", {}) }
     }
     RowLayout {

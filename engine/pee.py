@@ -328,6 +328,9 @@ class EngineeringEngine:
         elif operation == 'mqtt-status':
             self.fields(arguments, set())
             result = mqtt_local.exchange(config, 'status')
+        elif operation == 'mqtt-provision':
+            self.fields(arguments, set())
+            result = mqtt_local.provision(config)
         else:
             raise ValueError('Unsupported MQTT operation.')
         return {'scope': operation, **result}
@@ -342,14 +345,17 @@ class EngineeringEngine:
                       'longitude': settings.get('geofenceLongitude', 0) / 1e6}
             radius = settings.get('geofenceRadius', self.modules['neo-6m']['settings']['geofenceRadius']['default'])
             circle = centre, radius
-        topology = f"gpsd:{snapshot.id}:{core.digest(config)}"
+        # Cartography is presentation data. Changing it must retain receiver history.
+        receiver = config.get('gpsd_device')
+        acquisition = {key: config[key] for key in ('gpsd_device', 'polygon') if key in config}
+        topology = f"gpsd:{snapshot.id}:{core.digest(acquisition)}"
         if operation == 'gps-live':
             self.fields(arguments, set())
-            source, fix = gpsd.read(config.get('gpsd_device'))
+            source, fix = gpsd.read(receiver)
             return {'scope': operation, 'source': source, 'observation': fix}
         if operation == 'gps-record':
             self.fields(arguments, set())
-            source, fix = gpsd.read(config.get('gpsd_device'))
+            source, fix = gpsd.read(receiver)
             if not self.db.in_transaction:
                 self.db.execute('BEGIN IMMEDIATE')
             current = self.projects.get(snapshot.id)
@@ -359,7 +365,11 @@ class EngineeringEngine:
                 'SELECT document FROM gps_observations WHERE topology=? AND device_id=? ORDER BY sequence DESC LIMIT 1',
                 (topology, source)).fetchone()
             if not (duplicate and fix['receiver_time'] and json.loads(duplicate[0]).get('receiver_time') == fix['receiver_time']):
-                gps.record(self.db, {'id': source, 'topology': topology, 'revision': snapshot.semantic_hash}, fix)
+                # Legacy rows retain their source revision. New captures carry a
+                # separate acquisition identity so map edits do not split routes.
+                stream = core.digest({'acquisition': acquisition, 'settings': settings})
+                gps.record(self.db, {'id': source, 'topology': topology, 'revision': snapshot.semantic_hash},
+                           {**fix, 'source_revision': snapshot.revision, 'acquisition_revision': stream})
             return {'scope': operation, 'source': source, 'observation': fix}
         if operation == 'gps-replay':
             self.fields(arguments, {'source'})
@@ -371,7 +381,8 @@ class EngineeringEngine:
                 raise ValueError('Choose firmware or gpsd route history.')
             rows = list(reversed(gps.history(self.db, topology)[:240]))
             route = geospatial.route_fence(gps.replay(rows, settings), vertices, circle)
-            return {'scope': operation, 'source': arguments['source'], **route}
+            outline = config.get('polygon') or (geospatial.circle_outline(*circle) if circle else [])
+            return {'scope': operation, 'source': arguments['source'], 'fence_outline': outline, **route}
         if operation == 'gps-fence-test':
             self.fields(arguments, {'points'})
             if not isinstance(arguments['points'], list) or not 1 <= len(arguments['points']) <= 240:
@@ -382,7 +393,9 @@ class EngineeringEngine:
                     raise ValueError('Each simulated point needs latitude and longitude.')
                 lat, lon = geospatial.point(*pair)
                 frames.append({'latitude': lat, 'longitude': lon, 'segment': 0, 'elapsed': index * 1000})
-            return {'scope': operation, 'mode': 'simulated', 'duration_ms': (len(frames) - 1) * 1000,
+            outline = config.get('polygon') or (geospatial.circle_outline(*circle) if circle else [])
+            return {'scope': operation, 'mode': 'simulated', 'fence_outline': outline,
+                    'duration_ms': (len(frames) - 1) * 1000,
                     **geospatial.route_fence({'frames': frames}, vertices, circle)}
         if operation in ('gps-geodesic', 'gps-project'):
             self.fields(arguments, {'latitude', 'longitude'} | ({'epsg'} if operation == 'gps-project'
@@ -402,7 +415,7 @@ class EngineeringEngine:
             raise ValueError('Engineering result does not identify a real source revision.')
         if current.semantic_hash != semantic_hash:
             raise core.Conflict('Engineering inputs changed while the operation ran; result is stale.')
-        if not isinstance(kind, str) or kind not in ('validation','simulation','firmware','build','deployment','diagnostics','pcb','electrical','digital','gps','communication'):
+        if not isinstance(kind, str) or kind not in ('validation','simulation','firmware','build','deployment','diagnostics','pcb','electrical','digital','gps','communication','extension'):
             raise ValueError('Unsupported engineering result kind.')
         identifier_result = uuid.uuid4().hex
         self.db.execute('INSERT INTO engineering_results VALUES(?,?,?,?,?,?,?)',

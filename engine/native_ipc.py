@@ -31,6 +31,9 @@ class NativeSession:
   method,args=request['method'],request['params']
   with storage.database(self.data) as db:
    engine=pee.EngineeringEngine(db,validate,reconnect,BOARDS,MODULES)
+   if method in ('packageCatalog','packageImport','packageChange','packagePermission','packageExecute'):
+    from . import package_manager
+    return package_manager.native(self.data,engine,method,args)
    if method in ('toolCapabilities','jobStatus') and set(args)=={'project_id'}:
     snapshot=engine.projects.get(args['project_id'])
     if method=='toolCapabilities':return tool_capabilities(snapshot.model['hardware']['board'])

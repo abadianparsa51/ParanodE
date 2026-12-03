@@ -106,7 +106,8 @@ def replay(records, settings=None):
         if valid:
             contiguous = (previous is not None and 0 < row["at"] - previous["at"] < 3000
                           and row.get("device_id") == previous.get("device_id")
-                          and row.get("revision") == previous.get("revision"))
+                          and row.get("acquisition_revision", row.get("revision"))
+                          == previous.get("acquisition_revision", previous.get("revision")))
             if not contiguous:
                 segment += 1
             else:

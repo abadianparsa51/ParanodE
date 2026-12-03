@@ -12,6 +12,22 @@ class Unavailable(RuntimeError):
     """The broker did not complete the requested operation."""
 
 
+class AuthenticationRejected(Unavailable):
+    """The broker explicitly rejected the connection's authentication."""
+
+
+class ClosingSSLSocket(ssl.SSLSocket):
+    def do_handshake(self, block=False):
+        try:
+            return super().do_handshake(block)
+        except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
+            raise
+        except OSError:
+            # Paho has not attached this socket to the client during handshake.
+            self.close()
+            raise
+
+
 def topic(value):
     if (not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", value)
             or len(value) > 160):
@@ -43,7 +59,7 @@ def validate(config):
             raise ValueError("MQTT topics must be unique within each direction.")
 
 
-def exchange(config, operation, *, name=None, payload=None, timeout=3.0):
+def exchange(config, operation, *, name=None, payload=None, timeout=3.0, use_credentials=True):
     try:
         import paho.mqtt.client as mqtt
     except ImportError as error:
@@ -52,7 +68,7 @@ def exchange(config, operation, *, name=None, payload=None, timeout=3.0):
     prefix = f"PAOS_MQTT_{alias}_" if alias else "PAOS_MQTT_"
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5)
     client.connect_timeout = timeout
-    if alias:
+    if alias and use_credentials:
         username, password = os.environ.get(prefix + "USERNAME"), os.environ.get(prefix + "PASSWORD")
         if not username or not password:
             raise ValueError("The selected MQTT credential alias has not been provisioned on this host.")
@@ -61,6 +77,7 @@ def exchange(config, operation, *, name=None, payload=None, timeout=3.0):
         try:
             context = ssl.create_default_context(cafile=os.environ.get(prefix + "CA_FILE"))
             context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.sslsocket_class = ClosingSSLSocket
             client.tls_set_context(context)
         except (OSError, ssl.SSLError) as error:
             raise ValueError("The configured broker trust store cannot be loaded.") from error
@@ -68,9 +85,10 @@ def exchange(config, operation, *, name=None, payload=None, timeout=3.0):
 
     def connected(conn, userdata, flags, reason, properties):
         if reason.is_failure:
-            outcome.update(error="The broker rejected the connection.")
+            outcome.update(error="The broker rejected the connection.",
+                           authentication_rejected=reason.value in (134, 135))
         elif operation == "status":
-            outcome.update(state="connected", tls=config["tls"], authenticated=bool(alias))
+            outcome.update(state="connected", tls=config["tls"], authenticated=bool(alias and use_credentials))
         elif operation == "publish":
             conn.publish(name, payload, qos=1)
         else:
@@ -110,10 +128,32 @@ def exchange(config, operation, *, name=None, payload=None, timeout=3.0):
     except (OSError, mqtt.WebsocketConnectionError) as error:
         raise Unavailable("The local MQTT connection failed or TLS verification was rejected.") from error
     finally:
-        client.disconnect()
+        try:
+            client.disconnect()
+        finally:
+            active = client.socket()
+            if active is not None:
+                active.close()
+    if outcome.get("authentication_rejected"):
+        raise AuthenticationRejected(outcome["error"])
     if "error" in outcome or not outcome:
         raise Unavailable(outcome.get("error", "The local broker did not acknowledge the operation before timeout."))
     return outcome
+
+
+def provision(config):
+    """Verify a host-provisioned MQTT identity and return only public client settings."""
+    if not config["tls"] or not config["credential"]:
+        raise ValueError("Provisioning requires a TLS broker and a host credential alias.")
+    status = exchange(config, "status")
+    try:
+        exchange(config, "status", use_credentials=False)
+    except AuthenticationRejected:
+        pass
+    else:
+        raise ValueError("The TLS broker accepts anonymous connections on this listener.")
+    return {**status, "state": "verified",
+            "profile": {**config, "protocol": "MQTT 5.0", "qos": 1}}
 
 
 def migrate(db):
