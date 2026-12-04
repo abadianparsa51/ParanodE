@@ -3,6 +3,7 @@ import QtQuick
 Rectangle {
     id: control
     property string text: ""
+    property color textColor: "white"
     property bool flat: false
     property bool outlined: false
     property bool active: false
@@ -22,7 +23,7 @@ Rectangle {
         text: control.text
         width: Math.min(implicitWidth, control.width - 6)
         elide: Text.ElideRight
-        color: control.active || hover.containsMouse ? Design.accent : "white"
+        color: control.active || hover.containsMouse ? Design.accent : control.textColor
         font.family: Design.fontFamily
         font.pixelSize: control.outlined ? 16 : 12
     }

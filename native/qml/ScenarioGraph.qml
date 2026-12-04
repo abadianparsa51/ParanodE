@@ -5,7 +5,7 @@ Rectangle {
     required property var editor
     readonly property var blocks: editor.graphBlocks
     property var offsets: ({})
-    color: "#0c0e09"
+    color: "#0b0e09"
     clip: true
     onBlocksChanged: links.requestPaint()
     onOffsetsChanged: links.requestPaint()
@@ -24,17 +24,19 @@ Rectangle {
         return Qt.point(origin[0]*Math.max(0,width-165), origin[1]*Math.max(0,height-125))
     }
 
+    DotGrid {
+        anchors.fill: parent
+        color: graph.color
+        dotColor: "#303829"
+        spacing: 20
+    }
+
     Canvas {
         id: links
         anchors.fill: parent
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
-            ctx.fillStyle = "#2f312b"
-            for (let x = 9; x < width; x += 20)
-                for (let y = 9; y < height; y += 20)
-                    ctx.fillRect(x,y,2,2)
-
             const chains = [
                 ["TIMER","WHERE",20,130], ["TIMER","THEN",20,130],
                 ["EVENT","WHERE",150,20], ["WHERE","THEN",150,20],

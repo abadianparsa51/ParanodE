@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 
 Item {
@@ -143,15 +143,15 @@ Item {
             }
             Flow {
                 width: parent.width; spacing: 6
-                ComboBox {
+                StudioSelect {
                     id: operation
                     model: ["Truth table", "Evaluate model", "Generate HDL", "Simulate HDL", "Synthesize", "Build FPGA bitstream"]
                 }
-                ComboBox {
+                StudioSelect {
                     id: backend; visible: operation.currentIndex === 3
                     model: ["icarus", "verilator", "ghdl"]
                 }
-                ComboBox {
+                StudioSelect {
                     id: language
                     visible: operation.currentIndex === 2 || operation.currentIndex === 3
                     model: operation.currentIndex === 2 ? ["verilog", "systemverilog", "vhdl"]
@@ -245,7 +245,7 @@ Item {
                 text: visible ? editor.deployment.evidence.reason : ""
                 color: Design.muted
             }
-            ComboBox {
+            StudioSelect {
                 id: waveformSignal
                 visible: !!editor.waveform
                 model: editor.waveform ? Object.keys(editor.waveform.signals) : []

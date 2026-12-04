@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 Item {
@@ -509,6 +509,7 @@ Item {
                     }
                     StudioButton {
                         text:(sensorControls.visible ? "▾" : "▸") + " Sensor controls"
+                        textColor:Design.accent
                         flat:true; onClicked:sensorControls.visible=!sensorControls.visible
                     }
                     ColumnLayout {

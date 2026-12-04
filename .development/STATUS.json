@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "handoff": "HANDOFF.md",
+  "controller_state": "../.work/development/state.json",
+  "acceptance": "ACCEPTANCE.md"
+}

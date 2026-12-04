@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
@@ -86,15 +86,16 @@ RowLayout {
 
     Component.onCompleted: readDraft()
     ColumnLayout {
-        Layout.preferredWidth: 143
+        Layout.preferredWidth: Math.min(210, studio.width * 0.28)
+        Layout.fillWidth: false
         Layout.fillHeight: true
-        ComboBox {
+        StudioSelect {
             id: panels
             Layout.fillWidth: true
             model: (bridge.snapshot.model?.hardware?.components || []).map(part => part.profile)
                 .filter(name => name === "st7735r-adafruit-358" || name === "ssd1306-adafruit-326")
         }
-        ComboBox {
+        StudioSelect {
             id: screens
             objectName: "displayScreen"
             Layout.fillWidth: true
@@ -108,7 +109,7 @@ RowLayout {
             enabled: studio.validDraft && studio.module !== "" && (studio.design.screens?.length || 0) < 4
             onClicked: studio.createDesign()
         }
-        ComboBox { id: kind; objectName: "displayWidgetType"; Layout.fillWidth: true; model: studio.widgetTypes }
+        StudioSelect { id: kind; objectName: "displayWidgetType"; Layout.fillWidth: true; model: studio.widgetTypes }
         StudioButton {
             objectName: "displayAddWidget"
             text: "Add widget"
@@ -142,6 +143,7 @@ RowLayout {
     ColumnLayout {
         id: canvasColumn
         Layout.fillWidth: true
+        Layout.maximumWidth: Infinity
         Layout.fillHeight: true
         Item { Layout.fillHeight: true }
         Rectangle {
@@ -290,9 +292,10 @@ RowLayout {
         Item { Layout.fillHeight: true }
     }
     ColumnLayout {
-        Layout.preferredWidth: 235
+        Layout.preferredWidth: Math.min(210, studio.width * 0.28)
+        Layout.fillWidth: false
         Layout.fillHeight: true
-        ComboBox {
+        StudioSelect {
             Layout.fillWidth: true
             model: ["builtin", "lvgl"]
             enabled: studio.validDraft && screens.currentIndex >= 0
@@ -319,7 +322,7 @@ RowLayout {
                     document[studio.module].resolution = [studio.resolution[0], Number(text)]
                 })
             }
-            ComboBox {
+            StudioSelect {
                 Layout.fillWidth: true; model: ["default", "flat"]
                 currentIndex: studio.design.theme === "flat" ? 1 : 0
                 onActivated: studio.editDesign(document => { document[studio.module].theme = currentText })
@@ -349,14 +352,14 @@ RowLayout {
                 validator: RegularExpressionValidator { regularExpression: /#[\da-fA-F]{6}/ }
                 onEditingFinished: if (acceptableInput) studio.editWidget(studio.selected, {color: text})
             }
-            ComboBox {
+            StudioSelect {
                 Layout.fillWidth: true; model: ["standard", "compact", "bold"]
                 visible: ["text", "metric"].includes(studio.selectedWidget?.type)
                 currentIndex: model.indexOf(studio.selectedWidget?.font || "standard")
                 onActivated: studio.editWidget(studio.selected, {font: currentText})
             }
         }
-        ComboBox {
+        StudioSelect {
             Layout.fillWidth: true
             visible: !!studio.selectedWidget?.source && !studio.preview
             model: studio.channels.filter(channel => studio.selectedWidget?.type !== "button"
@@ -365,7 +368,7 @@ RowLayout {
             currentIndex: indexOfValue(studio.selectedWidget?.source || "")
             onActivated: studio.editWidget(studio.selected, {source: currentValue})
         }
-        ComboBox {
+        StudioSelect {
             Layout.fillWidth: true
             visible: studio.selectedWidget?.type === "button" && !studio.preview
             model: studio.design.screens || []

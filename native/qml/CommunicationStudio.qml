@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -26,7 +26,7 @@ ColumnLayout {
         StudioButton { text: "Refresh outbox"; onClicked: bridge.executeTool("mqtt-outbox", {}) }
     }
     RowLayout {
-        ComboBox { id: outbound; model: studio.config.publish || []; Layout.fillWidth: true }
+        StudioSelect { id: outbound; model: studio.config.publish || []; Layout.fillWidth: true }
         TextField { id: payload; placeholderText: "Message"; Layout.fillWidth: true }
         StudioButton {
             text: "Queue"
@@ -35,7 +35,7 @@ ColumnLayout {
         }
     }
     RowLayout {
-        ComboBox { id: inbound; model: studio.config.subscribe || []; Layout.fillWidth: true }
+        StudioSelect { id: inbound; model: studio.config.subscribe || []; Layout.fillWidth: true }
         StudioButton {
             text: "Receive"
             enabled: inbound.currentIndex >= 0

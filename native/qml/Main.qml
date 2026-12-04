@@ -1,8 +1,21 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 Window {
  id: desktop;width:1440;height:900;visible:true;color:Design.background;title:"ParanodE OS — ICSCO · PEE"
+ palette.window:Design.panel
+ palette.windowText:"white"
+ palette.base:"#1a1e17"
+ palette.text:"white"
+ palette.button:"#1a1e17"
+ palette.buttonText:"white"
+ palette.mid:Design.border
+ palette.midlight:"#363e2e"
+ palette.dark:Design.muted
+ palette.light:"#273719"
+ palette.highlight:Design.accent
+ palette.highlightedText:Design.background
+ palette.placeholderText:Design.muted
  property int stackOrder: 10
  property string workspaceProject: ""
  property var canonicalPositions: ({})
@@ -329,23 +342,45 @@ Window {
  }
  Rectangle {
   id:footer
-  height:44; anchors.bottom:parent.bottom; width:parent.width; color:"#0e100c"
-  Rectangle { width:parent.width; height:1; color:"#20241b" }
-  Row {
-   x:14; anchors.verticalCenter:parent.verticalCenter; spacing:5
-   StudioButton { objectName:"workspaceLauncher"; text:"◩  Launcher"; active:launcher.visible; onClicked:launcher.visible=!launcher.visible }
-   StudioButton { objectName:"openDisplay"; text:"Display Designer"; active:desktop.foreground===displayStudio; onClicked:desktop.openWindow(displayStudio) }
-   StudioButton { objectName:"openGps"; text:"GPS Studio"; active:desktop.foreground===gpsStudio; onClicked:desktop.openWindow(gpsStudio) }
-   StudioButton { objectName:"openCommunication"; text:"IoT"; active:desktop.foreground===communication; onClicked:desktop.openWindow(communication) }
-   StudioButton { objectName:"openCircuit"; text:"Wiring Studio"; active:desktop.foreground===circuit; onClicked:desktop.openWindow(circuit) }
-   StudioButton { text:"Scenario Studio"; active:desktop.foreground===scenario; onClicked:desktop.openWindow(scenario) }
-   StudioButton { text:"Board Manager"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
-   StudioButton { objectName:"openModuleStore"; text:"Module Store"; active:desktop.foreground===moduleStore; onClicked:desktop.openWindow(moduleStore) }
-   StudioButton { objectName:"openProject"; text:"Project model"; onClicked:desktop.openWindow(project) }
-   StudioButton { objectName:"openEngineering"; text:"Engineering"; onClicked:desktop.openWindow(engineering) }
-   StudioButton { objectName:"openSimulation"; text:"Simulation"; onClicked:desktop.openWindow(simulation) }
+  height:44; anchors.bottom:parent.bottom; width:parent.width; color:"#10130e"
+  Rectangle { width:parent.width; height:1; color:Design.border }
+  Flickable {
+   id:taskStrip
+   objectName:"workspaceTaskStrip"
+   anchors { left:parent.left; right:sessionLabel.left; top:parent.top; bottom:parent.bottom; leftMargin:14; rightMargin:12 }
+   contentWidth:tasks.width
+   contentHeight:height
+   clip:true
+   flickableDirection:Flickable.HorizontalFlick
+   boundsBehavior:Flickable.StopAtBounds
+   ScrollBar.horizontal:ScrollBar { policy:ScrollBar.AsNeeded }
+   Connections {
+    target:desktop
+    function onActiveFocusItemChanged() {
+     const focused=desktop.activeFocusItem
+     if (!focused || focused.parent!==tasks) return
+     if (focused.x<taskStrip.contentX) taskStrip.contentX=focused.x
+     else if (focused.x+focused.width>taskStrip.contentX+taskStrip.width)
+      taskStrip.contentX=focused.x+focused.width-taskStrip.width
+    }
+   }
+   Row {
+    id:tasks
+    anchors.verticalCenter:parent.verticalCenter; spacing:5
+    StudioButton { objectName:"workspaceLauncher"; text:"◩  Launcher"; active:launcher.visible; onClicked:launcher.visible=!launcher.visible }
+    StudioButton { objectName:"openDisplay"; text:"Display Designer"; active:desktop.foreground===displayStudio; onClicked:desktop.openWindow(displayStudio) }
+    StudioButton { objectName:"openGps"; text:"GPS Studio"; active:desktop.foreground===gpsStudio; onClicked:desktop.openWindow(gpsStudio) }
+    StudioButton { objectName:"openCircuit"; text:"Wiring Studio"; active:desktop.foreground===circuit; onClicked:desktop.openWindow(circuit) }
+    StudioButton { text:"Scenario Studio"; active:desktop.foreground===scenario; onClicked:desktop.openWindow(scenario) }
+    StudioButton { text:"Board Manager"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
+    StudioButton { objectName:"openModuleStore"; text:"Module Store"; active:desktop.foreground===moduleStore; onClicked:desktop.openWindow(moduleStore) }
+    StudioButton { objectName:"openCommunication"; text:"IoT"; active:desktop.foreground===communication; onClicked:desktop.openWindow(communication) }
+    StudioButton { objectName:"openProject"; text:"Project model"; onClicked:desktop.openWindow(project) }
+    StudioButton { objectName:"openEngineering"; text:"Engineering"; onClicked:desktop.openWindow(engineering) }
+    StudioButton { objectName:"openSimulation"; text:"Simulation"; onClicked:desktop.openWindow(simulation) }
+   }
   }
-  Text { anchors.right:parent.right; anchors.rightMargin:16; anchors.verticalCenter:parent.verticalCenter; text:"◉ Local session"; color:Design.muted; font.pixelSize:10 }
+  Text { id:sessionLabel; anchors.right:parent.right; anchors.rightMargin:16; anchors.verticalCenter:parent.verticalCenter; text:"◉ Local session"; color:Design.muted; font.pixelSize:10 }
  }
  Dialog {
   id:studioDraftDialog

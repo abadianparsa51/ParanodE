@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -32,7 +32,7 @@ ColumnLayout {
     RowLayout {
         StudioButton { text: "Read GPS"; onClicked: bridge.executeTool("gps-live", {}) }
         StudioButton { text: "Record fix"; onClicked: bridge.executeTool("gps-record", {}) }
-        ComboBox { id: source; model: ["gpsd", "firmware"] }
+        StudioSelect { id: source; model: ["gpsd", "firmware"] }
         StudioButton { text: "Load route"; onClicked: bridge.executeTool("gps-replay", {source: source.currentText}) }
     }
     RowLayout {

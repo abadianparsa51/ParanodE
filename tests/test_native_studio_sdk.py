@@ -49,6 +49,12 @@ class NativeStudioSDKTests(unittest.TestCase):
         self.assertTrue(engine.rootObjects(), 'Native QML failed to load')
         window = engine.rootObjects()[0]
         self.assertIsInstance(window, QQuickWindow)
+        for _ in range(250):
+            if window.isExposed() and window.property('workspaceProject') == self.bridge.snapshot.get('id'):
+                break
+            QTest.qWait(20)
+        else:
+            self.fail(f'Workspace did not expose the active project. SDK: {self.bridge.status[:220]}')
 
         def cleanup():
             window.close()
@@ -99,6 +105,22 @@ class NativeStudioSDKTests(unittest.TestCase):
         simulation = self.bridge.results['simulation']
         self.assertEqual(simulation['revision'], 2)
         self.assertTrue(any(row['outputs'].get('led') == 1 for row in simulation['evidence']['trace']))
+
+    def test_keyboard_focus_reveals_studio_on_narrow_desktop(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        window, item, _ = self.open_desktop()
+        window.setWidth(640)
+        button = item('openSimulation')
+        strip = item('workspaceTaskStrip')
+        self.wait(lambda: button.x() > strip.width())
+        button.forceActiveFocus(Qt.TabFocusReason)
+        self.wait(lambda: strip.property('contentX') > 0)
+        self.assertLessEqual(button.x() + button.width(), strip.property('contentX') + strip.width() + 1)
+        QTest.keyClick(window, Qt.Key_Return)
+        self.wait(lambda: window.property('foreground') is not None
+                  and window.property('foreground').property('studioId') == 'simulation')
 
     def test_qml_studios_sync_and_keep_local_edits(self):
         from PySide6.QtCore import QPoint, QPointF, Qt

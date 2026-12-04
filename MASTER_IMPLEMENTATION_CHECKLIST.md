@@ -258,3 +258,8 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 - [x] Resolved the combined Debian ARM64 recipes against the pinned signed release. Published a complete IoT Engineering offline edition with 93 real archives and verified its four signed volumes and exact dependency closure in an isolated publisher catalog.
 - [x] Added transactional multi-volume import, bounded export and verified file staging. Collected version-specific upstream advisory evidence for all five previously uncovered PlatformIO wrappers and reviewed the four host RECORD findings.
 - [ ] **engineering-packages-security ? IN_PROGRESS.** Finish the remaining target profile media, install and exercise it against the actual native release root, expand bundled-component advisory coverage and measure on the Pi. Physical acceptance is **NOT_VERIFIED**. The matching IMPLEMENTATION_STATUS.md checkpoint lists commands and artifacts.
+
+## macOS recovery checkpoint — 2026-12-04
+
+- Python 3.12 setup, Web/Cocoa launch and owned stop, controller recovery tests, native Qt interactions, IPC and package regressions passed on the host. See the [recovery handoff](.development/HANDOFF.md) for commands, evidence paths and scope.
+- `recover-baseline` remains blocked on real KiCad. Scenario visual acceptance remains open at 5.34% against 5%. ARM64 target and physical hardware acceptance remain `NOT_VERIFIED`.
