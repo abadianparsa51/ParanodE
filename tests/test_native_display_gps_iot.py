@@ -173,7 +173,7 @@ class MQTTProvisioningTests(unittest.TestCase):
                 "-out", str(crt), "-days", "1", "-subj", "/CN=localhost",
                 "-addext", "subjectAltName=IP:127.0.0.1")
         password = secrets.token_hex(16)
-        tool = binary.with_name("mosquitto_passwd.exe" if os.name == "nt" else "mosquitto_passwd")
+        tool = bench.password_tool(binary)
         subprocess.run([str(tool), "-b", "-c", str(passwd), "fixture", password],
                        check=True, capture_output=True, timeout=5)
         auth = f"certfile {crt.as_posix()}\nkeyfile {key.as_posix()}\n"

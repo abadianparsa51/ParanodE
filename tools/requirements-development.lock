@@ -12,6 +12,7 @@ h11==0.16.0
 idna==3.21
 marshmallow==3.26.2
 packaging==26.4
+paho-mqtt==2.1.0
 platformio==6.1.18
 pyelftools==0.33
 pyserial==3.5

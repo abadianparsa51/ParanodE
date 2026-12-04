@@ -133,14 +133,16 @@ def doctor():
 
     check("Python environment", require_python)
     check("Python packages", lambda: run([str(PYTHON), "-m", "pip", "check"]))
-    check("Qt, serial, PlatformIO and WASM imports",
+    check("Qt, serial, PlatformIO, MQTT and WASM imports",
           lambda: run([str(PYTHON), "-c",
-                       "import PySide6.QtQuick, serial, platformio, wasmtime"]))
+                       "import PySide6.QtQuick, serial, platformio, paho.mqtt.client, wasmtime"]))
     check("Python and Node architecture", check_architecture)
     for name in ("npm", "git", "codex"):
         check(name, lambda name=name: tool(name))
-    for name, key in (("ngspice", "PARANODE_NGSPICE"), ("kicad-cli", "PARANODE_KICAD")):
-        check(name, lambda name=name, key=key: tool(name, controller.environment().get(key)))
+    environment = controller.environment()
+    for name, key in (("ngspice", "PARANODE_NGSPICE"), ("kicad-cli", "PARANODE_KICAD"),
+                      ("mosquitto", "PAOS_TEST_MOSQUITTO")):
+        check(name, lambda name=name, key=key: tool(name, environment.get(key)))
     check("Web build", check_web_build)
     check("Web port", check_port)
     return int(bool(failures))

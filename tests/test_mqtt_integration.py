@@ -52,6 +52,14 @@ class MQTTTests(unittest.TestCase):
             self.skipTest("A local Mosquitto binary is unavailable.")
         return Path(binary)
 
+    def password_tool(self, broker):
+        name = "mosquitto_passwd.exe" if os.name == "nt" else "mosquitto_passwd"
+        resolved = broker.resolve()
+        for candidate in (resolved.with_name(name), resolved.parent.parent / "bin" / name):
+            if candidate.is_file():
+                return candidate
+        raise FileNotFoundError(f"{name} was not found in the broker installation at {resolved}")
+
     def start_broker(self, binary, config, directives):
         filename = self.root / "mosquitto.conf"
         filename.write_text(f"listener {config['port']} 127.0.0.1\n" + directives, encoding="utf-8")
@@ -66,7 +74,8 @@ class MQTTTests(unittest.TestCase):
             proc.wait(timeout=5)
 
         self.addCleanup(stop)
-        for _ in range(60):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
             if proc.poll() is not None:
                 log.seek(0)
                 self.fail(log.read())
@@ -75,7 +84,8 @@ class MQTTTests(unittest.TestCase):
                     return
             except OSError:
                 time.sleep(0.05)
-        self.fail("Mosquitto did not start.")
+        log.seek(0)
+        self.fail(f"Mosquitto did not start within 10 seconds.\n{log.read()}")
 
     def test_project_configuration_rejects_plaintext_and_unscoped_topics(self):
         config = self.broker_config()
@@ -131,8 +141,7 @@ class MQTTTests(unittest.TestCase):
                 "-out", str(crt), "-days", "1", "-subj", "/CN=localhost",
                 "-addext", "subjectAltName=IP:127.0.0.1")
         password = secrets.token_hex(16)
-        binary_name = "mosquitto_passwd.exe" if os.name == "nt" else "mosquitto_passwd"
-        password_tool = binary.with_name(binary_name)
+        password_tool = self.password_tool(binary)
         subprocess.run([str(password_tool), "-b", "-c", str(passwd), "fixture", password],
                        check=True, capture_output=True, timeout=5)
         self.start_broker(binary, config, f"allow_anonymous false\ncertfile {crt.as_posix()}\n"
