@@ -1,6 +1,6 @@
 """Typed UPM PCB mapping and bounded execution of the installed KiCad engine."""
 from copy import deepcopy
-import base64,hashlib,json,math,os,re,subprocess,tempfile,threading
+import base64,hashlib,json,math,os,re,subprocess,sys,tempfile,threading
 from pathlib import Path
 from . import circuit, kicad_schematic, project_core
 SLOT=threading.BoundedSemaphore(1)
@@ -34,8 +34,13 @@ def installed():
  candidate=os.environ.get('PARANODE_KICAD','');cli=Path(candidate)
  if not candidate or not cli.is_absolute() or not cli.is_file():raise RuntimeError('BLOCKED: configure an installed absolute PARANODE_KICAD executable.')
  python=cli.parent/('python.exe' if os.name=='nt' else 'python3')
+ libraries=cli.parent.parent/'share/kicad/footprints'
+ bundle=cli.resolve().parent.parent
+ if sys.platform=='darwin' and bundle.name=='Contents' and bundle.parent.suffix=='.app':
+  python=bundle/'Frameworks/Python.framework/Versions/Current/bin/python3'
+  libraries=bundle/'SharedSupport/footprints'
  if not python.is_file():raise RuntimeError('BLOCKED: the KiCad Python runtime is unavailable; this host adapter requires pcbnew bindings.')
- return cli,python,cli.parent.parent/'share/kicad/footprints'
+ return cli,python,libraries
 
 
 def run(command,folder,accepted=(0,)):

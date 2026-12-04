@@ -262,4 +262,4 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 ## macOS recovery checkpoint — 2026-12-04
 
 - Python 3.12 setup, Web/Cocoa launch and owned stop, controller recovery tests, native Qt interactions, IPC and package regressions passed on the host. See the [recovery handoff](.development/HANDOFF.md) for commands, evidence paths and scope.
-- `recover-baseline` remains blocked on real KiCad. Scenario visual acceptance remains open at 5.34% against 5%. ARM64 target and physical hardware acceptance remain `NOT_VERIFIED`.
+- `recover-baseline` passed on macOS with real KiCad 10.0.8. Evidence is in `.work/development/runs/00004-recover-baseline/evidence.json`. Scenario visual acceptance remains open at 5.34% against 5%. ARM64 target and physical hardware acceptance remain `NOT_VERIFIED`.

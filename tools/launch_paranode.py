@@ -1,10 +1,14 @@
 """Workspace launcher for the web migration tools and native desktop."""
 import argparse
 from collections import deque
+import errno
+from http.client import HTTPConnection, HTTPException
+import json
 import os
 from pathlib import Path
 import platform
 import shutil
+import shlex
 import socket
 import subprocess
 import sys
@@ -116,7 +120,58 @@ def check_port():
         try:
             listener.bind(("127.0.0.1", port))
         except OSError as error:
+            if error.errno in (errno.EADDRINUSE, 10048):
+                return verify_web_listener(port)
             raise RuntimeError(f"Cannot bind 127.0.0.1:{port}: {error}. Check ./paranode status.") from error
+
+
+def verify_web_listener(port):
+    endpoint = f"127.0.0.1:{port}"
+    lsof = shutil.which("lsof")
+    if not lsof:
+        raise RuntimeError(f"{endpoint} is occupied and listener ownership could not be verified.")
+
+    def listener_pids():
+        result = subprocess.run([lsof, "-nP", f"-iTCP@{endpoint}", "-sTCP:LISTEN", "-Fp"],
+                                capture_output=True, text=True, timeout=3)
+        return {int(line[1:]) for line in result.stdout.splitlines()
+                if line.startswith("p") and line[1:].isdigit()}
+
+    pids = listener_pids()
+    if len(pids) != 1:
+        raise RuntimeError(f"{endpoint} is occupied and has no uniquely verified listener.")
+    pid = pids.pop()
+    identity = controller.process_identity(pid)
+    cwd = subprocess.run([lsof, "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+                         capture_output=True, text=True, timeout=3)
+    command = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="],
+                             capture_output=True, text=True, timeout=3)
+    args = shlex.split(command.stdout)
+    if (not identity or command.returncode or f"n{ROOT}" not in cwd.stdout.splitlines()
+            or args[-2:] != APPLICATIONS["web"]
+            or not args or not Path(args[0]).name.lower().startswith("python")):
+        raise RuntimeError(f"{endpoint} is occupied by PID {pid}; ParanodE workspace ownership is unverified.")
+
+    connection = HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        connection.request("GET", "/api/system/status")
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status}")
+        status = json.loads(response.read(256 * 1024))
+        if not isinstance(status, dict) or type(status.get("service_uptime_seconds")) is not int:
+            raise RuntimeError("Unexpected system status response")
+        connection.request("GET", "/")
+        response = connection.getresponse()
+        if response.status != 200 or response.read(1024 * 1024) != (ROOT / "dist/pa-os/browser/index.html").read_bytes():
+            raise RuntimeError("Served entry point differs from this workspace build")
+    except (HTTPException, OSError, ValueError, RuntimeError) as error:
+        raise RuntimeError(f"ParanodE PID {pid} on {endpoint} failed its health check: {error}") from error
+    finally:
+        connection.close()
+    if controller.process_identity(pid) != identity or listener_pids() != {pid}:
+        raise RuntimeError(f"{endpoint} changed ownership during verification.")
+    return f"healthy ParanodE at http://{endpoint}/ (PID {pid})"
 
 
 def doctor():
@@ -152,6 +207,10 @@ def tool(name, override=None):
     executable = shutil.which(override or name)
     if not executable:
         raise RuntimeError(f"Install {name} or configure its executable path.")
+    if name == "kicad-cli":
+        result = subprocess.run([executable, "version"], check=True, capture_output=True,
+                                text=True, timeout=10)
+        return f"{executable}, version {result.stdout.strip()}"
     return executable
 
 
@@ -176,14 +235,20 @@ def check_architecture():
 
 def launch(name):
     require_python()
+    if name == "web":
+        check_web_build()
+        if existing := check_port():
+            print(existing)
+            return 0
     WORK.mkdir(parents=True, exist_ok=True)
     file = WORK / f"{name}.json"
     with controller.file_lock(WORK / f"{name}.lock", f"{name} already launched in this workspace"):
         if controller.record_alive(controller.read(file)):
             raise RuntimeError(f"A previously launched {name} process is still running.")
         if name == "web":
-            check_web_build()
-            check_port()
+            if existing := check_port():
+                print(existing)
+                return 0
         environment = dict(os.environ)
         configured = controller.environment()
         for key in ("PARANODE_NGSPICE", "PARANODE_KICAD"):
@@ -238,6 +303,11 @@ def main():
             record = controller.read(WORK / f"{name}.json")
             if command == "status":
                 state = "live" if controller.record_alive(record) else ("stale" if record else "untracked")
+                if name == "web":
+                    try:
+                        state = check_port() or state
+                    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                        state = str(error)
                 print(f"{name}: {state}", flush=True)
             elif not controller.terminate_recorded(record):
                 print(f"{name} did not exit after the stop request", file=sys.stderr)

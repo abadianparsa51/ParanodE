@@ -214,6 +214,9 @@ def environment():
     for key,executable in (('PARANODE_NGSPICE','ngspice'),('PARANODE_KICAD','kicad-cli')):
         if not env.get(key) and (located:=shutil.which(executable)):
             env[key]=str(Path(located).resolve())
+    if sys.platform=='darwin' and not env.get('PARANODE_KICAD'):
+        cli=Path('/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli')
+        if shutil.which(str(cli)):env['PARANODE_KICAD']=str(cli)
     return env
 
 
