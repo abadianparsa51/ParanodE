@@ -263,3 +263,40 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 
 - Python 3.12 setup, Web/Cocoa launch and owned stop, controller recovery tests, native Qt interactions, IPC and package regressions passed on the host. See the [recovery handoff](.development/HANDOFF.md) for commands, evidence paths and scope.
 - `recover-baseline` passed on macOS with real KiCad 10.0.8. Evidence is in `.work/development/runs/00004-recover-baseline/evidence.json`. Scenario visual acceptance remains open at 5.34% against 5%. ARM64 target and physical hardware acceptance remain `NOT_VERIFIED`.
+
+## Approved reference to native coverage
+
+Source: the immutable reference engineering contract lists 29 Studio entries. The 30th row tracks the shared Engineering Workspace required by Master §25. The reference contract does not identify a thirtieth Studio by name. Each row remains open until its UI, interaction, engineering and visual evidence is recorded.
+
+| Studio | Existing native or engine coverage / remaining |
+| --- | --- |
+| Project Manager | Project inspector only / project lifecycle |
+| Board Manager | PEE catalog, pin inspector, compare and guarded board switch / physical pin layout, allocation styling and visual parity |
+| Component Manager | Approved contract / native workflow and visual evidence |
+| Wiring Studio | Circuit canvas / full wiring interaction |
+| Breadboard Studio | Approved contract / native workflow and visual evidence |
+| Guided Build | Approved contract / native workflow and visual evidence |
+| Schematic Studio | PEE KiCad / native editor |
+| PCB Studio | PEE KiCad / native editor |
+| Scenario Studio | Native visual editor / visual gate |
+| Simulation Studio | Native logical traces / full simulator controls |
+| Power Studio | PEE ngspice / native workbench |
+| Digital Logic Studio | Native digital window / complete HDL visual workflow |
+| FPGA Studio | Native digital window / complete FPGA workflow |
+| Embedded IDE | Source engine / native workbench |
+| Build Center | Native engineering jobs / full Build Center |
+| Deploy Center | Guarded deployment engine / native workflow |
+| Debug Studio | Native debug tools / full Debug Studio |
+| Logic Analyzer | Instrument adapters / acquisition UI |
+| Diagnostic Center | Engineering validation views / full diagnostics |
+| Commissioning Center | Approved contract / native workflow and visual evidence |
+| Display Designer | Native display editor / layout and interaction parity |
+| GPS Studio | Native GPS editor / map and panel parity |
+| IoT Studio | Native communications / complete protocol tools |
+| Mechanical Studio | Engineering adapter scope / native interface |
+| Manufacturing Studio | Engineering adapter scope / native interface |
+| Engineering Package Manager | Native package controls / full package manager |
+| Module Store | Native store window / catalog and interaction parity |
+| Scenario Store | Scenario packages / native store |
+| System Settings | Settings engine / native system settings |
+| Engineering Workspace | Native shell and shared SDK / launcher, window and design parity |

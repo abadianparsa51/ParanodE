@@ -106,6 +106,18 @@ class NativeStudioSDKTests(unittest.TestCase):
         self.assertEqual(simulation['revision'], 2)
         self.assertTrue(any(row['outputs'].get('led') == 1 for row in simulation['evidence']['trace']))
 
+    def test_board_manager_inspects_and_switches_board_in_shared_project(self):
+        window, item, click = self.open_desktop()
+        self.wait(lambda: bool(self.bridge.boards))
+        click('openBoardManager')
+        click('inspectBoardPin-2')
+        self.assertIn('GPIO 2', item('boardPinDetails').property('text'))
+        click('selectBoard-esp32-s3-mini')
+        self.assertEqual(self.bridge.snapshot['revision'], 1)
+        click('confirmBoard-esp32-s3-mini')
+        self.wait(lambda: self.peer.snapshot['model']['hardware']['board'] == 'esp32-s3-mini')
+        self.assertEqual(self.peer.snapshot['revision'], 2)
+
     def test_keyboard_focus_reveals_studio_on_narrow_desktop(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

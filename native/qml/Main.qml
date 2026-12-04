@@ -19,7 +19,7 @@ Window {
  property int stackOrder: 10
  property string workspaceProject: ""
  property var canonicalPositions: ({})
- property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore]
+ property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore, boardManager]
  readonly property bool engineeringDraft: displayEditor.dirty || gpsEditor.dirty || communicationEditor.dirty
  property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager"]
  property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤"]
@@ -46,6 +46,7 @@ Window {
   else if (i === 2) openWindow(circuit)
   else if (i === 3) openWindow(scenario)
   else if (i === 4) openWindow(moduleStore)
+  else if (i === 5) openWindow(boardManager)
  }
  function closeWindow(w) {
   if (w === scenario && scenarioEditor.unsaved) {
@@ -162,10 +163,10 @@ Window {
      objectName: index === 3 ? "openScenario" : ""
      width:43; height:43; text:desktop.symbols[index]; outlined:true
      active:(index === 2 && desktop.foreground === circuit) || (index === 3 && desktop.foreground === scenario)
+         || (index === 5 && desktop.foreground === boardManager)
      onClicked:desktop.openStudio(index)
      ToolTip.visible:containsPointer
-     ToolTip.text: index < 5 ? modelData : modelData + " · Native migration pending"
-     opacity: index < 5 ? 1 : 0.6
+     ToolTip.text:modelData
     }
    }
   }
@@ -176,6 +177,14 @@ Window {
   clip:true
   DotGrid { anchors.fill:parent }
   Connections { target:bridge; function onChanged() { desktop.syncLayout() } }
+  StudioWindow {
+   id:boardManager; objectName:"boardManagerWindow"; visible:false; studioId:"board-manager"; title:"Board Manager"
+   normalBounds:Qt.rect(canvas.width*0.03,canvas.height*0.04,canvas.width*0.91,canvas.height*0.89)
+   onActivated:desktop.raiseWindow(boardManager)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(boardManager)
+   BoardManager { anchors.fill:parent }
+  }
   StudioWindow {
    id:moduleStore; objectName:"moduleStoreWindow"; visible:false; studioId:"module-store"; title:"Module Store"
    normalBounds:Qt.rect(30,40,680,550)
@@ -372,7 +381,7 @@ Window {
     StudioButton { objectName:"openGps"; text:"GPS Studio"; active:desktop.foreground===gpsStudio; onClicked:desktop.openWindow(gpsStudio) }
     StudioButton { objectName:"openCircuit"; text:"Wiring Studio"; active:desktop.foreground===circuit; onClicked:desktop.openWindow(circuit) }
     StudioButton { text:"Scenario Studio"; active:desktop.foreground===scenario; onClicked:desktop.openWindow(scenario) }
-    StudioButton { text:"Board Manager"; opacity:0.6; ToolTip.visible:containsPointer; ToolTip.text:"Native migration pending" }
+    StudioButton { objectName:"openBoardManager"; text:"Board Manager"; active:desktop.foreground===boardManager; onClicked:desktop.openWindow(boardManager) }
     StudioButton { objectName:"openModuleStore"; text:"Module Store"; active:desktop.foreground===moduleStore; onClicked:desktop.openWindow(moduleStore) }
     StudioButton { objectName:"openCommunication"; text:"IoT"; active:desktop.foreground===communication; onClicked:desktop.openWindow(communication) }
     StudioButton { objectName:"openProject"; text:"Project model"; onClicked:desktop.openWindow(project) }

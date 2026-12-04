@@ -7,7 +7,7 @@ from .metrics import resources
 from .native_jobs import NativeJobs
 from .native_instruments import capabilities as tool_capabilities
 from .hdl_adapters import capabilities as hdl_capabilities
-from .project import BOARDS,MODULES,validate,reconnect,firmware,simulate_project
+from .project import BOARDS,CATALOG,MODULES,validate,reconnect,firmware,simulate_project
 MAX_MESSAGE=100_000
 
 def with_scenario_channels(snapshot):
@@ -29,6 +29,9 @@ class NativeSession:
  def dispatch(self,request):
   if not isinstance(request,dict) or set(request)!={'id','method','params'} or not isinstance(request['params'],dict):raise ValueError('IPC requires id, method and params.')
   method,args=request['method'],request['params']
+  if method=='boardCatalog' and not args:
+   return [{key:board[key] for key in ('id','name','chip','description','flash','pins')}
+           for board in CATALOG['boards']]
   with storage.database(self.data) as db:
    engine=pee.EngineeringEngine(db,validate,reconnect,BOARDS,MODULES)
    if method in ('packageCatalog','packageImport','packageChange','packagePermission','packageExecute'):

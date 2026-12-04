@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
 class StudioBridge(QObject):
     changed = Signal()
     projectsChanged = Signal()
+    boardsChanged = Signal()
     messageChanged = Signal()
     errorChanged = Signal()
     eventsReceived = Signal(str, 'QVariantList')
@@ -31,6 +32,7 @@ class StudioBridge(QObject):
         super().__init__(parent)
         self._snapshot = {}
         self._projects = []
+        self._boards = []
         self._message = 'Starting PEE'
         self._error = {}
         self._results = {}
@@ -72,6 +74,14 @@ class StudioBridge(QObject):
     @Property('QVariantList', notify=projectsChanged)
     def projects(self):
         return self._projects
+
+    @Property('QVariantList', notify=boardsChanged)
+    def boards(self):
+        return self._boards
+
+    def _board_catalog(self, boards):
+        self._boards = boards
+        self.boardsChanged.emit()
 
     @Property('QVariantMap', notify=errorChanged)
     def error(self):
@@ -217,6 +227,7 @@ class StudioBridge(QObject):
         if self._closed:
             return
         self._request('projects', {}, self._listed, scoped=False)
+        self._request('boardCatalog', {}, self._board_catalog, scoped=False)
         self.timer.start()
 
     def _listed(self, projects):
@@ -331,6 +342,10 @@ class StudioBridge(QObject):
     @Slot(str)
     def rename(self, name):
         self.command('RenameProject', {'name': name})
+
+    @Slot(str, str, int)
+    def replaceBoard(self, board, project_id, revision):
+        self.command('ReplaceBoard', {'board': board}, project_id=project_id, revision=revision)
 
     @Slot(str, str, int, str)
     def saveStudioDocument(self, section, project_id, revision, document):
