@@ -1,5 +1,5 @@
 ﻿"""Bounded execution policy; no provider-side hard token limit is assumed."""
-import hashlib, subprocess, fnmatch
+import hashlib, subprocess, fnmatch, stat
 from pathlib import Path
 BUDGETS={'routine':(8000,2000,300,80000),'engineering':(20000,6000,720,200000),'critical':(40000,12000,1200,400000)}
 def budget(task):return BUDGETS[task.get('routing','engineering')]
@@ -46,19 +46,31 @@ def migrate(state):
         entry['incomplete_batches']=0;entry['consecutive_failures']=0;entry['timeouts']=0
     state['execution_policy_version']=2
 
-def snapshot(root):
+def snapshot(root,cache=None):
     root=Path(root);raw=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard'],cwd=root)
-    result={}
+    result={};updated={}
     for name in set(raw.decode('utf-8','surrogateescape').split('\0'))- {''}:
         p=root/name
-        if p.is_symlink():result[name]='symlink:'+str(p.readlink())
-        elif p.is_file():
-            with p.open('rb') as f:result[name]=hashlib.sha256(f.read()).hexdigest()
-        else:result[name]='missing'
+        try:info=p.lstat()
+        except FileNotFoundError:
+            result[name]='missing'
+            continue
+        signature=(info.st_dev,info.st_ino,info.st_mode,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+        previous=cache.get(name) if cache is not None else None
+        if previous and previous[0]==signature:fingerprint=previous[1]
+        elif stat.S_ISLNK(info.st_mode):fingerprint='symlink:'+str(p.readlink())
+        elif stat.S_ISREG(info.st_mode):
+            with p.open('rb') as f:fingerprint=hashlib.sha256(f.read()).hexdigest()
+        else:fingerprint='missing'
+        result[name]=fingerprint
+        updated[name]=(signature,fingerprint)
+    if cache is not None:
+        cache.clear()
+        cache.update(updated)
     return result
 
 def violations(task,before,after):
-    allowed=task.get('allowed_paths',[])
+    allowed=[*task.get('allowed_paths',[]),'.development/HANDOFF.md']
     protected=('tools/dev_*','tools/execution_policy.py','tools/model_routing.py','tools/development-*','tools/native_release_gates.py','tools/native_visual_check.py','design/reference/*','AGENTS.md','docs/PARANODE_*','Develop-ParanodE.ps1')
     return sorted(p for p in before.keys()|after.keys() if before.get(p)!=after.get(p) and (any(fnmatch.fnmatchcase(p,x) for x in protected) or (p.startswith('tests/') and p in before) or not any(fnmatch.fnmatchcase(p,x) for x in allowed)))
 

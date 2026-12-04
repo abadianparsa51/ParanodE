@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if [ -n "${PARANODE_BOOTSTRAP_PYTHON:-}" ]; then
+    exec "$PARANODE_BOOTSTRAP_PYTHON" tools/launch_paranode.py "$@"
+fi
+for python in .venv312/bin/python .venv312/Scripts/python.exe python3.12; do
+    if command -v "$python" >/dev/null 2>&1; then
+        exec "$python" tools/launch_paranode.py "$@"
+    fi
+done
+printf '%s\n' 'Python 3.12 is required. Install it or set PARANODE_BOOTSTRAP_PYTHON.' >&2
+exit 1

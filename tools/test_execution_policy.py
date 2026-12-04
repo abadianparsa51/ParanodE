@@ -14,4 +14,11 @@ class PolicyTests(unittest.TestCase):
  def test_snapshot(self):
   with tempfile.TemporaryDirectory() as d:
    subprocess.run(['git','init','-q',d],check=True);f=Path(d)/'a';f.write_text('a');before=p.snapshot(d);f.write_text('b');self.assertNotEqual(before,p.snapshot(d))
+ def test_cached_snapshot_detects_same_size_edit(self):
+  with tempfile.TemporaryDirectory() as d:
+   subprocess.run(['git','init','-q',d],check=True)
+   f=Path(d)/'a';f.write_text('a');cache={};before=p.snapshot(d,cache)
+   self.assertEqual(before,p.snapshot(d,cache))
+   f.write_text('b')
+   self.assertNotEqual(before,p.snapshot(d,cache))
 if __name__=='__main__':unittest.main()

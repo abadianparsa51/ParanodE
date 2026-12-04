@@ -1,5 +1,6 @@
 """Small, single-writer development loop. No product server or external service."""
 import argparse
+import ctypes
 from datetime import datetime,timezone
 import hashlib
 import json
@@ -8,6 +9,7 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -22,7 +24,22 @@ from tools import model_routing,native_release_gates,execution_policy as policy
 STATE_DIR=ROOT/'.work/development'
 MANIFEST=ROOT/'tools/development-tasks.json'
 STOP=STATE_DIR/'stop'
-IGNORED={'.git','.work','.venv','node_modules','.angular','dist','__pycache__'}
+IGNORED={'.git','.work','.venv','.venv312','node_modules','.angular','dist','__pycache__'}
+
+
+if sys.platform=='darwin':
+    class DarwinProcessInfo(ctypes.Structure):
+        # Layout from the macOS SDK's sys/proc_info.h (struct proc_bsdinfo).
+        _fields_=[('flags',ctypes.c_uint32),('status',ctypes.c_uint32),
+                  ('exit_status',ctypes.c_uint32),('pid',ctypes.c_uint32),
+                  ('parent_and_credentials',ctypes.c_uint32*8),
+                  ('command',ctypes.c_char*16),('name',ctypes.c_char*32),
+                  ('file_and_terminal_info',ctypes.c_uint32*5),('nice',ctypes.c_int32),
+                  ('start_seconds',ctypes.c_uint64),('start_microseconds',ctypes.c_uint64)]
+
+    darwin_process_info=ctypes.CDLL('/usr/lib/libproc.dylib').proc_pidinfo
+    darwin_process_info.argtypes=[ctypes.c_int,ctypes.c_int,ctypes.c_uint64,ctypes.c_void_p,ctypes.c_int]
+    darwin_process_info.restype=ctypes.c_int
 
 
 def read(path,default=None):
@@ -40,8 +57,8 @@ def now():return datetime.now(timezone.utc).isoformat()
 
 
 def process_identity(pid):
+    if type(pid) is not int or pid < 1:return None
     if os.name=='nt':
-        import ctypes
         from ctypes import wintypes
         kernel=ctypes.WinDLL('kernel32',use_last_error=True)
         kernel.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD];kernel.OpenProcess.restype=wintypes.HANDLE
@@ -57,26 +74,37 @@ def process_identity(pid):
             if not kernel.GetProcessTimes(handle,ctypes.byref(creation),ctypes.byref(exit_time),ctypes.byref(kernel_time),ctypes.byref(user_time)):return None
             return str((creation.dwHighDateTime<<32)|creation.dwLowDateTime)
         finally:kernel.CloseHandle(handle)
+    if sys.platform=='darwin':
+        info=DarwinProcessInfo()
+        size=ctypes.sizeof(info)
+        if darwin_process_info(pid,3,0,ctypes.byref(info),size)==size and info.pid==pid and info.status!=5:
+            return f'darwin:{info.start_seconds}:{info.start_microseconds}'
+        return None
     try:
-        os.kill(pid,0)
         proc=Path('/proc')/str(pid)/'stat'
-        return proc.read_text().split(') ',1)[1].split()[19] if proc.exists() else 'alive'
-    except (OSError,ValueError):return None
+        fields=proc.read_text().rsplit(') ',1)[1].split()
+        if fields[0]=='Z':return None
+        boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        return f'linux:{boot}:{fields[19]}' if boot else None
+    except (OSError,IndexError):return None
 
 
 def record_alive(record):
-    return bool(record and record.get('identity') and process_identity(record['pid'])==record['identity'])
+    return bool(record and record.get('identity') not in (None,'alive') and process_identity(record.get('pid'))==record['identity'])
 
 
 def terminate_recorded(record):
     if not record_alive(record):return True
     pid=record['pid']
-    print(f'[RECOVERY] Terminating recorded orphan PID={pid}',flush=True)
+    print(f'Stopping recorded PID={pid}',flush=True)
     if os.name=='nt':
         subprocess.run(['taskkill','/PID',str(pid),'/T','/F'],timeout=15,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     else:
-        import signal
-        os.kill(pid,signal.SIGTERM)
+        try:
+            if record.get('owns_process_group') and os.getpgid(pid)==pid:
+                os.killpg(pid,signal.SIGTERM)
+            else:os.kill(pid,signal.SIGTERM)
+        except ProcessLookupError:return True
     deadline=time.monotonic()+15
     while record_alive(record) and time.monotonic()<deadline:time.sleep(.2)
     return not record_alive(record)
@@ -127,24 +155,33 @@ def cli_command():
     return [shim]
 
 
-def build_index():
+SOURCE_SUFFIXES={'.py','.ts','.js','.cjs','.html','.css','.json','.md','.sh','.ps1',
+                 '.inc','.cpp','.h','.toml','.yml','.yaml','.qml'}
+
+
+def build_index(changed_paths=None):
     target=STATE_DIR/'source-index.json';indexed={}
     try:previous=read(target,{'files':{}})['files']
     except (ValueError,KeyError,TypeError):previous={}
     if not isinstance(previous,dict):previous={}
-    roots=[(ROOT,''),(ROOT.parent/'ParanodE-UI-UX','../ParanodE-UI-UX/')]
-    for base,prefix in roots:
-        if not base.is_dir():continue
-        for folder,directories,files in os.walk(base):
+    if changed_paths is None:
+        paths=[]
+        for folder,directories,files in os.walk(ROOT):
             directories[:]=[name for name in directories if name not in IGNORED]
-            for name in files:
-                path=Path(folder)/name
-                if path.is_symlink() or path.suffix.lower() not in ('.py','.ts','.js','.cjs','.html','.css','.json','.md','.sh','.ps1','.inc','.cpp','.h','.toml','.yml','.yaml'):continue
-                key=prefix+path.relative_to(base).as_posix();stat=path.stat();old=previous.get(key,{})
-                if old.get('mtime_ns')==stat.st_mtime_ns and old.get('bytes')==stat.st_size:indexed[key]=old;continue
-                data=path.read_bytes();text=data.decode('utf-8-sig',errors='replace')
-                indexed[key]={'bytes':len(data),'mtime_ns':stat.st_mtime_ns,'sha256':hashlib.sha256(data).hexdigest(),'lines':len(text.splitlines()),
-                              'symbols':re.findall(r'^(?:export )?(?:class|def|function)\s+(\w+)',text,re.M)[:50]}
+            paths.extend((Path(folder)/name).relative_to(ROOT).as_posix() for name in files)
+    else:
+        indexed.update(previous)
+        paths=changed_paths
+    for key in paths:
+        path=ROOT/key
+        if path.is_symlink() or not path.is_file() or (path.suffix.lower() not in SOURCE_SUFFIXES and key!='paranode'):
+            indexed.pop(key,None)
+            continue
+        stat=path.stat();old=previous.get(key,{})
+        if old.get('mtime_ns')==stat.st_mtime_ns and old.get('bytes')==stat.st_size:indexed[key]=old;continue
+        data=path.read_bytes();source=data.decode('utf-8-sig',errors='replace')
+        indexed[key]={'bytes':len(data),'mtime_ns':stat.st_mtime_ns,'sha256':hashlib.sha256(data).hexdigest(),'lines':len(source.splitlines()),
+                      'symbols':re.findall(r'^(?:export )?(?:class|def|function)\s+(\w+)',source,re.M)[:50]}
     write(target,{'updated':now(),'files':indexed});return indexed
 
 
@@ -163,7 +200,7 @@ def initialize():
         if database.exists():
             with sqlite3.connect(database) as source,sqlite3.connect(STATE_DIR/('baseline-'+stamp+'.sqlite')) as target:source.backup(target)
         write(state_file,{'schema':1,'created':now(),'state':'initialized','tasks':{},'usage':{},'attempts':0,'active':None,'next_action':'recover-baseline'})
-    else:build_index()
+    elif not (STATE_DIR/'source-index.json').is_file():build_index()
     return read(state_file)
 
 
@@ -174,57 +211,65 @@ def environment():
     config=read(STATE_DIR/'host.json',{})
     for key in ('PARANODE_NGSPICE','PAOS_PLAYWRIGHT','PAOS_BROWSER','PARANODE_KICAD','KICAD_CONFIG_HOME','KICAD_DOCUMENTS_HOME','KICAD_STOCK_DATA_HOME'):
         if key in config:env[key]=config[key]
+    for key,executable in (('PARANODE_NGSPICE','ngspice'),('PARANODE_KICAD','kicad-cli')):
+        if not env.get(key) and (located:=shutil.which(executable)):
+            env[key]=str(Path(located).resolve())
     return env
 
 
+def npm_command(*arguments):
+    executable=shutil.which('npm')
+    if not executable:raise RuntimeError('Install Node.js and npm before running Web checks.')
+    if os.name!='nt':return [executable,*arguments]
+    # Avoid passing paths that can contain metacharacters through an npm.cmd batch shell.
+    node=shutil.which('node')
+    script=Path(executable).parent/'node_modules/npm/bin/npm-cli.js'
+    if not node or not script.is_file():raise RuntimeError('Cannot resolve npm CLI without a Windows batch shell.')
+    return [node,str(script),*arguments]
+
+
 def run_check(check,folder,env,on_process=None):
-    arguments=[str(ROOT/'.venv/Scripts/python.exe' if os.name=='nt' else ROOT/'.venv/bin/python') if item=='{python}' else item for item in check['command']]
-    if os.name=='nt' and arguments[0]=='npm':
-        # Invoke npm's JS entry directly, never a batch command containing the workspace '&'.
-        node=Path(shutil.which('node') or '')
-        script=node.parent/'node_modules/npm/bin/npm-cli.js'
-        if not script.is_file():raise RuntimeError('Cannot resolve npm CLI without a Windows batch shell.')
-        arguments=[str(node),str(script),*arguments[1:]]
+    arguments=[sys.executable if item=='{python}' else item for item in check['command']]
     log=folder/(check['id']+'.log');started=time.monotonic()
     with log.open('wb') as output:
         try:
+            if arguments[0]=='npm':arguments=npm_command(*arguments[1:])
             process=subprocess.Popen(arguments,cwd=ROOT,env=env,stdout=output,stderr=subprocess.STDOUT,
+                                     start_new_session=os.name!='nt',
                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-            if on_process:on_process(process.pid,process_identity(process.pid),str(log))
+            identity=process_identity(process.pid)
+            if on_process:on_process(process.pid,identity,str(log))
             while process.poll() is None:
                 if STOP.exists() or time.monotonic()-started>check.get('timeout_seconds',300):
-                    stop_process(process,process_identity(process.pid));return {'id':check['id'],'state':'cancelled' if STOP.exists() else 'timeout','log':str(log),'elapsed_seconds':time.monotonic()-started}
+                    stop_process(process,identity);return {'id':check['id'],'state':'cancelled' if STOP.exists() else 'timeout','log':str(log),'elapsed_seconds':time.monotonic()-started}
                 time.sleep(.2)
             code=process.returncode
-        except OSError as error:
+        except (OSError,RuntimeError) as error:
             return {'id':check['id'],'state':'blocked','reason':str(error),'log':str(log),'elapsed_seconds':time.monotonic()-started}
     content=log.read_text(encoding='utf-8',errors='replace')
     unverified='unittest' in arguments and (not re.search(r'Ran [1-9]\d* tests?',content) or bool(re.search(r'OK \(skipped=\d+\)',content)))
-    return {'id':check['id'],'state':('not_verified' if unverified else 'passed') if code==0 else 'failed','exit_code':code,'log':str(log),
+    empty_discovery=code==5 and 'unittest' in arguments and bool(re.search(r'^Ran 0 tests?\b',content,re.M))
+    state='not_verified' if empty_discovery or (code==0 and unverified) else ('passed' if code==0 else 'failed')
+    return {'id':check['id'],'state':state,'exit_code':code,'log':str(log),
             'sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'elapsed_seconds':time.monotonic()-started}
 
 
 def stop_process(process,identity):
     if process.poll() is not None or identity is None or process_identity(process.pid)!=identity:return
     if os.name=='nt':subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
-    else:process.terminate()
+    else:os.killpg(process.pid,signal.SIGTERM)
     try:process.wait(timeout=10)
-    except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
-
-
-def context_for(task):
-    sections=task.get('sections',[]);master=(ROOT/'docs/PARANODE_MASTER_DIRECTIVE.md').read_text(encoding='utf-8')
-    pieces=re.split(r'(?m)^## (\d+)\. ',master);selected=[]
-    for position in range(1,len(pieces),2):
-        if int(pieces[position]) in sections:selected.append('## '+pieces[position]+'. '+pieces[position+1])
-    return '\n'.join(selected)[:24000]
+    except subprocess.TimeoutExpired:
+        if os.name=='nt':process.kill()
+        else:os.killpg(process.pid,signal.SIGKILL)
+        process.wait(timeout=5)
 
 
 def prompt_for(task):
     return ('Implement the current approved ParanodE OS batch directly. Current execution policy: docs/PARANODE_UNIFIED_EXECUTION.md. Full scope remains in docs/PARANODE_MASTER_DIRECTIVE.md and docs/PARANODE_AUTONOMOUS_DIRECTIVE.md. '
       'Do not launch another controller, modify its task acceptance checks to make them pass, bypass permissions/limits, fabricate results or rewrite working engines. '
       'Mandatory design/architecture: docs/NATIVE_ARCHITECTURE_AUDIT.md and design/reference are authoritative. Final desktop must be Qt/QML with no browser/HTTP dependency; web checks are migration evidence only. Use existing PEE/UPM and Studio contracts. Preserve data/electrical/deployment guards. Read only the listed context and relevant source. '
-      'Run focused tests. Persist a concrete checkpoint in MASTER_IMPLEMENTATION_CHECKLIST.md and IMPLEMENTATION_STATUS.md before finishing. '
+      'Read .development/HANDOFF.md if present for recovery context. Run focused tests. Update the handoff with changed files, results, blockers and next action, and record scope progress in MASTER_IMPLEMENTATION_CHECKLIST.md. '
       'Return only the requested JSON result; implemented means this bounded batch meets its acceptance, not that the whole product is finished. '
       'Physical acceptance stays NOT_VERIFIED without actual hardware.\n\n'+json.dumps(task,ensure_ascii=False)+'\n\nRequired sections:\n'+ 'Read only relevant numbered sections from the stored Master Directive; do not load the full document.')
 
@@ -243,8 +288,9 @@ def run_agent(task,state,folder):
     arguments=model_routing.agent_arguments(command,session,route,ROOT/'tools/development-result.schema.json',report)
     env=environment();env['PARANODE_CONTROLLER_CHILD']='1'
     process=subprocess.Popen(arguments,cwd=ROOT,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                             start_new_session=os.name!='nt',
                              text=True,encoding='utf-8',errors='replace',bufsize=1,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-    identity=process_identity(process.pid);state['active']={'task_id':task['id'],'pid':process.pid,'identity':identity,'events':str(events),'report':str(report),'routing':route,'started':now()};save(state)
+    identity=process_identity(process.pid);state['active']={'task_id':task['id'],'pid':process.pid,'identity':identity,'owns_process_group':os.name!='nt','events':str(events),'report':str(report),'routing':route,'started':now()};save(state)
     incoming=queue.Queue()
     def drain():
         for line in process.stdout:incoming.put(line)
@@ -332,14 +378,18 @@ def completed_checkpoint(entry):
     return None
 
 
-def run(max_batches=None):
+def run(max_batches=None,retry_checks=None):
     if os.environ.get('PARANODE_CONTROLLER_CHILD'):raise RuntimeError('An agent child must not start another development controller.')
     STATE_DIR.mkdir(parents=True,exist_ok=True)
     with file_lock(STATE_DIR/'controller.lock','A development controller is already running.'):
         if STOP.exists():return
-        state=initialize();state['controller']={'pid':os.getpid(),'identity':process_identity(os.getpid())};save(state);tasks=read(MANIFEST)['tasks'];batches=0
+        identity=process_identity(os.getpid())
+        if identity is None:raise RuntimeError('Cannot establish controller process ownership')
+        state=initialize();state['controller']={'pid':os.getpid(),'identity':identity};save(state);tasks=read(MANIFEST)['tasks'];batches=0
+        provider_retries=0
+        snapshot_cache={}
         active=state.get('active')
-        if active and active.get('identity') and process_identity(active['pid'])==active['identity']:
+        if record_alive(active):
             state['state']='recovering-live-child';save(state)
             # The single-writer lock is held; this is a leftover child, not a second controller.
             if STOP.exists():return
@@ -351,6 +401,17 @@ def run(max_batches=None):
             if active.get('routing'):recovered.setdefault('session_route',active['routing'])
             state['active']=None;save(state)
         policy.migrate(state)
+        if retry_checks:
+            target=next((task for task in tasks if task['id']==retry_checks and task.get('mode')=='checks'),None)
+            entry=state['tasks'].get(retry_checks,{})
+            if target is None or entry.get('state')!='blocked':
+                raise ValueError('Retry requires a blocked checks-only task.')
+            if select_task(tasks,state['tasks']):
+                raise ValueError('Retry requires the normal task queue to be blocked.')
+            if not all(state['tasks'].get(dep,{}).get('state')=='verified' for dep in target.get('depends',[])):
+                raise ValueError('Retry dependencies are not verified.')
+            entry['state']='pending'
+            max_batches=1
         for task in tasks:
             entry=state['tasks'].get(task['id'],{})
             if entry.get('state')=='blocked' and 'budget exhausted' in entry.get('blocker','').lower():entry['state']='budget_wait'
@@ -377,7 +438,7 @@ def run(max_batches=None):
             recovered=completed_checkpoint(entry) if task.get('mode')!='checks' else None
             if task.get('mode')!='checks' and not recovered and policy.task_exhausted(task,entry):
                 entry['state']='budget_wait';entry['blocker']='Execution budget exhausted';save(state);continue
-            before=policy.snapshot(ROOT) if task.get('mode')!='checks' else {}
+            before=policy.snapshot(ROOT,snapshot_cache) if task.get('mode')!='checks' else {}
             if recovered:result=recovered;attempt=entry['attempts'][-1]
             elif task.get('mode')=='checks':result={'exit_code':0,'report':{'state':'implemented','summary':'Existing implementation acceptance checks.'}}
             else:
@@ -391,9 +452,12 @@ def run(max_batches=None):
                 for key,value in (result['usage'] or {}).items():entry.setdefault('policy_usage',{})[key]=entry.get('policy_usage',{}).get(key,0)+value
                 entry['last_report']=result.get('report');write(folder/'agent-result.json',result)
                 write(folder/'attempt.json',attempt);save(state)
-                violations=policy.violations(task,before,policy.snapshot(ROOT))
+                after=policy.snapshot(ROOT,snapshot_cache)
+                violations=policy.violations(task,before,after)
                 if violations:
                     entry['state']='blocked';entry['blocker']='Scope violation';entry['scope_violations']=violations;save(state);return
+                changed={name for name in before.keys()|after.keys() if before.get(name)!=after.get(name)}
+                if changed:build_index(changed)
             if STOP.exists():entry['state']='in_progress';state['state']='stopped';save(state);return
             if result.get('limit'):
                 attempt['acceptance']='waiting-for-usage';write(folder/'attempt.json',attempt)
@@ -402,12 +466,19 @@ def run(max_batches=None):
                 if re.search(r'out of credits|insufficient[_ ]credits',result['limit']['message'],re.I):delay=max(3600,delay)
                 print(f'[PROVIDER] Waiting {int(delay)}s: {result["limit"]["message"]}',flush=True)
                 state['state']='waiting-for-usage';state['retry_at_epoch']=time.time()+delay;entry['blocker']=result['limit']['message'];save(state)
+                provider_retries+=1
+                if provider_retries>=2:
+                    print('[PROVIDER] Automatic retry limit reached; saved provider cooldown remains in effect.',flush=True)
+                    return
                 if not wait_until(state['retry_at_epoch']):
                     state['state']='stopped';save(state);return
                 continue
             if result.get('failure') and re.search(r'workspace routing discovery failed|unauthorized|authentication|invalid.*api.*key',result['failure'],re.I):
                 attempt['acceptance']='blocked-provider';write(folder/'attempt.json',attempt)
                 entry['state']='in_progress';entry['blocker']=result['failure'];state['state']='blocked-provider';save(state);return
+            if result.get('failure') and re.search(r'connection (?:timed out|reset|refused)|(?:dns|network) (?:error|unreachable)|failed to resolve host',result['failure'],re.I):
+                attempt['acceptance']='blocked-network';write(folder/'attempt.json',attempt)
+                entry['state']='in_progress';entry['blocker']=result['failure'];state['state']='blocked-network';save(state);return
             if result['exit_code'] and model_routing.unsupported(result.get('failure')):
                 entry.setdefault('unsupported_models',[]).append(result['routing']['model']);entry.pop('session_id',None);entry.pop('session_route',None)
                 entry['state']='in_progress';attempt['acceptance']='unsupported-model';write(folder/'attempt.json',attempt);save(state);batches+=1;continue
@@ -431,7 +502,7 @@ def run(max_batches=None):
                 entry['state']='blocked';entry['blocker']=report.get('blockers') or 'CLI failed; inspect this run events.jsonl for authentication, permission or execution details.'
                 save(state);batches+=1;continue
             def track_check(pid,identity,log):
-                state['active']={'task_id':task['id'],'kind':'check','pid':pid,'identity':identity,'log':log,'started':now()};save(state)
+                state['active']={'task_id':task['id'],'kind':'check','pid':pid,'identity':identity,'owns_process_group':os.name!='nt','log':log,'started':now()};save(state)
             checks=[]
             if any(c['id']=='native-visual' for c in task.get('checks',[])):
                 (ROOT/'.work/native-qt/scenario-studio.png').unlink(missing_ok=True)
@@ -449,13 +520,16 @@ def run(max_batches=None):
             entry['incomplete_batches']=entry.get('incomplete_batches',0)+1 if entry['state']=='in_progress' else 0
             if entry['incomplete_batches']>=2:entry['state']='budget_wait';entry['blocker']='Execution budget exhausted: two incomplete batches; checkpoint preserved'
             if entry['consecutive_failures']>=2:entry['state']='blocked';entry['blocker']='Acceptance failed on two attempts; inspect evidence and resolve before retry.'
-            save(state);build_index();batches+=1
+            save(state);batches+=1
         state['state']='stopped' if STOP.exists() else 'batch-limit';save(state)
 
 
-def main():
+def main(argv=None):
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=['init','status','run','stop']);parser.add_argument('--max-batches',type=int)
-    args=parser.parse_args();STATE_DIR.mkdir(parents=True,exist_ok=True)
+    parser.add_argument('--retry-checks')
+    args=parser.parse_args(argv)
+    if args.retry_checks and args.action!='run':parser.error('--retry-checks requires run')
+    STATE_DIR.mkdir(parents=True,exist_ok=True)
     if args.action=='stop':
         STOP.write_text(now());print('Stop requested; waiting for owned processes.',flush=True)
         deadline=time.monotonic()+60
@@ -468,17 +542,22 @@ def main():
         state=read(STATE_DIR/'state.json',{});out={key:state.get(key) for key in ('state','next_action','attempts','usage','retry_at_epoch','active','updated','controller')}
         out['task_status']={k:{'state':v.get('state'),'blocker':v.get('blocker'),'usage':v.get('usage')} for k,v in state.get('tasks',{}).items()}
         out['controller_alive']=record_alive(state.get('controller'));out['worker_alive']=record_alive(state.get('active'))
+        out['supervisor_alive']=record_alive(state.get('supervisor'))
+        saved_state=state.get('state')
+        active_state=bool(saved_state and (saved_state.startswith(('waiting','recovering')) or saved_state=='running'))
+        out['effective_state']='stale' if active_state and not (out['controller_alive'] or out['supervisor_alive']) else saved_state
         active=state.get('active') or {};log=active.get('events') or active.get('log')
         if log and Path(log).is_file():out['last_log_update']=datetime.fromtimestamp(Path(log).stat().st_mtime,timezone.utc).isoformat()
         print(json.dumps(out,indent=2));return
     if args.action=='init':
         with file_lock(STATE_DIR/'controller.lock','A development controller is running.'):state=initialize()
         print(json.dumps({'state':state['state'],'tasks':len(read(MANIFEST)['tasks']),'source_index':str(STATE_DIR/'source-index.json')}));return
+    if os.environ.get('PARANODE_CONTROLLER_CHILD'):raise RuntimeError('Nested controller forbidden')
     if os.environ.get('PARANODE_SUPERVISED')!='1':
         with file_lock(STATE_DIR/'supervisor.lock','Supervisor already running'):
             if record_alive(read(STATE_DIR/'state.json',{}).get('controller')):raise RuntimeError('Existing controller is running')
-            STOP.unlink(missing_ok=True);run(args.max_batches)
-    else:run(args.max_batches)
+            STOP.unlink(missing_ok=True);run(args.max_batches,args.retry_checks)
+    else:run(args.max_batches,args.retry_checks)
 
 if __name__=='__main__':
     try:main()

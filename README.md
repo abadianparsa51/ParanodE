@@ -4,6 +4,18 @@ PA OS is a local workspace for designing ESP32 projects. Choose a board, add har
 
 Start with the **Proximity LED** template. Its first vertical slice uses an ESP32 DevKit V1, HC-SR04 and a current-limited LED. [Bench commissioning](docs/commissioning.md)
 
+## Development launcher on macOS and Linux
+
+Use Python 3.12 and Node.js 22. Run `./paranode setup` to install the project dependencies and build the web migration UI. Setup uses a local `.venv312`, the existing dependency manifests, and pinned development constraints. Run `./paranode doctor` to check the environment and local engineering tools.
+
+- `./paranode native` launches the Qt/QML desktop.
+- `./paranode web` serves the Angular migration UI on port 8765.
+- `./paranode test` runs the host test suite. Pass unittest discovery arguments to select a focused suite.
+- `./paranode develop` runs the existing development supervisor.
+- `./paranode status`, `./paranode stop`, `./paranode logs` and `./paranode checkpoint` expose the workspace runtime and recovery records.
+
+Both UIs use the workspace data in `.work`. Set `PAOS_DATA` to use a separate workspace.
+
 ## Run on Windows
 
 Use Node.js 22 and Python 3.10 or later. From PowerShell in this folder, run:

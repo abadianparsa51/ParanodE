@@ -28,5 +28,25 @@ class RecoveryTests(unittest.TestCase):
         self.assertIsNone(c.select_task([{'id':'b','depends':['a']}],{'a':{'state':'in_progress'}}))
     def test_model_escalation(self):
         entry={};self.assertTrue(m.escalate(entry,{'level':0}));self.assertEqual(entry['routing_level'],1)
+    def test_explicit_checks_retry_preserves_prior_run_and_stops_before_agent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            manifest=root/'manifest.json'
+            previous=root/'runs/00001-checks/evidence.json'
+            previous.parent.mkdir(parents=True)
+            previous.write_text('historical evidence')
+            c.write(root/'source-index.json',{'files':{}})
+            c.write(root/'state.json',{'tasks':{'checks':{'state':'blocked'}},'attempts':1})
+            c.write(manifest,{'tasks':[
+                {'id':'checks','mode':'checks','checks':[{'id':'local','command':['{python}','-c','print(1)']}]},
+                {'id':'agent','depends':['checks']},
+            ]})
+            with patch.object(c,'STATE_DIR',root),patch.object(c,'STOP',root/'stop'),patch.object(c,'MANIFEST',manifest):
+                c.run(retry_checks='checks')
+            state=c.read(root/'state.json')
+            self.assertEqual(state['tasks']['checks']['state'],'verified')
+            self.assertNotIn('agent',state['tasks'])
+            self.assertEqual(state['attempts'],2)
+            self.assertEqual(previous.read_text(),'historical evidence')
 
 if __name__=='__main__':unittest.main()
