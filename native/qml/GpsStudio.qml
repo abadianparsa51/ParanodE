@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: studio
+    required property QtObject bridge
     property alias dirty: editor.dirty
     property var current: bridge.results.gps?.stale ? null : bridge.results.gps?.evidence
     property var points: current?.frames || []
@@ -38,7 +39,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        EngineeringJsonEditor { id: editor; section: "gps"; Layout.fillHeight: true; Layout.preferredWidth: 220 }
+        EngineeringJsonEditor { bridge: studio.bridge; id: editor; section: "gps"; Layout.fillHeight: true; Layout.preferredWidth: 220 }
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

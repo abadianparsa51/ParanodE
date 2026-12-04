@@ -4,11 +4,12 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: studio
+    required property QtObject bridge
     property alias dirty: editor.dirty
     property var result: bridge.results.communication?.stale ? null : bridge.results.communication?.evidence
     property var config: bridge.snapshot.model?.communication || {}
 
-    EngineeringJsonEditor {
+    EngineeringJsonEditor { bridge: studio.bridge;
         id: editor; section: "communication"; Layout.fillHeight: true; Layout.fillWidth: true
     }
     RowLayout {

@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 
 Item {
     id: editor
+    required property QtObject bridge
 
     property string projectId: ""
     property int revision: 0

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: editor
+    required property QtObject bridge
     required property string section
     property string projectId: ""
     property int revision: 0

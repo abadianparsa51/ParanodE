@@ -42,15 +42,14 @@ class NativeStudioSDKTests(unittest.TestCase):
 
     def open_desktop(self):
         from PySide6.QtCore import Qt
-        from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtQuick import QQuickWindow
         from PySide6.QtTest import QTest
 
-        engine = QQmlApplicationEngine()
-        engine.rootContext().setContextProperty('bridge', self.bridge)
-        engine.load(str(Path('native/qml/Main.qml').resolve()))
-        self.assertTrue(engine.rootObjects(), 'Native QML failed to load')
-        window = engine.rootObjects()[0]
+        from native.app import NativeDesktop
+
+        desktop = NativeDesktop(self.data, bridge=self.bridge)
+        self.addCleanup(desktop.close)
+        window = desktop.window
         self.assertIsInstance(window, QQuickWindow)
         for _ in range(250):
             if window.isExposed() and window.property('workspaceProject') == self.bridge.snapshot.get('id'):
@@ -58,13 +57,6 @@ class NativeStudioSDKTests(unittest.TestCase):
             QTest.qWait(20)
         else:
             self.fail(f'Workspace did not expose the active project. SDK: {self.bridge.status[:220]}')
-
-        def cleanup():
-            window.close()
-            engine.deleteLater()
-            self.app.processEvents()
-
-        self.addCleanup(cleanup)
 
         def item(name):
             remaining = [window.contentItem()]
@@ -156,6 +148,13 @@ class NativeStudioSDKTests(unittest.TestCase):
             self.assertTrue(manifest.is_file())
             Path(evidence).write_text(json.dumps({'project': project_id, 'result': result,
                                                  'manifest': json.loads(manifest.read_text())}, indent=2))
+
+        click('workspaceLauncher')
+        click('selectProject-alpha')
+        self.wait(lambda: window.property('workspaceProject') == 'alpha')
+        self.assertEqual(self.bridge.snapshot['id'], 'alpha')
+        self.assertFalse(item('boardManagerWindow').isVisible())
+        self.assertNotIn('firmware', self.bridge.results)
 
     def test_board_manager_inspects_and_switches_board_in_shared_project(self):
         window, item, click = self.open_desktop()

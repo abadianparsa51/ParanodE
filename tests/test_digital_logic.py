@@ -115,10 +115,9 @@ class DigitalLogicTests(unittest.TestCase):
     def test_native_studio_saves_runs_and_exports_through_shared_sdk(self):
         from PySide6.QtCore import QUrl, Qt
         from PySide6.QtGui import QGuiApplication
-        from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtQuick import QQuickItem
         from PySide6.QtTest import QTest
-        from native.studio_sdk import StudioBridge
+        from native.app import NativeDesktop
 
         app = QGuiApplication.instance() or QGuiApplication([])
         with tempfile.TemporaryDirectory() as folder:
@@ -127,14 +126,9 @@ class DigitalLogicTests(unittest.TestCase):
                 project_core.ProjectRepository(db).commit(
                     'digital', 0, project_core.from_legacy(new_project('proximity-led')), {}, 'ImportLegacy'
                 )
-            bridge = StudioBridge(path)
-            engine = QQmlApplicationEngine()
-            engine.rootContext().setContextProperty('bridge', bridge)
-            engine.load(str(Path('native/qml/Main.qml').resolve()))
+            desktop = NativeDesktop(path)
+            bridge, window = desktop.bridge, desktop.window
             try:
-                self.assertTrue(engine.rootObjects(), 'Native QML failed to load.')
-                window = engine.rootObjects()[0]
-
                 def wait(predicate):
                     for _ in range(150):
                         app.processEvents()
@@ -166,8 +160,7 @@ class DigitalLogicTests(unittest.TestCase):
                 bridge.exportDigitalArtifact(QUrl.fromLocalFile(str(target)), 'source', False)
                 self.assertEqual(target.read_bytes(), bridge.results['digital']['evidence']['source'].encode('utf-8'))
             finally:
-                bridge.close()
-                engine.deleteLater()
+                desktop.close()
                 app.processEvents()
 
 

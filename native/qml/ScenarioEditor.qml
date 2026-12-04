@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Item {
     id: editor
+    required property QtObject bridge
     signal wiringRequested()
     signal projectRequested()
     property bool inspecting: false

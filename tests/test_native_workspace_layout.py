@@ -12,14 +12,12 @@ class NativeWorkspaceLayoutTests(unittest.TestCase):
     def test_raise_window_restores_foreground_on_restart(self):
         from PySide6.QtCore import QPointF, Qt
         from PySide6.QtGui import QGuiApplication
-        from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtQuick import QQuickItem
         from PySide6.QtTest import QTest
 
-        from native.studio_sdk import StudioBridge
+        from native.app import NativeDesktop
 
         app = QGuiApplication.instance() or QGuiApplication([])
-        qml = Path(__file__).resolve().parents[1] / "native/qml/Main.qml"
         project_id = "native-window-order"
 
         def click(window, target, point=None):
@@ -37,14 +35,9 @@ class NativeWorkspaceLayoutTests(unittest.TestCase):
                 )
 
             for restarting in (False, True):
-                bridge = StudioBridge(folder)
-                engine = QQmlApplicationEngine()
-                engine.rootContext().setContextProperty("bridge", bridge)
-                window = None
+                desktop = NativeDesktop(folder)
+                bridge, window = desktop.bridge, desktop.window
                 try:
-                    engine.load(str(qml))
-                    self.assertTrue(engine.rootObjects(), "Native Workspace failed to load")
-                    window = engine.rootObjects()[0]
                     for _ in range(250):
                         if window.isExposed() and window.property("workspaceProject") == project_id:
                             break
@@ -66,8 +59,5 @@ class NativeWorkspaceLayoutTests(unittest.TestCase):
                     self.assertEqual(window.property("foreground").property("studioId"), "project")
                     self.assertEqual(bridge.snapshot["revision"], 1)
                 finally:
-                    if window is not None:
-                        window.close()
-                    bridge.close()
-                    engine.deleteLater()
+                    desktop.close()
                     app.processEvents()

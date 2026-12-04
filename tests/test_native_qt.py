@@ -6,17 +6,15 @@ from engine.project import new_project
 class NativeQtTests(unittest.TestCase):
  def test_actual_qml_controls_and_firmware(self):
   from PySide6.QtGui import QGuiApplication
-  from PySide6.QtQml import QQmlApplicationEngine
-  from PySide6.QtCore import QObject,Qt,QPoint
+  from PySide6.QtCore import QObject,Qt,QPoint,QProcess
   from PySide6.QtTest import QTest
   from PySide6.QtQuick import QQuickItem
-  from native.studio_sdk import StudioBridge
+  from native.app import NativeDesktop
   app=QGuiApplication.instance() or QGuiApplication([])
   with tempfile.TemporaryDirectory() as folder:
    with storage.database(Path(folder)) as db:project_core.ProjectRepository(db).commit('native-ui',0,project_core.from_legacy(new_project("proximity-led")),{},'NativeUIAcceptance')
-   bridge=StudioBridge(folder);engine=QQmlApplicationEngine();engine.rootContext().setContextProperty('bridge',bridge);engine.load(str(Path('native/qml/Main.qml').resolve()))
-   self.assertTrue(engine.rootObjects(),'Actual QML compilation/load failed')
-   window=engine.rootObjects()[0]
+   desktop=NativeDesktop(folder)
+   bridge,window=desktop.bridge,desktop.window
    def wait(check):
     for _ in range(150):
      app.processEvents();QTest.qWait(20)
@@ -46,5 +44,7 @@ class NativeQtTests(unittest.TestCase):
     Path('.work/native-qt').mkdir(exist_ok=True)
     self.assertTrue(window.grabWindow().save('.work/native-qt/simulation-desktop.png'))
     with storage.database(Path(folder)) as db:self.assertEqual(project_core.ProjectRepository(db).get('native-ui').revision,3)
-   finally:window.close();bridge.close();engine.deleteLater();app.processEvents()
+   finally:desktop.close();app.processEvents()
+   self.assertEqual(bridge.process.state(), QProcess.NotRunning)
+   desktop.close()
 if __name__=='__main__':unittest.main()

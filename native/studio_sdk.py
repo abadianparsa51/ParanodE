@@ -28,7 +28,7 @@ class StudioBridge(QObject):
     circuitPositionSaved = Signal(str, str, float, float)
     circuitPositionFailed = Signal(str, str, str)
 
-    def __init__(self, data, parent=None):
+    def __init__(self, data, parent=None, *, autostart=True):
         super().__init__(parent)
         self._snapshot = {}
         self._projects = []
@@ -66,7 +66,14 @@ class StudioBridge(QObject):
         self.process.finished.connect(
             lambda code, _: self._disconnect(f'PEE process exited ({code}).')
         )
-        self.process.start(sys.executable, ['-m', 'engine.native_ipc', '--data', str(data)])
+        self._data = str(data)
+        if autostart:
+            self.start()
+
+    def start(self):
+        if self._closed or self._failed or self.process.state() != QProcess.NotRunning:
+            return
+        self.process.start(sys.executable, ['-m', 'engine.native_ipc', '--data', self._data])
 
     @Property('QVariantMap', notify=changed)
     def snapshot(self):

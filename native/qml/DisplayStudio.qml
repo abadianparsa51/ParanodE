@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 RowLayout {
     id: studio
+    required property QtObject bridge
     property alias dirty: editor.dirty
     property var designs: ({})
     property bool validDraft: false
@@ -377,7 +378,7 @@ RowLayout {
             Accessible.name: "Button destination screen"
             onActivated: studio.editWidget(studio.selected, {target: currentIndex})
         }
-        EngineeringJsonEditor {
+        EngineeringJsonEditor { bridge: studio.bridge;
             id: editor; section: "display"; Layout.fillWidth: true; Layout.fillHeight: true
             onTextChanged: studio.readDraft()
         }

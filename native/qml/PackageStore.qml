@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 
 Flickable {
     id: store
+    required property QtObject bridge
     contentWidth: width
     contentHeight: body.implicitHeight
     clip: true

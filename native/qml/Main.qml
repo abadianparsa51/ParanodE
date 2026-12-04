@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtQuick.Controls.Basic
 Window {
  id: desktop;width:1440;height:900;visible:true;color:Design.background;title:"ParanodE OS — ICSCO · PEE"
+ required property QtObject bridge
  palette.window:Design.panel
  palette.windowText:"white"
  palette.base:"#1a1e17"
@@ -183,7 +184,7 @@ Window {
    onActivated:desktop.raiseWindow(boardManager)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(boardManager)
-   BoardManager { anchors.fill:parent }
+   BoardManager { bridge:desktop.bridge; anchors.fill:parent }
   }
   StudioWindow {
    id:moduleStore; objectName:"moduleStoreWindow"; visible:false; studioId:"module-store"; title:"Module Store"
@@ -193,7 +194,7 @@ Window {
    onActivated:desktop.raiseWindow(moduleStore)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(moduleStore)
-   PackageStore { anchors.fill:parent }
+   PackageStore { bridge:desktop.bridge; anchors.fill:parent }
   }
   StudioWindow{id:project;objectName:"projectWindow";studioId:"project";visible:false;title:"Project model";normalBounds:Qt.rect(20,20,620,480)
    onMoved:(px,py)=>bridge.position(studioId,px,py)
@@ -269,7 +270,7 @@ Window {
    onActivated:desktop.raiseWindow(displayStudio)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(displayStudio)
-   DisplayStudio { id:displayEditor; anchors.fill:parent }
+   DisplayStudio { bridge:desktop.bridge; id:displayEditor; anchors.fill:parent }
   }
   StudioWindow {
    id:gpsStudio; visible:false; studioId:"gps"; title:"GPS Studio"
@@ -278,7 +279,7 @@ Window {
    onActivated:desktop.raiseWindow(gpsStudio)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(gpsStudio)
-   GpsStudio { id:gpsEditor; anchors.fill:parent }
+   GpsStudio { bridge:desktop.bridge; id:gpsEditor; anchors.fill:parent }
   }
   StudioWindow {
    id:communication; visible:false; studioId:"communication"; title:"Communication and IoT Studio"
@@ -287,7 +288,7 @@ Window {
    onActivated:desktop.raiseWindow(communication)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(communication)
-   CommunicationStudio { id:communicationEditor; anchors.fill:parent }
+   CommunicationStudio { bridge:desktop.bridge; id:communicationEditor; anchors.fill:parent }
   }
   StudioWindow {
    id:digital
@@ -298,7 +299,7 @@ Window {
    onActivated:desktop.raiseWindow(digital)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(digital)
-   DigitalStudio { id:digitalEditor; anchors.fill:parent }
+   DigitalStudio { bridge:desktop.bridge; id:digitalEditor; anchors.fill:parent }
   }
   StudioWindow {
    id:scenario
@@ -311,6 +312,7 @@ Window {
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(scenario)
    ScenarioEditor {
+    bridge:desktop.bridge
     id:scenarioEditor
     objectName:"scenarioEditor"
     anchors.fill:parent
@@ -348,6 +350,7 @@ Window {
      width:parent.width; height:180; clip:true; spacing:4; model:bridge.projects
      delegate:StudioButton {
       required property var modelData
+      objectName:"selectProject-" + modelData.id
       width:ListView.view.width; text:modelData.model.metadata.name
       active:modelData.id === desktop.workspaceProject
       onClicked:{

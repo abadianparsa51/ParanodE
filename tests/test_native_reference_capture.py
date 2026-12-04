@@ -18,11 +18,10 @@ class NativeReferenceCaptureTests(unittest.TestCase):
         os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
         from PySide6.QtCore import QPoint, Qt
         from PySide6.QtGui import QGuiApplication, QImage
-        from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtQuick import QQuickWindow
         from PySide6.QtTest import QTest
 
-        from native.studio_sdk import StudioBridge
+        from native.app import NativeDesktop
 
         # Windows offscreen Qt does not load the approved system font.
         platform = "windows" if os.name == "nt" else os.environ.get("QT_QPA_PLATFORM", "offscreen")
@@ -57,17 +56,14 @@ class NativeReferenceCaptureTests(unittest.TestCase):
             self.fail(f"Expected Qt state was not reached. PEE reported {bridge.status[:240]}")
 
         def open_workspace(directory):
-            bridge = StudioBridge(directory)
-            engine = QQmlApplicationEngine()
-            engine.rootContext().setContextProperty("bridge", bridge)
-            engine.load(str(ROOT / "native/qml/Main.qml"))
-            self.assertTrue(engine.rootObjects(), "Native QML failed to load")
-            window = engine.rootObjects()[0]
+            desktop = NativeDesktop(directory)
+            self.addCleanup(desktop.close)
+            bridge, window = desktop.bridge, desktop.window
             self.assertIsInstance(window, QQuickWindow)
             ratio = window.devicePixelRatio()
             window.resize(round(reference.width() / ratio), round(reference.height() / ratio))
             wait(lambda: bridge.snapshot.get("id") == "scenario-reference" and window.isExposed(), bridge)
-            return bridge, engine, window
+            return bridge, desktop, window
 
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -89,7 +85,7 @@ class NativeReferenceCaptureTests(unittest.TestCase):
                 repository = project_core.ProjectRepository(db)
                 repository.commit("scenario-reference", 0, project_core.from_legacy(project), {}, "CaptureSeed")
 
-            bridge, engine, window = open_workspace(directory)
+            bridge, desktop, window = open_workspace(directory)
             try:
                 # The launcher opens the same Scenario window as the taskbar and rail.
                 click(window, "workspaceLauncher")
@@ -140,12 +136,10 @@ class NativeReferenceCaptureTests(unittest.TestCase):
                 click(window, "openScenario")
                 self.assertTrue(scenario.isVisible())
             finally:
-                window.close()
-                bridge.close()
-                engine.deleteLater()
+                desktop.close()
                 app.processEvents()
 
-            bridge, engine, window = open_workspace(directory)
+            bridge, desktop, window = open_workspace(directory)
             try:
                 self.assertTrue(item(window, "scenarioWindow").isVisible(), "Scenario did not restore")
                 self.assertTrue(item(window, "scenarioWindow").property("maximized"))
@@ -164,8 +158,6 @@ class NativeReferenceCaptureTests(unittest.TestCase):
                 self.assertEqual(image.size(), reference.size())
                 self.assertTrue(image.save(str(CAPTURE)), str(CAPTURE))
             finally:
-                window.close()
-                bridge.close()
-                engine.deleteLater()
+                desktop.close()
                 app.processEvents()
 

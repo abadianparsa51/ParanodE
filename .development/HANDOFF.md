@@ -1,5 +1,11 @@
 # Recovery checkpoint
 
+## Shared Qt lifecycle
+
+- Host smoke is verified with `.venv312/bin/python`. Earlier NEON failures were isolated to the tested agent environment. The desktop now initializes QML with one explicit StudioBridge, starts PEE after QML loads, and destroys the QML engine before closing the bridge.
+- Six targeted suites passed 19 tests with zero QML TypeErrors, including launcher-driven project switching, affected Studio synchronization, and shutdown. The production Cocoa entry point started and exited cleanly on SIGTERM. Revision and log hashes are in `.work/recovery/qt-lifecycle/evidence.json`.
+- Continue integrated workspace reference alignment. The Scenario interaction passed and the unchanged visual gate measured 5.36% against 5%.
+
 ## Integrated project lifecycle
 
 - The native launcher creates projects through PEE, restores the last active project, and shows renamed projects from the same authoritative snapshot. Board Manager and Engineering use that context. The migration HTTP interface projects the same UPM records and enforces the same revision.

@@ -91,21 +91,16 @@ class NativeDisplayTests(unittest.TestCase):
     def test_widget_creation_save_and_button_preview(self):
         from PySide6.QtCore import Qt, QUrl
         from PySide6.QtGui import QColor, QGuiApplication, QImage
-        from PySide6.QtQml import QQmlApplicationEngine
         from PySide6.QtQuick import QQuickWindow
         from PySide6.QtTest import QTest
-        from native.studio_sdk import StudioBridge
+        from native.app import NativeDesktop
 
         app = QGuiApplication.instance() or QGuiApplication([])
         with tempfile.TemporaryDirectory() as folder:
             with storage.database(Path(folder)) as db:
                 project_core.ProjectRepository(db).commit("bench", 0, project_core.from_legacy(lvgl_project()), {}, "Seed")
-            bridge = StudioBridge(folder)
-            qml = QQmlApplicationEngine()
-            qml.rootContext().setContextProperty("bridge", bridge)
-            qml.load(str(Path("native/qml/Main.qml").resolve()))
-            self.assertTrue(qml.rootObjects())
-            window = qml.rootObjects()[0]
+            desktop = NativeDesktop(folder)
+            bridge, window = desktop.bridge, desktop.window
             self.assertIsInstance(window, QQuickWindow)
 
             def item(name):
@@ -155,10 +150,8 @@ class NativeDisplayTests(unittest.TestCase):
                 pixels = bridge.displayImage(QUrl.fromLocalFile(str(filename)), "#0000ff", 64, 64)
                 self.assertEqual(pixels, {"format": "rgb565", "width": 2, "height": 1, "data": "f800001f"})
             finally:
-                window.close()
-                qml.deleteLater()
+                desktop.close()
                 app.processEvents()
-                bridge.close()
 
 
 class MQTTProvisioningTests(unittest.TestCase):

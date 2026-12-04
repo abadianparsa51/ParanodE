@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 RowLayout {
     id: studio
+    required property QtObject bridge
     property string selectedPin: ""
     property bool back: false
     property bool comparing: false
