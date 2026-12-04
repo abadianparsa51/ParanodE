@@ -12,6 +12,14 @@
 
 ## 1. Authority and Implementation Philosophy
 
+### Optimized execution policy
+
+- The approved Product Contract defines the deliverables. This execution policy governs delivery. Preserve both original master directives, all 30 original Studios, all approved engineering capabilities, managed engineering providers, PEE, UPM, the native desktop and Debian ARM64 requirements.
+- Reuse existing source, verified implementations, checkpoints and infrastructure. Load only requirements relevant to the active task. Develop the graphical workflow, engineering logic, persistence and cross-Studio integration together. Use deterministic tools and the lowest sufficient reasoning level where supported. Escalate only for technical need. Avoid repeat scans, context loading, log polling and verbose reporting. Use the existing architecture and controller.
+- Accept a Studio only after verifying its approved graphical interface, engineering behavior, PEE integration, UPM persistence and applicable end-to-end tests. Unit coverage is supporting evidence. Preserve all existing acceptance gates and the mandatory STM32 Cortex-M reference project. Record actual engineering and physical evidence.
+- Preserve the existing verified ARM64 image. Rebuild at meaningful integration milestones. Deliver the final release image after all mandatory product requirements are verified.
+- Continue the existing goal through all eligible work. Keep concise checkpoints and evidence, respect usage limits, and stop at verified completion or a genuine blocker requiring intervention.
+
 This directive consolidates all previously approved ParanodE architecture, implementation, UI/UX, autonomous development, resource optimization, and acceptance directives into one authoritative execution policy.
 
 It supersedes conflicting or duplicated execution instructions.

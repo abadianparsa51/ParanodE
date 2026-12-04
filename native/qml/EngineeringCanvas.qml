@@ -1,10 +1,14 @@
 import QtQuick
+import QtQuick.Controls.Basic
 
 Rectangle {
     id: graph
     color: Design.background
     border.color: Design.border
     required property var studio
+    property var pinsFor: null
+    property var selectedTerminal: null
+    signal pinSelected(string component, string pin)
     readonly property var snapshot: studio.snapshot
     readonly property var parts: snapshot.model ? snapshot.model.hardware.components : []
     property string displayedProject: ""
@@ -37,6 +41,23 @@ Rectangle {
     onSnapshotChanged: syncComponents()
     Component.onCompleted: syncComponents()
     onDraftsChanged: wires.requestPaint()
+
+    Menu {
+        id: pinMenu
+        property string componentId: ""
+        property var pins: []
+        Instantiator {
+            model: pinMenu.pins
+            delegate: MenuItem {
+                required property string modelData
+                objectName: "canvasTerminal-" + modelData
+                text: modelData
+                onTriggered: graph.pinSelected(pinMenu.componentId, modelData)
+            }
+            onObjectAdded: (index, item) => pinMenu.insertItem(index, item)
+            onObjectRemoved: (index, item) => pinMenu.removeItem(item)
+        }
+    }
 
     Connections {
         target: graph.studio
@@ -95,7 +116,7 @@ Rectangle {
             x: position.x
             y: position.y
             color: Design.panel
-            border.color: Design.accent
+            border.color: graph.selectedTerminal?.component === modelData ? "white" : Design.accent
             radius: 5
 
             Text {
@@ -132,6 +153,19 @@ Rectangle {
                     delete remaining[key]
                     graph.failures = remaining
                     graph.studio.componentPosition(projectId, revision, part.modelData, draft.x, draft.y)
+                }
+            }
+            StudioButton {
+                id: pinsButton
+                anchors { top: parent.bottom; right: parent.right }
+                objectName: "canvasPins-" + part.modelData
+                visible: graph.pinsFor !== null && graph.pinsFor(part.modelData).length > 0
+                height: 22
+                text: "Pins"
+                onClicked: {
+                    pinMenu.componentId = part.modelData
+                    pinMenu.pins = graph.pinsFor(part.modelData)
+                    pinMenu.popup(pinsButton, 0, pinsButton.height)
                 }
             }
         }

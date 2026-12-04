@@ -247,6 +247,24 @@ class EngineeringEngine:
             return 'gps', self.gps_evidence(snapshot, operation, arguments)
         if operation.startswith('mqtt-'):
             return 'communication', self.mqtt_evidence(snapshot, operation, arguments)
+        if operation == 'circuit':
+            self.fields(arguments, set())
+            return 'electrical', circuit.analyze(component_registry.with_board(snapshot.model), self.registry)
+        if operation == 'guided-build':
+            self.fields(arguments, set())
+            topology = snapshot.model['circuit']
+            electrical = circuit.analyze(component_registry.with_board(snapshot.model), self.registry)
+            steps = [
+                {'action': 'place', 'start': placement['terminal'],
+                 'end': {'component': board['id'], 'pin': placement['hole']}}
+                for board in topology.get('breadboards', []) for placement in board['placements']
+            ]
+            steps.extend(
+                {'action': 'connect', 'net': net['id'], 'start': net['terminals'][0], 'end': endpoint}
+                for net in topology.get('nets', []) for endpoint in net['terminals'][1:]
+            )
+            return 'assembly', {'steps': steps, 'errors': electrical['errors'],
+                                'warnings': electrical['warnings'], 'physical_verified': False}
         if operation in ('digital-truth-table', 'digital-evaluate', 'digital-source'):
             if 'digital' not in snapshot.model:
                 raise ValueError('Save a digital design before running this operation.')
@@ -424,7 +442,7 @@ class EngineeringEngine:
             raise ValueError('Engineering result does not identify a real source revision.')
         if current.semantic_hash != semantic_hash:
             raise core.Conflict('Engineering inputs changed while the operation ran; result is stale.')
-        if not isinstance(kind, str) or kind not in ('validation','simulation','firmware','build','deployment','diagnostics','pcb','electrical','digital','gps','communication','extension'):
+        if not isinstance(kind, str) or kind not in ('validation','simulation','firmware','build','deployment','diagnostics','pcb','electrical','digital','gps','communication','extension','assembly'):
             raise ValueError('Unsupported engineering result kind.')
         identifier_result = uuid.uuid4().hex
         self.db.execute('INSERT INTO engineering_results VALUES(?,?,?,?,?,?,?)',

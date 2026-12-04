@@ -139,7 +139,11 @@ def save_project(project):
             db.execute("INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
                        (identifier, encoded, updated))
         saved_revision = repository.get(identifier).revision
-    return {**document, "id": identifier, "updated": updated, "expected_revision": saved_revision}
+        revision_updated = db.execute(
+            "SELECT created_ms FROM engineering_revisions WHERE project_id = ? AND revision = ?",
+            (identifier, saved_revision),
+        ).fetchone()[0]
+    return {**document, "id": identifier, "updated": revision_updated, "expected_revision": saved_revision}
 
 
 def project_history(identifier):
@@ -151,6 +155,9 @@ def project_history(identifier):
 
 
 def ports():
+    if os.environ.get("PAOS_HOST_PROFILE") == "rpi3bplus":
+        from .serial_ports import discover
+        return discover(comports())
     return [{"path": entry.device, "description": entry.description, "serial": entry.serial_number}
             for entry in sorted(comports()) if entry.vid is not None]
 
@@ -399,9 +406,18 @@ def append_job(message, stage=None):
         del job["log"][:-350]
 
 
+def publish_job_state():
+    if target := os.environ.get("PAOS_JOB_STATE_FILE"):
+        path = Path(target)
+        status = {"state": job.get("state") if job else "idle", "action": job.get("action") if job else None}
+        storage.atomic_write(path, json.dumps(status).encode())
+        path.chmod(0o644)
+
+
 def persist_last_job():
     try:
         storage.atomic_write(DATA / "last-job.json", json.dumps(job).encode())
+        publish_job_state()
     except OSError as error:
         append_job(f"Could not persist the job log: {error}")
 
@@ -894,13 +910,8 @@ class Api(BaseHTTPRequestHandler):
                     if type(payload["expected_revision"]) is not int or snapshot.revision != payload["expected_revision"]:
                         raise project_core.Conflict("Project revision changed; reload before running this operation.")
                     project = engine.projection(snapshot)
-                if match[2] in ("spice", "spice-netlist", "pcb-export", "pcb-drc"):
+                if match[2] in ("spice", "spice-netlist", "pcb-export", "pcb-drc", "circuit"):
                     kind,evidence=engine.tool_evidence(snapshot,match[2],payload["arguments"])
-                elif match[2] == "circuit":
-                    if payload["arguments"]:
-                        raise ValueError("Circuit validation accepts no additional arguments.")
-                    evidence = pee.circuit.analyze(pee.component_registry.with_board(snapshot.model), engine.registry)
-                    kind = "electrical"
                 elif match[2] == "validate":
                     if payload["arguments"]:
                         raise ValueError("Validation accepts no additional arguments.")
@@ -1050,9 +1061,13 @@ def recover_interrupted_jobs():
 
 
 if __name__ == "__main__":
+    if os.environ.get("PAOS_HOST_PROFILE") == "rpi3bplus":
+        from .host_platform import enforce
+        enforce()
     with storage.file_lock(DATA / ".service.lock", "This PA OS workspace is already open."):
         job = load_last_job()
         recover_interrupted_jobs()
+        publish_job_state()
         port = int(os.environ.get("PAOS_PORT", 8765))
         with ThreadingHTTPServer(("127.0.0.1", port), Api) as http:
             system_status.configure_logging(DATA)

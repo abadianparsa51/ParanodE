@@ -20,10 +20,10 @@ Window {
  property int stackOrder: 10
  property string workspaceProject: ""
  property var canonicalPositions: ({})
- property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore, boardManager]
+ property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore, boardManager, breadboard, components, guided, schematic]
  readonly property bool engineeringDraft: displayEditor.dirty || gpsEditor.dirty || communicationEditor.dirty
- property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager"]
- property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤"]
+ property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager", "Breadboard Studio", "Component Manager", "Guided Build", "Schematic Studio"]
+ property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤", "⠿", "⊕", "▸", "⌇"]
  property string clockText: Qt.formatTime(new Date(), "hh:mm:ss")
  property var foreground: null
 
@@ -48,6 +48,10 @@ Window {
   else if (i === 3) openWindow(scenario)
   else if (i === 4) openWindow(moduleStore)
   else if (i === 5) openWindow(boardManager)
+  else if (i === 6) openWindow(breadboard)
+  else if (i === 7) openWindow(components)
+  else if (i === 8) openWindow(guided)
+  else if (i === 9) openWindow(schematic)
  }
  function closeWindow(w) {
   if (w === scenario && scenarioEditor.unsaved) {
@@ -161,10 +165,11 @@ Window {
     StudioButton {
      required property int index
      required property string modelData
-     objectName: index === 3 ? "openScenario" : ""
+     objectName: index === 2 ? "openWiring" : index === 3 ? "openScenario" : index === 6 ? "openBreadboard" : index === 7 ? "openComponents" : index === 8 ? "openGuidedBuild" : ""
      width:43; height:43; text:desktop.symbols[index]; outlined:true
      active:(index === 2 && desktop.foreground === circuit) || (index === 3 && desktop.foreground === scenario)
-         || (index === 5 && desktop.foreground === boardManager)
+         || (index === 5 && desktop.foreground === boardManager) || (index === 6 && desktop.foreground === breadboard)
+         || (index === 7 && desktop.foreground === components) || (index === 8 && desktop.foreground === guided)
      onClicked:desktop.openStudio(index)
      ToolTip.visible:containsPointer
      ToolTip.text:modelData
@@ -245,7 +250,45 @@ Window {
    onActivated:desktop.raiseWindow(circuit)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(circuit)
-   EngineeringCanvas{anchors.fill:parent;studio:bridge}
+   WiringStudio{id:wiringEditor;anchors.fill:parent;bridge:desktop.bridge}
+  }
+  StudioWindow {
+   id:schematic; visible:false; studioId:"schematic"; title:"Schematic Studio"
+   normalBounds:Qt.rect(85,75,760,520)
+   onActivated:desktop.raiseWindow(schematic)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(schematic)
+   SchematicStudio { anchors.fill:parent; bridge:desktop.bridge }
+  }
+  StudioWindow {
+   id:guided; visible:false; studioId:"guided"; title:"Guided Build"
+   normalBounds:Qt.rect(80,75,680,490)
+   onActivated:desktop.raiseWindow(guided)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(guided)
+   GuidedBuild {
+    anchors.fill:parent; bridge:desktop.bridge
+    onInspectTerminal: (component, pin) => {
+     desktop.openWindow(circuit)
+     wiringEditor.inspectTerminal(component, pin)
+    }
+   }
+  }
+  StudioWindow {
+   id:components; visible:false; studioId:"components"; title:"Component Manager"
+   normalBounds:Qt.rect(70,65,740,490)
+   onActivated:desktop.raiseWindow(components)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(components)
+   ComponentManager { anchors.fill:parent; bridge:desktop.bridge }
+  }
+  StudioWindow {
+   id:breadboard; visible:false; studioId:"breadboard"; title:"Breadboard Studio"
+   normalBounds:Qt.rect(canvas.width*0.03,canvas.height*0.04,canvas.width*0.91,canvas.height*0.89)
+   onActivated:desktop.raiseWindow(breadboard)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(breadboard)
+   BreadboardStudio { anchors.fill:parent; bridge:desktop.bridge }
   }
   StudioWindow{id:simulation;visible:false;studioId:"simulation";title:"Simulation Studio · Scenario";normalBounds:Qt.rect(50,60,620,480)
    onMoved:(px,py)=>bridge.position(studioId,px,py)

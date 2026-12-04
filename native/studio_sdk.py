@@ -1,11 +1,13 @@
 ﻿"""Shared Qt Studio session over the existing PEE stdio IPC."""
 import base64
 from hashlib import sha256
+from io import BytesIO
 import json
 import shutil
 import sys
 from pathlib import Path
 from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from PySide6.QtCore import QObject, Property, QProcess, QSaveFile, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
@@ -15,6 +17,7 @@ class StudioBridge(QObject):
     changed = Signal()
     projectsChanged = Signal()
     boardsChanged = Signal()
+    circuitComponentsChanged = Signal()
     messageChanged = Signal()
     errorChanged = Signal()
     eventsReceived = Signal(str, 'QVariantList')
@@ -33,6 +36,8 @@ class StudioBridge(QObject):
         self._snapshot = {}
         self._projects = []
         self._boards = []
+        self._circuit_components = []
+        self._circuit_pins = {}
         self._message = 'Starting PEE'
         self._error = {}
         self._results = {}
@@ -90,6 +95,19 @@ class StudioBridge(QObject):
     def _board_catalog(self, boards):
         self._boards = boards
         self.boardsChanged.emit()
+
+    @Property('QVariantList', notify=circuitComponentsChanged)
+    def circuitComponents(self):
+        return self._circuit_components
+
+    @Property('QVariantMap', notify=circuitComponentsChanged)
+    def circuitPins(self):
+        return self._circuit_pins
+
+    def _circuit_component_catalog(self, catalog):
+        self._circuit_components = catalog['primitives']
+        self._circuit_pins = catalog['pins']
+        self.circuitComponentsChanged.emit()
 
     @Property('QVariantMap', notify=errorChanged)
     def error(self):
@@ -236,6 +254,7 @@ class StudioBridge(QObject):
             return
         self._request('projects', {}, self._listed, scoped=False)
         self._request('boardCatalog', {}, self._board_catalog, scoped=False)
+        self._request('circuitComponentCatalog', {}, self._circuit_component_catalog, scoped=False)
         self.timer.start()
 
     def _listed(self, projects):
@@ -382,10 +401,36 @@ class StudioBridge(QObject):
     def replaceBoard(self, board, project_id, revision):
         self.command('ReplaceBoard', {'board': board}, project_id=project_id, revision=revision)
 
+    @Slot(str, int, 'QVariantList')
+    def saveBreadboards(self, project_id, revision, boards):
+        if self._check_revision(project_id, revision, self._report):
+            nets = self._snapshot['model']['circuit']['nets']
+            self.command('ReplaceCircuit', {'nets': nets, 'breadboards': boards},
+                         project_id=project_id, revision=revision)
+
+    @Slot(str, int, 'QVariantList')
+    def saveCircuitNets(self, project_id, revision, nets):
+        if self._check_revision(project_id, revision, self._report):
+            boards = self._snapshot['model']['circuit']['breadboards']
+            self.command('ReplaceCircuit', {'nets': nets, 'breadboards': boards},
+                         project_id=project_id, revision=revision)
+
+    @Slot(str, int, str, str, 'QVariantMap')
+    def saveCircuitComponent(self, project_id, revision, identity, profile, parameters):
+        arguments = {'id': identity, 'parameters': parameters}
+        if profile:
+            arguments['profile'] = profile
+        self.command('AddCircuitComponent' if profile else 'SetCircuitComponentParameters', arguments,
+                     project_id=project_id, revision=revision)
+
+    @Slot(str, int, str)
+    def removeCircuitComponent(self, project_id, revision, identity):
+        self.command('RemoveCircuitComponent', {'id': identity}, project_id=project_id, revision=revision)
+
     @Slot(str, str, int, str)
     def saveStudioDocument(self, section, project_id, revision, document):
         contracts = {'display': ('ReplaceDisplayDesigns', 'designs'), 'gps': ('ConfigureGPS', 'configuration'),
-                     'communication': ('ConfigureMQTT', 'configuration')}
+                     'communication': ('ConfigureMQTT', 'configuration'), 'pcb': ('ReplacePCBLayout', 'layout')}
         try:
             command, field = contracts[section]
             value = json.loads(document)
@@ -485,7 +530,7 @@ class StudioBridge(QObject):
 
     @Slot(str)
     def execute(self, method):
-        if method not in ('validate', 'firmware'):
+        if method not in ('validate', 'firmware', 'circuit'):
             self._report({'code': 'unsupported_operation', 'message': 'Unsupported engineering operation.'})
             return
         self._analyze(method)
@@ -524,6 +569,35 @@ class StudioBridge(QObject):
                 rgb565 = ((pixel >> 8) & 0xF800) | ((pixel >> 5) & 0x07E0) | ((pixel >> 3) & 0x1F)
                 data.extend(rgb565.to_bytes(2, 'big'))
         return {'format': 'rgb565', 'width': image.width(), 'height': image.height(), 'data': data.hex()}
+
+    @Slot(QUrl)
+    def exportSchematic(self, url):
+        result = self._results.get('pcb')
+        try:
+            if not result or result['stale'] or self._is_stale(result) or not url.isLocalFile():
+                raise ValueError('Choose a local file and a current schematic result.')
+            artifacts = result['evidence'].get('schematic_artifacts', [])
+            expected = {'project.kicad_sch', 'project.kicad_pro', 'primitives.kicad_sym',
+                        'sym-lib-table', 'fp-lib-table', 'netlist.xml'}
+            if len(artifacts) != len(expected) or {item['name'] for item in artifacts} != expected:
+                raise ValueError('The current result does not contain a complete schematic bundle.')
+            buffer = BytesIO()
+            with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
+                for item in artifacts:
+                    content = base64.b64decode(item['content'], validate=True)
+                    if len(content) != item['bytes'] or sha256(content).hexdigest() != item['sha256']:
+                        raise ValueError('Schematic artifact integrity check failed.')
+                    archive.writestr(item['name'], content)
+            content = buffer.getvalue()
+            output = QSaveFile(url.toLocalFile())
+            if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            if output.write(content) != len(content) or not output.commit():
+                raise OSError(output.errorString())
+            self._clear_error()
+            self._message_text(f'Saved schematic from revision {result["revision"]}.')
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            self._report({'code': 'schematic_export_failed', 'message': str(error)})
 
     @Slot(QUrl, str, bool)
     def exportDigitalArtifact(self, url, field, view_waveform):

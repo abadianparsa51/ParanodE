@@ -24,7 +24,12 @@ def evaluate(root):
   for artifact in artifacts:
    try:
     file=(root/artifact['path']).resolve();file.relative_to(root.resolve())
-    valid=valid and file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest()==artifact['sha256']
+    if valid and file.is_file():
+     digest=hashlib.sha256()
+     with file.open('rb') as stream:
+      for chunk in iter(lambda: stream.read(1024*1024),b''):digest.update(chunk)
+     valid=digest.hexdigest()==artifact['sha256']
+    else:valid=False
    except (OSError,ValueError,KeyError,TypeError):valid=False
   result[gate]='VERIFIED' if valid else 'NOT_VERIFIED'
  return result

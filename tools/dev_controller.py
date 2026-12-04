@@ -381,7 +381,7 @@ def completed_checkpoint(entry):
     return None
 
 
-def run(max_batches=None,retry_checks=None):
+def run(max_batches=None,retry_checks=None,verify_existing=None):
     if os.environ.get('PARANODE_CONTROLLER_CHILD'):raise RuntimeError('An agent child must not start another development controller.')
     STATE_DIR.mkdir(parents=True,exist_ok=True)
     with file_lock(STATE_DIR/'controller.lock','A development controller is already running.'):
@@ -404,6 +404,47 @@ def run(max_batches=None,retry_checks=None):
             if active.get('routing'):recovered.setdefault('session_route',active['routing'])
             state['active']=None;save(state)
         policy.migrate(state)
+        if verify_existing:
+            target=next((t for t in tasks if t['id']==verify_existing),None)
+            if target is None:
+                raise ValueError('Unknown verification task')
+            entry=state['tasks'].get(verify_existing,{})
+            if entry.get('state') not in ('in_progress','blocked','budget_wait','pending'):
+                raise ValueError('Task is not eligible for verification')
+            if not all(state['tasks'].get(d,{}).get('state')=='verified' for d in target.get('depends',[])):
+                raise ValueError('Dependencies are not verified')
+            if entry.get('scope_violations'):
+                raise ValueError('Unresolved scope violations')
+            state['attempts']+=1
+            folder=STATE_DIR/'runs'/f"{state['attempts']:05d}-{verify_existing}"
+            folder.mkdir(parents=True,exist_ok=False)
+            state['state']='running'
+            state['next_action']=verify_existing
+            save(state)
+            checks=[]
+            def track(pid,identity,log):
+                state['active']={'task_id':verify_existing,'kind':'check','pid':pid,'identity':identity,'owns_process_group':os.name!='nt','log':log,'started':now()}
+                save(state)
+            try:
+                if any(c['id']=='native-visual' for c in target.get('checks',[])):
+                    (ROOT/'.work/native-qt/scenario-studio.png').unlink(missing_ok=True)
+                for check in target.get('checks',[]):
+                    if STOP.exists():break
+                    checks.append(run_check(check,folder,environment(),track))
+                    state['active']=None
+                    save(state)
+                passed=bool(checks) and len(checks)==len(target.get('checks',[])) and all(c['state']=='passed' for c in checks) and not STOP.exists()
+                entry['checks']=checks
+                entry['existing_code_checks_passed']=passed
+                entry['state']='in_progress'
+                entry['blocker']=None if passed else 'Existing implementation acceptance failed'
+                write(folder/'evidence.json',{'task':verify_existing,'mode':'verify-existing','checks':checks,'passed':passed,'captured':now()})
+                print('ACCEPTANCE PASS' if passed else 'ACCEPTANCE FAIL',flush=True)
+            finally:
+                state['active']=None
+                state['state']='stopped'
+                save(state)
+            return
         if retry_checks:
             target=next((task for task in tasks if task['id']==retry_checks and task.get('mode')=='checks'),None)
             entry=state['tasks'].get(retry_checks,{})
@@ -530,7 +571,10 @@ def run(max_batches=None,retry_checks=None):
 def main(argv=None):
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=['init','status','run','stop']);parser.add_argument('--max-batches',type=int)
     parser.add_argument('--retry-checks')
+    parser.add_argument('--verify-existing')
     args=parser.parse_args(argv)
+    if args.verify_existing and (args.action!='run' or args.retry_checks):
+        parser.error('--verify-existing requires run without --retry-checks')
     if args.retry_checks and args.action!='run':parser.error('--retry-checks requires run')
     STATE_DIR.mkdir(parents=True,exist_ok=True)
     if args.action=='stop':
@@ -559,8 +603,8 @@ def main(argv=None):
     if os.environ.get('PARANODE_SUPERVISED')!='1':
         with file_lock(STATE_DIR/'supervisor.lock','Supervisor already running'):
             if record_alive(read(STATE_DIR/'state.json',{}).get('controller')):raise RuntimeError('Existing controller is running')
-            STOP.unlink(missing_ok=True);run(args.max_batches,args.retry_checks)
-    else:run(args.max_batches,args.retry_checks)
+            STOP.unlink(missing_ok=True);run(args.max_batches,args.retry_checks,args.verify_existing)
+    else:run(args.max_batches,args.retry_checks,args.verify_existing)
 
 if __name__=='__main__':
     try:main()

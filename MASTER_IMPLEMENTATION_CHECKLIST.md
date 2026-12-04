@@ -277,10 +277,10 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 | --- | --- |
 | Project Manager | Native creation, active-project restore and shared rename / project management reference parity, snapshots and backups |
 | Board Manager | PEE catalog, pin inspector, compare and guarded board switch / physical pin layout, allocation styling and visual parity |
-| Component Manager | Approved contract / native workflow and visual evidence |
-| Wiring Studio | Circuit canvas / full wiring interaction |
-| Breadboard Studio | Approved contract / native workflow and visual evidence |
-| Guided Build | Approved contract / native workflow and visual evidence |
+| Component Manager | Native ideal component catalog, add/edit/remove through PEE/UPM / broader component library and reference acceptance |
+| Wiring Studio | Circuit canvas routing between component pins, plus board and breadboard pin connections / remaining canvas interactions and full reference acceptance |
+| Breadboard Studio | Native board, hole placement and circuit analysis through UPM/PEE / full reference interactions and visual evidence |
+| Guided Build | Native revision-bound assembly steps, electrical checks and Wiring endpoint inspection / visual and physical acceptance |
 | Schematic Studio | PEE KiCad / native editor |
 | PCB Studio | PEE KiCad / native editor |
 | Scenario Studio | Native visual editor / visual gate |
@@ -305,3 +305,69 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 | Scenario Store | Scenario packages / native store |
 | System Settings | Settings engine / native system settings |
 | Engineering Workspace | Native shell and shared SDK / launcher, window and design parity |
+
+## PA.OS product integration — 2026-12-04
+
+- P01: `os/build-arm64-image.sh` delegates to the original PA.OS builder mounted at `/source`. It requires the original payload layout and rejects existing output images. `sh -n os/build-arm64-image.sh` passed. The local invocation rejected macOS as expected. `docker info --format '{{.Architecture}}'` could not connect to the local Docker daemon.
+- Existing release integrity: `shasum -a 256 -c SHA256SUMS` matched `PA-OS/release/rpi3bplus/paos-rpi3bplus-arm64.img.xz` (`1c490eeaf6b4e516f225416cb4cfecc0dc4f5f95d2a15b4f3dac54779cff5209`). The `PA-OS/release/paranode-os/paranode-os-arm64.img` digest was `2b7a3294ef7429906bda36cf0928fc2e0ded24fd8468198f2fabc021c7e157d0`, against expected `decdbcd8b1079898a1d8168f843e5db46f90d7719289fa000153082935e60e8b`. The 0.6.1 artifact has failed integrity and is excluded as a build base.
+- P02: Tested the existing `engine.storage.database` migration on a temporary SQLite backup of `/Users/parsa/Workspace/PA-OS/.work/projects.sqlite`, opened read-only. Schema 3 advanced to 6, all four IDs and legacy documents matched exactly, and all four IDs appeared in `engineering_projects`. This covers data retention and UPM registration. Full workflow compatibility and migration of the installed appliance are NOT_VERIFIED.
+- The storage regression exposed inconsistent save and list timestamps. `engine/server.py` now returns the authoritative revision timestamp after legacy saves. `.venv/bin/python -m unittest discover -s tests -p 'test_storage.py'` passed 6 tests, and the same command with `test_project_core.py` passed 4. `git diff --check` passed.
+- Native image packaging, integrated ARM64 assembly and physical acceptance remain open. The ARM64 entry point currently assembles the original PA.OS payload.
+
+### First native ARM64 image build
+
+- Product acceptance criteria P01–P12 are preserved in `docs/PAOS_MASTER_PRODUCT_ACCEPTANCE.md`. Their domain numbers are separate from the integration phase numbers above. Use the existing 30-workspace registry and all eleven native release gates. Proposed weights and performance thresholds are recorded as proposals. No domain is accepted by implementation evidence alone.
+
+| Domain | Evidence required alongside the existing gates |
+| --- | --- |
+| P01 OS | Released SD bytes, partition check, Pi boot, session, provisioning, expansion and recovery logs |
+| P02 Hardware | Device identity, permission and real I/O captures for the listed Pi and ESP32 interfaces |
+| P03 UPM | Project IDs, revisions and artifact hashes before and after migration, editing and restore |
+| P04 PEE | Actual engine outputs and failure cases tied to the input model revision |
+| P05 Desktop | Native startup and interaction captures with reference comparisons from the approved design |
+| P06 Studios | Per-workspace visual and functional results for the official coverage matrix above |
+| P07 Integration | One real edit traced from UPM revision through affected Studio state and regenerated artifacts |
+| P08 Firmware | Build logs and hashes, then identified hardware write, readback and runtime telemetry |
+| P09 Resources | Actual Pi boot, CPU, RAM, storage, interaction and IPC measurements with a named workload |
+| P10 Reliability | Permission, update, rollback, offline and recovery results with preserved project data |
+| P11 Physical | Evidence for all 17 physical acceptance checks on the specified board and SD card |
+| P12 Release | Published image, checksums, manifest, installation material and complete acceptance records |
+
+- Linux ARM64 test evidence: all 3 Native IPC checks passed in `paos-desktop-tools:local` using Python 3.13.5. See `.work/arm64-integration/linux-arm64-ipc.log`. The release gate evaluator now hashes large artifacts in bounded chunks. `test_native_release_gates.py` passed both tests.
+- Verified the preserved raw PA.OS base at `/Users/parsa/Workspace/PA-OS/.work/desktop/before-finalization.img` with `openssl dgst -sha256`. It matches the original 0.6.1 raw-image release digest `decdbcd8b1079898a1d8168f843e5db46f90d7719289fa000153082935e60e8b`. The ARM64 wrapper verifies that digest again before invoking the original resume build on a working copy. The adjacent, mismatched release image remains excluded.
+- The original `prepare-seed.sh` completed on Linux ARM64 using the saved tool archives and compiled the seed firmware. See `.work/arm64-integration/toolchain-seed.log` and `.work/arm64-integration/platformio/paos-offline-lock.json`. The native wheelhouse passed offline hash validation using `os/native-linux-arm64.lock`.
+- First integrated engineering image built at `.work/arm64-integration/output/paranode-os-arm64.img.xz`. `sha256sum -c SHA256SUMS` passed (`a21a9e7236f35574711160234280b2021315c2c7d476369d0b82e6b96631c140`). The original PA.OS `verify-image.py` confirmed FAT32/ext4 partition structure and XZ-to-raw equivalence. See `image-integrity.json` beside the image.
+- Installed Debian ARM64 rootfs evidence: three IPC tests and one offscreen Qt integration test passed in `native-integration.log`, with `native-integration.png`. Original rootfs, build isolation, runtime, recovery and security checks passed. The runtime check exercised the API and project persistence and produced four compiled firmware binaries with SHA-256 records in `test-runtime.log`.
+- QEMU `raspi3b` booted the generated kernel, initramfs and Pi 3 B+ DTB, mounted SD partition 2 and reached the init shell. See `output/boot-qa/boot-emulation.log`. This command bypassed physical firmware, first boot provisioning and systemd. Physical boot, actual Wayland session at login, performance and all Studio acceptance remain NOT_VERIFIED. This image is an engineering milestone and does not authorize release.
+- Headless Wayland smoke passed on a disposable copy of the exported ARM64 rootfs. `/usr/local/bin/paos-session`, run as `paos` in a Linux ARM64 chroot with labwc's headless backend, mapped the ParanodE Qt toplevel and kept its `engine.native_ipc` child running. See `output/wayland-session-result.log` and `output/wayland-protocol.log`. User systemd and real Bluetooth/input devices were unavailable in the harness. Physical login, display, and device acceptance remain NOT_VERIFIED. The exported image was preserved.
+
+### Native Breadboard Studio increment
+
+- The workspace launcher opens a native board with explicit strips and rails. Pin placement and removal update the same UPM circuit via revision-checked `ReplaceCircuit`, preserving existing declared nets. Native IPC and HTTP reuse PEE electrical analysis.
+- `sh .work/arm64-integration/test-current-native.sh` passed the Qt workflow against the read-only Debian ARM64 rootfs with current sources mounted at `/mnt`. It created a board, connected the HC-SR04 TRIG and LED ANODE through two holes on the same strip, and checked the PEE result on revision 6. See `.work/arm64-integration/breadboard-qt.log`. `test_pee.py` passed 5 tests. Reference parity, physical behavior and packaging of this increment remain open. The previous SD artifact remains intact.
+
+### Native Component Manager increment
+
+- The native launcher opens Component Manager. Its catalog and parameter schemas come from the PEE registry over stdio. The editor creates, updates and removes ideal circuit primitives using the existing revision-checked PEE commands. Removal uses the existing net and breadboard cleanup path.
+- `sh .work/arm64-integration/test-current-native.sh` passed against Debian ARM64 with current sources. The test used the graphical editor to add a 330 Ω ideal resistor and the shared SDK to change it to 470 Ω and remove it, observing UPM revisions 7–9. See `.work/arm64-integration/component-manager-qt.log`. The host IPC suite passed 3 tests and PEE suite passed 5. Physical and complete reference acceptance remain NOT_VERIFIED.
+- The ARM64 SDK regression passed all 6 tests in `.work/arm64-integration/component-manager-sdk.log`, including project switching, shared edits and narrow-desktop navigation.
+
+### Optimized execution policy checkpoint
+
+- Recorded the optimized execution rules in `docs/PARANODE_UNIFIED_EXECUTION.md`. Both original master directives and all acceptance gates remain authoritative for their product requirements. STM32 Cortex-M reference acceptance remains mandatory. The inspected board catalog and source index did not identify a named STM32 reference project, so its specific board and acceptance evidence remain unverified.
+- Built a separate ARM64 milestone image containing Breadboard Studio and Component Manager with `sh .work/arm64-integration/run-components-build.sh`. Its installed rootfs passed three native IPC tests, one expanded Qt workflow and the existing appliance checks, including four firmware builds. Partition verification, XZ-to-raw equality and exported SHA-256 validation passed. Image: `.work/arm64-integration/output-components/paranode-os-arm64.img.xz`, SHA-256 `37074cab5fcb76346ebee8268085550163c74a0fc4360351185ae2ad1be59d60`. Evidence is beside the image. The first verified image remains intact. Physical acceptance of both images is NOT_VERIFIED.
+
+### Native Wiring Studio increment
+
+- Added pin-to-pin net editing to the existing Wiring Studio. Physical component and board pin names come from the PEE registry and breadboard holes from the shared model. Edits use revision-checked `ReplaceCircuit` and retain existing breadboard geometry and placements.
+- `sh .work/arm64-integration/test-current-native.sh` passed on Debian ARM64 with the current worktree. The Qt test connected board GND to breadboard rail `ln1`, verified the two existing placements and stale electrical result, and removed the net at revision 11. See `.work/arm64-integration/wiring-qt.log`. Host Native IPC passed all 3 tests. Direct canvas routing, visual parity, image packaging and physical acceptance remain open.
+- Added direct component pin selection from the existing Wiring canvas. The second selection saves through the same revision-checked UPM command as the endpoint controls. `sh .work/arm64-integration/test-current-native.sh` passed on Debian ARM64 and verified a connection between HC-SR04 GND and LED Cathode at revision 12. See `.work/arm64-integration/canvas-routing-qt.log`. Full design acceptance and physical behavior remain NOT_VERIFIED. Existing image artifacts were preserved.
+
+### Native Guided Build increment
+
+- PEE now derives ordered breadboard placements and declared wire connections from the current UPM circuit. The assembly result records electrical errors, warnings, project revision and semantic hash. The native Guided Build window steps through the result and opens the selected endpoint in Wiring. No physical verification is inferred from the circuit check.
+- `sh .work/arm64-integration/test-current-native.sh` passed on Debian ARM64. The Qt test generated two placement steps and one connection, selected LED Cathode in Wiring from the guide, and confirmed the guide became stale after the net was removed. See `.work/arm64-integration/guided-build-qt.log`. The verified SD images remain unchanged. Commissioning hardware acceptance is open.
+
+- Reused Docker Desktop and `paos-desktop-tools:local`. `docker info --format '{{.OSType}}/{{.Architecture}}'` returned `linux/aarch64` and the builder found `/dev/loop0`. The original PA.OS builder created the SD partition filesystems and started Debian Trixie debootstrap with verified repository signatures. Output and build evidence are under `.work/arm64-integration/`.
+- `os/build-arm64-image.sh` opts into `os/install-native-rootfs.sh` through the existing PA.OS builder. The hook overlays the existing engineering source, keeps the original appliance engine files for recovery, uses the appliance project path and runtime environment, and launches the existing Qt/QML desktop from labwc. The original rootfs and appliance checks remain in the build. The new gate runs native IPC and Qt tests within ARM64 Debian and saves a screenshot. The original image verifier checks partition structure and compressed/raw equivalence before recording a checksum.
+- The native session uses the existing `paos` account and `/home/paos/.local/share/pa-os`. On-device serial discovery, host enforcement and the existing bubblewrap firmware build sandbox remain wired. `test_native_ipc.py` passed 3 tests on the host. `test_engineering_http.py` ran 9 tests with 2 skips. Shell syntax checks and `git diff --check` passed. ARM64 desktop startup, hardware boot, and physical acceptance remain NOT_VERIFIED until their respective evidence is available.

@@ -34,6 +34,9 @@ class NativeSession:
            for board in CATALOG['boards']]
   with storage.database(self.data) as db:
    engine=pee.EngineeringEngine(db,validate,reconnect,BOARDS,MODULES)
+   if method=='circuitComponentCatalog' and not args:
+    return {'primitives':[profile for profile in engine.registry.values() if profile['electrical_model']=='ideal-primitive'],
+            'pins':{identity:list(profile['pins']) for identity,profile in engine.registry.items()}}
    if method=='createProject' and set(args)=={'name'}:
     db.execute('BEGIN IMMEDIATE')
     return with_scenario_channels(engine.create_project(args['name']))
@@ -87,9 +90,12 @@ class NativeSession:
    if method=='events' and set(args)=={'project_id','after'}:
     if type(args['after']) is not int or args['after']<0:raise ValueError('Invalid event cursor.')
     return engine.projects.events(args['project_id'],args['after'])
-   if method in ('validate','firmware') and set(args)=={'project_id','expected_revision'}:
+   if method in ('validate','firmware','circuit') and set(args)=={'project_id','expected_revision'}:
     snapshot=engine.projects.get(args['project_id'])
     if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:raise project_core.Conflict('Project revision changed; reload before engineering execution.')
+    if method=='circuit':
+     kind,evidence=engine.tool_evidence(snapshot,'circuit',{})
+     return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,kind,evidence)
     project=engine.projection(snapshot)
     evidence=validate(project) if method=='validate' else firmware(project)
     return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,'validation' if method=='validate' else 'firmware',evidence)

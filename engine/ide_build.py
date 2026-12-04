@@ -1,6 +1,7 @@
 """Compose versioned user sources with the protected hardware/runtime contract."""
 import json
 import re
+import shutil
 import sys
 import time
 from hashlib import sha256
@@ -131,11 +132,27 @@ def diagnostics(lines):
 
 def run_platformio(folder, *args, log, cancel=None, run_info=None):
     env = build_environment()
+    if env.get("PAOS_HOST_PROFILE") == "rpi3bplus":
+        from .host_platform import inspect
+        minimum_free = int(env.get("PAOS_MIN_FREE_BYTES", "536870912"))
+        if shutil.disk_usage(folder).free < minimum_free:
+            raise RuntimeError("Insufficient free workspace storage for an appliance build.")
+        mode = Path("/etc/pa-os/session-mode")
+        desktop = mode.is_file() and mode.read_text().strip() == "desktop"
+        available = inspect(data=Path(folder)).get("available_memory_bytes")
+        if available is not None and available < (512 if desktop else 256) * 1024**2:
+            raise RuntimeError("Insufficient available RAM for a firmware build. Switch to headless mode and retry.")
     preflight(folder, env)
     packages = {}
     memory = {}
     reading_packages = False
     command = [sys.executable, "-m", "platformio", "run", "--jobs", "1", *args]
+    timeout = 600
+    if env.get("PAOS_HOST_PROFILE") == "rpi3bplus" or env.get("PAOS_TEST_BUILD_SANDBOX") == "1":
+        from .build_sandbox import command as sandbox_command
+        command = sandbox_command(command, folder, env)
+        setting = "PAOS_UPLOAD_TIMEOUT" if "upload" in args else "PAOS_BUILD_TIMEOUT"
+        timeout = int(env.get(setting, "180" if "upload" in args else "1800"))
 
     def output(line):
         nonlocal reading_packages
@@ -154,7 +171,7 @@ def run_platformio(folder, *args, log, cancel=None, run_info=None):
         if match:
             memory[match[1].lower()] = {"used_bytes": int(match[2]), "capacity_bytes": int(match[3])}
 
-    if tool_process.run(command, output, cwd=folder, env=env, cancel=cancel, timeout=600):
+    if tool_process.run(command, output, cwd=folder, env=env, cancel=cancel, timeout=timeout):
         raise RuntimeError("PlatformIO failed. See the build or upload log.")
     if run_info is not None:
         from importlib.metadata import version
