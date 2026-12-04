@@ -329,7 +329,21 @@ Window {
     StudioButton { width:parent.width; text:"Wiring Studio"; onClicked:desktop.openWindow(circuit) }
     StudioButton { width:parent.width; text:"Simulation Studio"; onClicked:desktop.openWindow(simulation) }
     StudioButton { objectName:"launchDigital"; width:parent.width; text:"Digital Logic and FPGA Studio"; onClicked:desktop.openWindow(digital) }
-    Text { text:"Saved projects"; color:Design.muted; font.family:Design.fontFamily; font.pixelSize:11 }
+    Row {
+     spacing:12
+     StudioButton {
+      objectName:"openNewProject"; text:"New project"
+      onClicked:{
+       launcher.visible = false
+       if (scenarioEditor.unsaved || digitalEditor.unsaved || desktop.engineeringDraft) switchDialog.open()
+       else {
+        newProjectName.clear()
+        newProjectDialog.open()
+       }
+      }
+     }
+     Text { anchors.verticalCenter:parent.verticalCenter; text:"Saved projects"; color:Design.muted; font.family:Design.fontFamily; font.pixelSize:11 }
+    }
     ListView {
      width:parent.width; height:180; clip:true; spacing:4; model:bridge.projects
      delegate:StudioButton {
@@ -414,6 +428,28 @@ Window {
   title:"Digital design has unsaved edits"
   standardButtons:Dialog.Ok
   Label { text:"Save or reload the draft before closing Digital Logic and FPGA Studio." }
+ }
+ Dialog {
+  id:newProjectDialog
+  anchors.centerIn:parent
+  modal:true
+  title:"New project"
+  onOpened:newProjectName.forceActiveFocus()
+  onAccepted:bridge.createProject(newProjectName.text)
+  TextField {
+   id:newProjectName
+   objectName:"newProjectName"
+   placeholderText:"Project name"
+   maximumLength:80
+   onAccepted:if (text.trim().length) newProjectDialog.accept()
+  }
+  footer:DialogButtonBox {
+   Button { text:"Cancel"; DialogButtonBox.buttonRole:DialogButtonBox.RejectRole }
+   Button {
+    objectName:"createProject"; text:"Create project"; enabled:newProjectName.text.trim().length > 0
+    DialogButtonBox.buttonRole:DialogButtonBox.AcceptRole
+   }
+  }
  }
  Dialog {
   id:switchDialog

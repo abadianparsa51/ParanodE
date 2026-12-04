@@ -1,4 +1,6 @@
 """Native Studio SDK acceptance with Qt Quick and independent PEE sessions."""
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +18,7 @@ class NativeStudioSDKTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         folder = temporary.name
+        self.data = folder
         with storage.database(Path(folder)) as db:
             repository = project_core.ProjectRepository(db)
             repository.commit('alpha', 0, project_core.from_legacy(new_project('proximity-led')),
@@ -105,6 +108,54 @@ class NativeStudioSDKTests(unittest.TestCase):
         simulation = self.bridge.results['simulation']
         self.assertEqual(simulation['revision'], 2)
         self.assertTrue(any(row['outputs'].get('led') == 1 for row in simulation['evidence']['trace']))
+
+    def test_launcher_creates_shared_project_and_restores_active_context(self):
+        from PySide6.QtTest import QTest
+        from native.studio_sdk import StudioBridge
+
+        window, item, click = self.open_desktop()
+        click('workspaceLauncher')
+        click('openNewProject')
+        item('newProjectName').setProperty('text', 'Integrated project')
+        click('createProject')
+        self.wait(lambda: self.bridge.snapshot['model']['metadata']['name'] == 'Integrated project')
+        project_id = self.bridge.snapshot['id']
+        self.assertEqual(window.property('workspaceProject'), project_id)
+        click('openBoardManager')
+        self.assertIn('GPIO', item('inspectBoardPin-2').property('text'))
+        click('openProject')
+        item('projectName').setProperty('text', 'Renamed in workspace')
+        click('renameButton')
+        self.wait(lambda: self.bridge.snapshot['revision'] == 2)
+        self.assertTrue(any(project['id'] == project_id and project['model']['metadata']['name'] ==
+                            'Renamed in workspace' for project in self.bridge.projects))
+        restored = StudioBridge(self.data)
+        self.addCleanup(restored.close)
+        self.wait(lambda: restored.snapshot.get('id') == project_id)
+        self.assertEqual(restored.snapshot['revision'], 2)
+        click('openEngineering')
+        click('firmwareButton')
+        self.wait(lambda: 'firmware' in self.bridge.results)
+        generated = self.bridge.results['firmware']
+        self.assertEqual(generated['revision'], 2)
+        self.assertIn('void setup()', generated['evidence']['source'])
+
+        evidence = os.environ.get('PAOS_WORKSPACE_BUILD_EVIDENCE')
+        if evidence:
+            click('buildButton')
+            for _ in range(1800):
+                if 'build' in self.bridge.results or self.bridge.job.get('state') in ('failed', 'cancelled'):
+                    break
+                QTest.qWait(100)
+            self.assertEqual(self.bridge.job.get('state'), 'complete', self.bridge.status)
+            result = self.bridge.results['build']
+            self.assertEqual(result['revision'], 2)
+            self.assertEqual(result['semantic_hash'], self.bridge.snapshot['semantic_hash'])
+            artifact = result['evidence']['artifact']
+            manifest = Path(self.data, 'artifacts', artifact + '.json')
+            self.assertTrue(manifest.is_file())
+            Path(evidence).write_text(json.dumps({'project': project_id, 'result': result,
+                                                 'manifest': json.loads(manifest.read_text())}, indent=2))
 
     def test_board_manager_inspects_and_switches_board_in_shared_project(self):
         window, item, click = self.open_desktop()

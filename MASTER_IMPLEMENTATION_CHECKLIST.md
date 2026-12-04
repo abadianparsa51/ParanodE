@@ -264,13 +264,18 @@ Scope: [approved directive](docs/PARANODE_MASTER_DIRECTIVE.md). Existing TASKS.m
 - Python 3.12 setup, Web/Cocoa launch and owned stop, controller recovery tests, native Qt interactions, IPC and package regressions passed on the host. See the [recovery handoff](.development/HANDOFF.md) for commands, evidence paths and scope.
 - `recover-baseline` passed on macOS with real KiCad 10.0.8. Evidence is in `.work/development/runs/00004-recover-baseline/evidence.json`. Scenario visual acceptance remains open at 5.34% against 5%. ARM64 target and physical hardware acceptance remain `NOT_VERIFIED`.
 
+## Shared native Studio SDK verification — 2026-12-04
+
+- [x] Batch implementation for Master §§3, 4, 5, 6, 8, 15 and 28 is present. Native Circuit Studio consumes the shared SDK for canonical PEE reads, revisioned writes, event delivery, result invalidation and errors. The five-test Qt SDK run exercises cross-Studio synchronization, local edit retention and process cleanup. See `.work/recovery/board-manager.log`.
+- [ ] Current-revision acceptance for `shared-studio-sdk` awaits the required native Qt smoke check. At `29858b5`, native IPC passed all three tests. Qt aborted with a NEON feature detection error under Python 3.12.16, and the same startup failure occurred under Python 3.13.18. Rosetta started Qt, but the available Python 3.9.6 could not import the engine. Docker socket access and the Python download were unavailable. Run the unchanged Qt smoke check on an authorized compatible host and record the log and fresh screenshot. ARM64 release and physical acceptance remain `NOT_VERIFIED`. [Handoff and evidence paths](.development/HANDOFF.md)
+
 ## Approved reference to native coverage
 
 Source: the immutable reference engineering contract lists 29 Studio entries. The 30th row tracks the shared Engineering Workspace required by Master §25. The reference contract does not identify a thirtieth Studio by name. Each row remains open until its UI, interaction, engineering and visual evidence is recorded.
 
 | Studio | Existing native or engine coverage / remaining |
 | --- | --- |
-| Project Manager | Project inspector only / project lifecycle |
+| Project Manager | Native creation, active-project restore and shared rename / project management reference parity, snapshots and backups |
 | Board Manager | PEE catalog, pin inspector, compare and guarded board switch / physical pin layout, allocation styling and visual parity |
 | Component Manager | Approved contract / native workflow and visual evidence |
 | Wiring Studio | Circuit canvas / full wiring interaction |

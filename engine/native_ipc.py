@@ -34,6 +34,9 @@ class NativeSession:
            for board in CATALOG['boards']]
   with storage.database(self.data) as db:
    engine=pee.EngineeringEngine(db,validate,reconnect,BOARDS,MODULES)
+   if method=='createProject' and set(args)=={'name'}:
+    db.execute('BEGIN IMMEDIATE')
+    return with_scenario_channels(engine.create_project(args['name']))
    if method in ('packageCatalog','packageImport','packageChange','packagePermission','packageExecute'):
     from . import package_manager
     return package_manager.native(self.data,engine,method,args)

@@ -8,6 +8,7 @@ import threading
 import unittest
 from unittest.mock import patch
 from engine import server
+from engine.native_ipc import NativeSession
 from engine.project import new_project
 
 class EngineeringHttpTests(unittest.TestCase):
@@ -27,6 +28,20 @@ class EngineeringHttpTests(unittest.TestCase):
         response=self.client.getresponse();return response.status,json.loads(response.read())
     def command(self,name,args,revision):
         return self.call(self.path+'/commands',{'expected_revision':revision,'command':name,'arguments':args})
+
+    def test_native_creation_is_visible_in_the_legacy_projection(self):
+        native = NativeSession(server.DATA)
+        project = native.handle({'id': 1, 'method': 'createProject', 'params': {'name': 'Native workspace'}})['result']
+        status, projects = self.call('/api/projects')
+        self.assertEqual(status, 200)
+        projected = next(row for row in projects if row['id'] == project['id'])
+        self.assertEqual(projected['expected_revision'], 1)
+        status, saved = self.call('/api/projects/save', {**projected, 'name': 'Same project'})
+        self.assertEqual(status, 200)
+        self.assertEqual(saved['expected_revision'], 2)
+        snapshot = native.handle({'id': 2, 'method': 'snapshot', 'params': {'project_id': project['id']}})['result']
+        self.assertEqual(snapshot['model']['metadata']['name'], 'Same project')
+
     def test_revision_queries_commands_results_and_conflict_status(self):
         status,initial=self.call(self.path);self.assertEqual(status,200);self.assertEqual(initial['revision'],1)
         status,result=self.call(self.path+'/validate',{'expected_revision':1,'arguments':{}})

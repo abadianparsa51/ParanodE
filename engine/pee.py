@@ -25,6 +25,15 @@ class EngineeringEngine:
     def snapshot(self, identifier):
         return asdict(self.projects.get(identifier))
 
+    def create_project(self, name):
+        from .project import new_project
+
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+            raise ValueError('Enter a project name of 1–80 characters.')
+        draft = new_project()
+        draft['name'] = name.strip()
+        return asdict(self.projects.commit(uuid.uuid4().hex, 0, core.from_legacy(draft), {}, 'CreateProject'))
+
     def projection(self, snapshot):
         if 'unconverted_legacy' in snapshot.model['extensions']:
             raise ValueError('This recovered draft requires a reviewed model conversion before engineering operations.')

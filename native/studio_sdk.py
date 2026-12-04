@@ -44,6 +44,7 @@ class StudioBridge(QObject):
         self._failed = False
         self._generation = 0
         self._selecting = False
+        self._creating = False
         self._syncing = False
         self._cursor = 0
         self._sequence = 0
@@ -234,15 +235,35 @@ class StudioBridge(QObject):
         self._projects = projects
         self.projectsChanged.emit()
         if projects and not self._snapshot and not self._selecting:
-            self.selectProject(projects[0]['id'])
+            saved = self._layout.value('activeProject', '', type=str)
+            self.selectProject(saved if any(project['id'] == saved for project in projects) else projects[0]['id'])
         elif not projects:
-            self._message_text('No saved projects. Native project creation is not implemented yet.')
+            self._message_text('Create a project to begin.')
+
+    @Slot(str)
+    def createProject(self, name):
+        if self._selecting:
+            return
+        self._creating = self._selecting = True
+
+        def created(snapshot):
+            self._creating = False
+            self.selectProject(snapshot['id'])
+
+        def failed(error):
+            self._creating = False
+            self._selecting = False
+            self._report(error)
+
+        self._request('createProject', {'name': name}, created, failed)
 
     def _read_snapshot(self, identity, receive, failed=None):
         self._request('snapshot', {'project_id': identity}, receive, failed)
 
     @Slot(str)
     def selectProject(self, identity):
+        if self._creating:
+            return
         self._generation += 1
         self._pending = {key: request for key, request in self._pending.items() if request[0] is None}
         self._selecting = True
@@ -258,6 +279,8 @@ class StudioBridge(QObject):
                 self._cursor = 0
             self._clear_error()
             self._accept(snapshot)
+            self._layout.setValue('activeProject', snapshot['id'])
+            self._layout.sync()
             self._poll_tool_job(force=True)
 
         def failed(error):
@@ -271,6 +294,11 @@ class StudioBridge(QObject):
         if previous.get('id') == snapshot['id'] and previous['revision'] >= snapshot['revision']:
             return
         self._snapshot = {key: value for key, value in snapshot.items() if key != 'validation'}
+        listed = next((project for project in self._projects if project['id'] == snapshot['id']), None)
+        if listed is None or listed['model']['metadata']['name'] != snapshot['model']['metadata']['name']:
+            self._projects = [project for project in self._projects if project['id'] != snapshot['id']] + [self._snapshot]
+            self._projects.sort(key=lambda project: project['id'])
+            self.projectsChanged.emit()
         self._update_results()
         if self._shown_result is None and not self._error:
             self._message_text(f"Project revision {snapshot['revision']}")

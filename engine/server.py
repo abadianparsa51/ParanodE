@@ -81,7 +81,10 @@ def list_projects():
     with database() as db:
         repository = project_core.ProjectRepository(db)
         projects = []
-        for row in db.execute("SELECT * FROM projects ORDER BY updated DESC"):
+        for row in db.execute("""SELECT p.id, r.created_ms AS updated
+                                 FROM engineering_projects p JOIN engineering_revisions r
+                                 ON r.project_id = p.id AND r.revision = p.revision
+                                 ORDER BY updated DESC, p.id"""):
             snapshot = repository.get(row["id"])
             document = (snapshot.model["extensions"]["unconverted_legacy"]
                         if "unconverted_legacy" in snapshot.model["extensions"]
@@ -104,7 +107,10 @@ def save_project(project):
         db.execute("BEGIN IMMEDIATE")
         previous = db.execute("SELECT document FROM projects WHERE id = ?", (identifier,)).fetchone()
         repository = project_core.ProjectRepository(db)
-        current = repository.get(identifier) if previous else None
+        try:
+            current = repository.get(identifier)
+        except FileNotFoundError:
+            current = None
         if "expected_revision" in project:
             expected = project["expected_revision"]
             if type(expected) is not int or expected != (current.revision if current else 0):
