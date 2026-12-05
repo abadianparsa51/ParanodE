@@ -23,9 +23,27 @@ from urllib.parse import unquote, urlparse, parse_qs
 import serial
 from serial.tools.list_ports import comports
 
-from . import commissioning, devices, ide, ide_build, ide_dependencies, scenario_packages, storage
+from . import (
+    commissioning,
+    devices,
+    ide,
+    ide_build,
+    ide_dependencies,
+    scenario_packages,
+    storage,
+)
 from . import tool_process
-from .project import MODULES, CATALOG, content_digest, firmware, new_project, reconnect, simulate_project, validate, write_firmware
+from .project import (
+    MODULES,
+    CATALOG,
+    content_digest,
+    firmware,
+    new_project,
+    reconnect,
+    simulate_project,
+    validate,
+    write_firmware,
+)
 from .sbom import build_inventory
 from . import system_status, system_settings, project_core, pee, ngspice_adapter
 
@@ -37,6 +55,8 @@ DRAFT_ROUTE = r"/api/ide/draft/([a-f0-9]{32})"
 DRAFT_REVISION_ROUTE = DRAFT_ROUTE + r"/(0|[1-9]\d{0,3})(/diff)?"
 
 lock = threading.RLock()
+
+
 def load_last_job():
     path = DATA / "last-job.json"
     try:
@@ -45,7 +65,9 @@ def load_last_job():
             previous["state"] = "failed"
             previous["cache_epoch"] = uuid.uuid4().hex
             previous["interrupted"] = True
-            previous["log"].append("The PA OS service stopped before the job could be verified.")
+            previous["log"].append(
+                "The PA OS service stopped before the job could be verified."
+            )
         return previous
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -74,6 +96,7 @@ def database():
 
 def engineering_engine(db):
     from .project import BOARDS
+
     return pee.EngineeringEngine(db, validate, reconnect, BOARDS, MODULES)
 
 
@@ -86,10 +109,19 @@ def list_projects():
                                  ON r.project_id = p.id AND r.revision = p.revision
                                  ORDER BY updated DESC, p.id"""):
             snapshot = repository.get(row["id"])
-            document = (snapshot.model["extensions"]["unconverted_legacy"]
-                        if "unconverted_legacy" in snapshot.model["extensions"]
-                        else project_core.to_legacy(snapshot.model, snapshot.workspace))
-            projects.append({**document, "id": row["id"], "updated": row["updated"], "expected_revision": snapshot.revision})
+            document = (
+                snapshot.model["extensions"]["unconverted_legacy"]
+                if "unconverted_legacy" in snapshot.model["extensions"]
+                else project_core.to_legacy(snapshot.model, snapshot.workspace)
+            )
+            projects.append(
+                {
+                    **document,
+                    "id": row["id"],
+                    "updated": row["updated"],
+                    "expected_revision": snapshot.revision,
+                }
+            )
         return projects
 
 
@@ -98,14 +130,20 @@ def save_project(project):
     identifier = project.get("id") or uuid.uuid4().hex
     if not isinstance(identifier, str) or not re.fullmatch(r"[0-9a-f]{32}", identifier):
         raise ValueError("Invalid project ID.")
-    document = {key: value for key, value in project.items() if key not in ("id", "updated", "expected_revision")}
+    document = {
+        key: value
+        for key, value in project.items()
+        if key not in ("id", "updated", "expected_revision")
+    }
     if document.get("packageLock") is None and checks["packageLock"]:
         document["packageLock"] = checks["packageLock"]
     encoded = json.dumps(document, sort_keys=True, allow_nan=False)
     updated = time.time_ns() // 1_000_000
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
-        previous = db.execute("SELECT document FROM projects WHERE id = ?", (identifier,)).fetchone()
+        previous = db.execute(
+            "SELECT document FROM projects WHERE id = ?", (identifier,)
+        ).fetchone()
         repository = project_core.ProjectRepository(db)
         try:
             current = repository.get(identifier)
@@ -113,53 +151,100 @@ def save_project(project):
             current = None
         if "expected_revision" in project:
             expected = project["expected_revision"]
-            if type(expected) is not int or expected != (current.revision if current else 0):
-                raise project_core.Conflict("Project revision changed; reload before saving.")
+            if type(expected) is not int or expected != (
+                current.revision if current else 0
+            ):
+                raise project_core.Conflict(
+                    "Project revision changed; reload before saving."
+                )
         if not previous or json.loads(previous["document"]) != document:
             if current:
                 for marker in ("engineeringCircuit", "engineeringComponents"):
-                    preserved = project_core.to_legacy(current.model, current.workspace).get(marker)
+                    preserved = project_core.to_legacy(
+                        current.model, current.workspace
+                    ).get(marker)
                     if preserved is not None and document.get(marker) != preserved:
-                        raise ValueError("Native circuit/component changes require Project Core commands; legacy saves must preserve their linked data.")
+                        raise ValueError(
+                            "Native circuit/component changes require Project Core commands; legacy saves must preserve their linked data."
+                        )
             workspace = dict(current.workspace) if current else {}
             if "layout" in document:
                 workspace["layout"] = document["layout"]
-            snapshot = repository.commit(identifier, current.revision if current else 0,
-                                         project_core.update_from_legacy(current.model if current else None, document), workspace, "SaveLegacyProject")
+            snapshot = repository.commit(
+                identifier,
+                current.revision if current else 0,
+                project_core.update_from_legacy(
+                    current.model if current else None, document
+                ),
+                workspace,
+                "SaveLegacyProject",
+            )
             document = project_core.to_legacy(snapshot.model, snapshot.workspace)
             encoded = json.dumps(document, sort_keys=True, allow_nan=False)
-        db.execute("""INSERT INTO projects VALUES (?, ?, ?)
+        db.execute(
+            """INSERT INTO projects VALUES (?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET document=excluded.document, updated=excluded.updated""",
-                   (identifier, encoded, updated))
+            (identifier, encoded, updated),
+        )
         if not previous or json.loads(previous["document"]) != document:
-            if previous and not db.execute("SELECT 1 FROM project_revisions WHERE project_id = ?",
-                                           (identifier,)).fetchone():
-                db.execute("INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
-                           (identifier, previous["document"], updated))
-            db.execute("INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
-                       (identifier, encoded, updated))
+            if (
+                previous
+                and not db.execute(
+                    "SELECT 1 FROM project_revisions WHERE project_id = ?",
+                    (identifier,),
+                ).fetchone()
+            ):
+                db.execute(
+                    "INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
+                    (identifier, previous["document"], updated),
+                )
+            db.execute(
+                "INSERT INTO project_revisions(project_id, document, saved) VALUES (?, ?, ?)",
+                (identifier, encoded, updated),
+            )
         saved_revision = repository.get(identifier).revision
         revision_updated = db.execute(
             "SELECT created_ms FROM engineering_revisions WHERE project_id = ? AND revision = ?",
             (identifier, saved_revision),
         ).fetchone()[0]
-    return {**document, "id": identifier, "updated": revision_updated, "expected_revision": saved_revision}
+    return {
+        **document,
+        "id": identifier,
+        "updated": revision_updated,
+        "expected_revision": saved_revision,
+    }
 
 
 def project_history(identifier):
     with database() as db:
-        return [{"revision": row["revision"], "saved": row["saved"],
-                 "project": {**json.loads(row["document"]), "id": identifier}}
-                for row in db.execute("""SELECT revision, saved, document FROM project_revisions
-                                       WHERE project_id = ? ORDER BY revision DESC LIMIT 30""", (identifier,))]
+        return [
+            {
+                "revision": row["revision"],
+                "saved": row["saved"],
+                "project": {**json.loads(row["document"]), "id": identifier},
+            }
+            for row in db.execute(
+                """SELECT revision, saved, document FROM project_revisions
+                                       WHERE project_id = ? ORDER BY revision DESC LIMIT 30""",
+                (identifier,),
+            )
+        ]
 
 
 def ports():
     if os.environ.get("PAOS_HOST_PROFILE") == "rpi3bplus":
         from .serial_ports import discover
+
         return discover(comports())
-    return [{"path": entry.device, "description": entry.description, "serial": entry.serial_number}
-            for entry in sorted(comports()) if entry.vid is not None]
+    return [
+        {
+            "path": entry.device,
+            "description": entry.description,
+            "serial": entry.serial_number,
+        }
+        for entry in sorted(comports())
+        if entry.vid is not None
+    ]
 
 
 def selected_port(path):
@@ -171,7 +256,7 @@ def selected_port(path):
 
 def open_port(path):
     # Keep DTR and RTS inactive on USB UART adapters with an auto-reset circuit.
-    connection = serial.Serial(baudrate=115200, timeout=.30, write_timeout=2)
+    connection = serial.Serial(baudrate=115200, timeout=0.30, write_timeout=2)
     connection.dtr = False
     connection.rts = False
     connection.port = path
@@ -189,7 +274,11 @@ def log_line(line):
             try:
                 gps_observation = gps.parse(line, devices.now())
             except ValueError:
-                gps_observation = {"state": "invalid", "at": devices.now(), **dict.fromkeys(gps.FIELDS)}
+                gps_observation = {
+                    "state": "invalid",
+                    "at": devices.now(),
+                    **dict.fromkeys(gps.FIELDS),
+                }
             if monitor and device and device.get("topology") and device.get("revision"):
                 try:
                     with database() as db:
@@ -198,45 +287,83 @@ def log_line(line):
                     lines.append({"id": line_id, "text": "GPS history storage failed."})
                     line_id += 1
             return
-        if source := re.fullmatch(r"SOURCE (no-code|hybrid|expert) ([0-9a-f]{64})", line):
-            device = {**(device or {}), "source_mode": source[1], "source_identity": source[2]}
+        if source := re.fullmatch(
+            r"SOURCE (no-code|hybrid|expert) ([0-9a-f]{64})", line
+        ):
+            device = {
+                **(device or {}),
+                "source_mode": source[1],
+                "source_identity": source[2],
+            }
         if ready := devices.READY.fullmatch(line):
             device = {**(device or {}), "topology": ready[1], "revision": ready[2]}
         if identity := devices.IDENTITY.fullmatch(line):
             device = {**(device or {}), "id": identity[1]}
-        if (ready or identity) and monitor and device.get("id") and device.get("topology"):
+        if (
+            (ready or identity)
+            and monitor
+            and device.get("id")
+            and device.get("topology")
+        ):
             try:
                 with database() as db:
-                    devices.observe(db, device["id"], monitor["path"], device["topology"], device["revision"])
+                    devices.observe(
+                        db,
+                        device["id"],
+                        monitor["path"],
+                        device["topology"],
+                        device["revision"],
+                    )
             except sqlite3.Error:
                 pass
         if len(parts) == 3 and parts[0] == "VALUE":
             if parts[2] == "NA":
                 values.pop(parts[1], None)
-                sample_records[parts[1]] = {"at": devices.now(), "state": "unavailable", "value": None}
+                sample_records[parts[1]] = {
+                    "at": devices.now(),
+                    "state": "unavailable",
+                    "value": None,
+                }
                 return
             try:
                 value = float(parts[2])
                 if math.isfinite(value):
                     values[parts[1]] = value
-                    sample_records[parts[1]] = {"at": devices.now(), "state": "reported", "value": value}
+                    sample_records[parts[1]] = {
+                        "at": devices.now(),
+                        "state": "reported",
+                        "value": value,
+                    }
                 else:
                     raise ValueError("nonfinite reading")
             except ValueError:
                 values.pop(parts[1], None)
-                sample_records[parts[1]] = {"at": devices.now(), "state": "invalid", "value": None}
+                sample_records[parts[1]] = {
+                    "at": devices.now(),
+                    "state": "invalid",
+                    "value": None,
+                }
             return
         if len(parts) == 2 and parts[0] in ("BENCH-ACK", "BENCH-REJECT") and monitor:
             bench = monitor.get("bench")
             if bench and bench["nonce"] == parts[1]:
-                bench["state"] = "acknowledged" if parts[0] == "BENCH-ACK" else "rejected"
+                bench["state"] = (
+                    "acknowledged" if parts[0] == "BENCH-ACK" else "rejected"
+                )
         if len(parts) == 2 and parts[0] == "JPEG":
             chunk = parts[1]
             if chunk == "BEGIN":
                 frame_buffer = bytearray()
             elif chunk == "END":
-                if frame_buffer and frame_buffer.startswith(b"\xff\xd8") and frame_buffer.endswith(b"\xff\xd9"):
-                    image = "data:image/jpeg;base64," + base64.b64encode(frame_buffer).decode()
+                if (
+                    frame_buffer
+                    and frame_buffer.startswith(b"\xff\xd8")
+                    and frame_buffer.endswith(b"\xff\xd9")
+                ):
+                    image = (
+                        "data:image/jpeg;base64,"
+                        + base64.b64encode(frame_buffer).decode()
+                    )
                 frame_buffer = None
             elif frame_buffer is not None:
                 try:
@@ -293,6 +420,7 @@ def start_monitor(path):
             raise RuntimeError("The serial monitor already has a connection.")
         stop = threading.Event()
         connection = open_port(path)
+
         def run():
             global monitor
             try:
@@ -304,8 +432,14 @@ def start_monitor(path):
             finally:
                 with lock:
                     monitor = None
+
         thread = threading.Thread(target=run, daemon=True)
-        monitor = {"path": path, "thread": thread, "stop": stop, "connection": connection}
+        monitor = {
+            "path": path,
+            "thread": thread,
+            "stop": stop,
+            "connection": connection,
+        }
         image = frame_buffer = device = None
         values.clear()
         sample_records.clear()
@@ -317,22 +451,35 @@ def start_monitor(path):
 def commissioning_status(project, path):
     checks = validate(project)
     available = [entry["path"] for entry in ports()]
-    return commissioning.status(project, checks, monitor["path"] if monitor else None, path,
-                                device, sample_records, devices.now(), available, job,
-                                monitor.get("bench") if monitor else None)
+    return commissioning.status(
+        project,
+        checks,
+        monitor["path"] if monitor else None,
+        path,
+        device,
+        sample_records,
+        devices.now(),
+        available,
+        job,
+        monitor.get("bench") if monitor else None,
+    )
 
 
 def test_led(project, path):
     with lock:
         view = commissioning_status(project, path)
         if not view["canTestLed"]:
-            raise ValueError("Confirm wiring and connect a runtime with the saved topology and scenario first.")
+            raise ValueError(
+                "Confirm wiring and connect a runtime with the saved topology and scenario first."
+            )
         now = devices.now()
         previous = monitor.get("bench")
         if previous and now - previous["at"] < 3000:
             raise ValueError("Wait at least three seconds before another LED test.")
         nonce = uuid.uuid4().hex[:8]
-        monitor["connection"].write(f"BENCH {device['topology']} {device['revision']} {nonce}\n".encode())
+        monitor["connection"].write(
+            f"BENCH {device['topology']} {device['revision']} {nonce}\n".encode()
+        )
         monitor["bench"] = {"nonce": nonce, "at": now, "state": "sent"}
         return {"state": "sent"}
 
@@ -342,18 +489,30 @@ def exchange(entry, attempts, command, expected, device_id=None):
     current = entry["path"]
     for _ in range(attempts):
         if entry["serial"]:
-            current = next((port["path"] for port in ports() if port["serial"] == entry["serial"]), current)
+            current = next(
+                (port["path"] for port in ports() if port["serial"] == entry["serial"]),
+                current,
+            )
         try:
             with open_port(current) as connection:
-                if device_id and serial_reply(connection, "WHO", f"DEVICE {device_id}") is None:
-                    raise RuntimeError("The runtime identity changed or could not be verified.")
-                required_source = (entry.get("source_mode", "no-code"), entry.get("source_identity")) if command == "HELLO" else None
+                if (
+                    device_id
+                    and serial_reply(connection, "WHO", f"DEVICE {device_id}") is None
+                ):
+                    raise RuntimeError(
+                        "The runtime identity changed or could not be verified."
+                    )
+                required_source = (
+                    (entry.get("source_mode", "no-code"), entry.get("source_identity"))
+                    if command == "HELLO"
+                    else None
+                )
                 reply = serial_reply(connection, command, expected, required_source)
                 if reply:
                     return reply, current
         except (OSError, serial.SerialException) as error:
             latest = error
-        time.sleep(.3)
+        time.sleep(0.3)
     if latest:
         append_job(f"Last serial error: {latest}")
     return None, current
@@ -375,7 +534,11 @@ def serial_reply(connection, command, expected, required_source=None):
                 mode, identity = required_source
                 if reported_source is None and mode != "no-code":
                     return
-                if reported_source and (reported_source[0] != mode or identity and reported_source[1] != identity):
+                if reported_source and (
+                    reported_source[0] != mode
+                    or identity
+                    and reported_source[1] != identity
+                ):
                     return
             replies.append(line)
 
@@ -409,7 +572,10 @@ def append_job(message, stage=None):
 def publish_job_state():
     if target := os.environ.get("PAOS_JOB_STATE_FILE"):
         path = Path(target)
-        status = {"state": job.get("state") if job else "idle", "action": job.get("action") if job else None}
+        status = {
+            "state": job.get("state") if job else "idle",
+            "action": job.get("action") if job else None,
+        }
         storage.atomic_write(path, json.dumps(status).encode())
         path.chmod(0o644)
 
@@ -424,12 +590,14 @@ def persist_last_job():
 
 def run_platformio(folder, *args):
     with lock:
-        cancellation = job_cancel if job['action'] in ('compile', 'clean') else None
+        cancellation = job_cancel if job["action"] in ("compile", "clean") else None
     return ide_build.run_platformio(folder, *args, log=append_job, cancel=cancellation)
 
 
 def store_build(identifier, project, generated, directory, packages=None):
-    return ide_build.store_build(DATA, identifier, project, generated, directory, packages)
+    return ide_build.store_build(
+        DATA, identifier, project, generated, directory, packages
+    )
 
 
 def run_job(action, project, entry, identifier, user_source=None):
@@ -441,13 +609,26 @@ def run_job(action, project, entry, identifier, user_source=None):
         if user_source:
             mode, snapshot = user_source["mode"], user_source["snapshot"]
             _, requested = ide_build.checked_snapshot(project, mode, snapshot)
-            library_folder, library_lock = ide_dependencies.resolve(DATA, requested, append_job, existing_only=action in ("clean", "reset"),
-                cancel=job_cancel if action in ("compile", "clean") else None)
+            library_folder, library_lock = ide_dependencies.resolve(
+                DATA,
+                requested,
+                append_job,
+                existing_only=action in ("clean", "reset"),
+                cancel=job_cancel if action in ("compile", "clean") else None,
+            )
             generated = ide_build.prepare(project, mode, snapshot, library_lock)
             with lock:
-                job.update(source_mode=mode, source_revision=snapshot["revision"], source_identity=generated["source_identity"])
+                job.update(
+                    source_mode=mode,
+                    source_revision=snapshot["revision"],
+                    source_identity=generated["source_identity"],
+                )
             if entry:
-                entry = {**entry, "source_mode": mode, "source_identity": generated["source_identity"]}
+                entry = {
+                    **entry,
+                    "source_mode": mode,
+                    "source_identity": generated["source_identity"],
+                }
         else:
             generated = firmware(project)
         topology, revision = generated["topology"], generated["revision"]
@@ -455,7 +636,15 @@ def run_job(action, project, entry, identifier, user_source=None):
         path = entry["path"] if entry else None
         if entry:
             with database() as db:
-                devices.begin(db, identifier, (user_source["mode"] + "-" + action) if user_source else action, project, path, topology, revision)
+                devices.begin(
+                    db,
+                    identifier,
+                    (user_source["mode"] + "-" + action) if user_source else action,
+                    project,
+                    path,
+                    topology,
+                    revision,
+                )
             recorded = True
         if entry and action != "flash":
             stop_monitor()
@@ -463,47 +652,98 @@ def run_job(action, project, entry, identifier, user_source=None):
             greeting, path = exchange(entry, 3, "HELLO", "READY ")
             state = devices.READY.fullmatch(greeting or "")
             if not state or state[1] != topology:
-                raise RuntimeError("No compatible runtime answered. Verify the selected board and use Flash firmware explicitly.")
+                raise RuntimeError(
+                    "No compatible runtime answered. Verify the selected board and use Flash firmware explicitly."
+                )
             target_entry = {**entry, "path": path}
             device_id = observe_runtime(target_entry, identifier, topology, state[2])
             if action == "reset":
-                if not device_id or device_id != entry.get("expected_device") or state[2] != revision:
-                    raise RuntimeError("Reset requires the confirmed device identity and matching runtime revision.")
+                if (
+                    not device_id
+                    or device_id != entry.get("expected_device")
+                    or state[2] != revision
+                ):
+                    raise RuntimeError(
+                        "Reset requires the confirmed device identity and matching runtime revision."
+                    )
                 before, path = exchange(target_entry, 1, "BOOT", "BOOT ", device_id)
                 if not re.fullmatch(r"BOOT [0-9a-f]{8}", before or ""):
-                    raise RuntimeError("This runtime cannot verify a reboot. Flash a reset-capable runtime explicitly.")
+                    raise RuntimeError(
+                        "This runtime cannot verify a reboot. Flash a reset-capable runtime explicitly."
+                    )
                 nonce = uuid.uuid4().hex[:8]
-                response, path = exchange(target_entry, 1, f"RESET {topology} {revision} {nonce}", f"RESET-ACK {nonce}", device_id)
+                response, path = exchange(
+                    target_entry,
+                    1,
+                    f"RESET {topology} {revision} {nonce}",
+                    f"RESET-ACK {nonce}",
+                    device_id,
+                )
                 if not response:
-                    raise RuntimeError("Reset was not acknowledged; no reboot is claimed.")
-                greeting, path = exchange({**target_entry, "path": path}, 12, "HELLO", f"READY {topology} {revision}", device_id)
-                after, path = exchange({**target_entry, "path": path}, 2, "BOOT", "BOOT ", device_id)
-                if not greeting or not re.fullmatch(r"BOOT [0-9a-f]{8}", after or "") or after == before:
-                    raise RuntimeError("Reboot could not be verified by changed boot token, identity and runtime revisions.")
+                    raise RuntimeError(
+                        "Reset was not acknowledged; no reboot is claimed."
+                    )
+                greeting, path = exchange(
+                    {**target_entry, "path": path},
+                    12,
+                    "HELLO",
+                    f"READY {topology} {revision}",
+                    device_id,
+                )
+                after, path = exchange(
+                    {**target_entry, "path": path}, 2, "BOOT", "BOOT ", device_id
+                )
+                if (
+                    not greeting
+                    or not re.fullmatch(r"BOOT [0-9a-f]{8}", after or "")
+                    or after == before
+                ):
+                    raise RuntimeError(
+                        "Reboot could not be verified by changed boot token, identity and runtime revisions."
+                    )
                 with database() as db:
                     devices.observe(db, device_id, path, topology, revision)
-                outcome, detail = "verified", "Reboot verified: identity and revisions match, boot token changed."
+                outcome, detail = (
+                    "verified",
+                    "Reboot verified: identity and revisions match, boot token changed.",
+                )
                 append_job(detail, "verify")
                 return
             if user_source:
-                raise RuntimeError("User source configuration changes require an explicit source build and flash.")
+                raise RuntimeError(
+                    "User source configuration changes require an explicit source build and flash."
+                )
             if action == "rollback":
                 if not device_id or not project.get("id"):
-                    raise RuntimeError("Rollback requires a saved project and an identified PA OS runtime.")
+                    raise RuntimeError(
+                        "Rollback requires a saved project and an identified PA OS runtime."
+                    )
                 with database() as db:
-                    previous = devices.previous(db, device_id, topology, state[2], project["id"])
+                    previous = devices.previous(
+                        db, device_id, topology, state[2], project["id"]
+                    )
                     if previous is None or not validate(previous)["deployable"]:
-                        raise RuntimeError("No previously verified, compatible configuration with valid wiring approvals was found.")
+                        raise RuntimeError(
+                            "No previously verified, compatible configuration with valid wiring approvals was found."
+                        )
                     generated = firmware(previous)
                     if generated["topology"] != topology:
-                        raise RuntimeError("The earlier revision no longer matches the installed topology.")
+                        raise RuntimeError(
+                            "The earlier revision no longer matches the installed topology."
+                        )
                     revision = generated["revision"]
-                    db.execute("UPDATE deployment_attempts SET desired = ?, project = ? WHERE id = ?",
-                               (revision, json.dumps(previous), identifier))
+                    db.execute(
+                        "UPDATE deployment_attempts SET desired = ?, project = ? WHERE id = ?",
+                        (revision, json.dumps(previous), identifier),
+                    )
             append_job("Updating runtime configuration in NVS.", "configure")
-            response, path = exchange(target_entry, 4, generated["command"], f"ACK {revision}", device_id)
+            response, path = exchange(
+                target_entry, 4, generated["command"], f"ACK {revision}", device_id
+            )
             if not response:
-                raise RuntimeError("The runtime did not confirm the configuration update. Reconnect and read its reported state.")
+                raise RuntimeError(
+                    "The runtime did not confirm the configuration update. Reconnect and read its reported state."
+                )
             with database() as db:
                 devices.observe(db, device_id, path, topology, revision)
             detail = "Runtime confirmed the configuration revision."
@@ -521,12 +761,16 @@ def run_job(action, project, entry, identifier, user_source=None):
         folder = Path(tempfile.gettempdir()) / "paos-build-cache" / build_key
         folder.mkdir(parents=True, exist_ok=True)
         with build_workspace(folder):
-            append_job("Generating firmware from the installed module drivers.", "generate")
+            append_job(
+                "Generating firmware from the installed module drivers.", "generate"
+            )
             if user_source:
                 ide_build.write_build(generated, folder)
                 ide_dependencies.stage(library_folder, folder / "lib", library_lock)
                 for ignored in generated["ignored_files"]:
-                    append_job(f"Draft file is excluded from the C/C++ build: {ignored}")
+                    append_job(
+                        f"Draft file is excluded from the C/C++ build: {ignored}"
+                    )
             else:
                 write_firmware(project, folder, generated)
             if action == "clean":
@@ -538,12 +782,17 @@ def run_job(action, project, entry, identifier, user_source=None):
             with lock:
                 if action == "compile":
                     tool_process.check_cancel(job_cancel)
-                manifest = store_build(identifier, project, generated, folder / ".pio/build/paos", packages)
+                manifest = store_build(
+                    identifier, project, generated, folder / ".pio/build/paos", packages
+                )
                 job["artifact"] = identifier
                 job["manifest"] = True
                 job["imageRevision"] = {
-                    "topology": topology, "scenario": revision, "sha256": manifest["images"]["firmware.bin"]["sha256"],
-                    "source_mode": generated.get("source_mode", "no-code"), "source_identity": generated.get("source_identity"),
+                    "topology": topology,
+                    "scenario": revision,
+                    "sha256": manifest["images"]["firmware.bin"]["sha256"],
+                    "source_mode": generated.get("source_mode", "no-code"),
+                    "source_identity": generated.get("source_identity"),
                 }
             if not entry:
                 return
@@ -551,24 +800,46 @@ def run_job(action, project, entry, identifier, user_source=None):
             append_job(f"Uploading on {path} with PlatformIO and esptool.", "flash")
             run_platformio(folder, "--target", "upload", "--upload-port", path)
         if project["board"] == "esp32-cam":
-            append_job("If using a manual UART adapter, disconnect GPIO 0 from GND and reset now.", "reset")
+            append_job(
+                "If using a manual UART adapter, disconnect GPIO 0 from GND and reset now.",
+                "reset",
+            )
         else:
             append_job("Waiting for the board to return after reset.", "reset")
-        ready, live_path = exchange({**entry, "path": path}, 24, "HELLO", f"READY {topology} ")
+        ready, live_path = exchange(
+            {**entry, "path": path}, 24, "HELLO", f"READY {topology} "
+        )
         state = devices.READY.fullmatch(ready or "")
         if not state or state[1] != topology:
-            raise RuntimeError("Upload finished, but the PA-OS runtime did not answer on serial.")
-        device_id = observe_runtime({**entry, "path": live_path}, identifier, topology, state[2])
+            raise RuntimeError(
+                "Upload finished, but the PA-OS runtime did not answer on serial."
+            )
+        device_id = observe_runtime(
+            {**entry, "path": live_path}, identifier, topology, state[2]
+        )
         if user_source and not device_id:
-            raise RuntimeError("The user runtime did not confirm its hardware identity after flashing.")
+            raise RuntimeError(
+                "The user runtime did not confirm its hardware identity after flashing."
+            )
         if state[2] != revision:
             # NVS can retain a different configuration across a reflash of the same topology.
-            applied, _ = exchange({**entry, "path": live_path}, 4, generated["command"], f"ACK {revision}", device_id)
+            applied, _ = exchange(
+                {**entry, "path": live_path},
+                4,
+                generated["command"],
+                f"ACK {revision}",
+                device_id,
+            )
             if not applied:
-                raise RuntimeError("The running board could not confirm this configuration revision.")
+                raise RuntimeError(
+                    "The running board could not confirm this configuration revision."
+                )
         with database() as db:
             devices.observe(db, device_id, live_path, topology, revision)
-        outcome, detail = "verified", "Verified the firmware and scenario revision over serial."
+        outcome, detail = (
+            "verified",
+            "Verified the firmware and scenario revision over serial.",
+        )
         append_job(detail, "verify")
     except tool_process.Cancelled as error:
         outcome = "cancelled"
@@ -587,14 +858,22 @@ def run_job(action, project, entry, identifier, user_source=None):
         with lock:
             if job["id"] == identifier and job["state"] == "running":
                 cancelled = outcome == "cancelled" or (
-                    action in ("compile", "clean") and job_cancel.is_set() and not job.get("artifact"))
-                job["state"] = "cancelled" if cancelled else "failed" if failed else "complete"
+                    action in ("compile", "clean")
+                    and job_cancel.is_set()
+                    and not job.get("artifact")
+                )
+                job["state"] = (
+                    "cancelled" if cancelled else "failed" if failed else "complete"
+                )
             persist_last_job()
 
 
 @contextmanager
 def build_workspace(folder):
-    with storage.file_lock(folder / ".paos-build.lock", "This build workspace is in use by another process."):
+    with storage.file_lock(
+        folder / ".paos-build.lock",
+        "This build workspace is in use by another process.",
+    ):
         yield
 
 
@@ -605,21 +884,30 @@ def inspected_user_source(payload):
     with database() as db:
         ide.require_project(db, project["id"])
         snapshot = ide.snapshot(db, project["id"])
-    if type(payload.get("source_revision")) is not int or payload["source_revision"] != snapshot["revision"]:
-        raise ValueError("Reload the current saved source revision before inspecting it.")
+    if (
+        type(payload.get("source_revision")) is not int
+        or payload["source_revision"] != snapshot["revision"]
+    ):
+        raise ValueError(
+            "Reload the current saved source revision before inspecting it."
+        )
     _, requested = ide_build.checked_snapshot(project, mode, snapshot)
-    folder, library_lock = ide_dependencies.resolve(DATA, requested, lambda message: None, existing_only=True)
+    folder, library_lock = ide_dependencies.resolve(
+        DATA, requested, lambda message: None, existing_only=True
+    )
     return ide_build.prepare(project, mode, snapshot, library_lock), folder
 
 
 def cancel_job(identifier):
     with lock:
-        if not job or job['id'] != identifier or job['state'] != 'running':
-            raise ValueError('The selected firmware job is no longer running.')
-        if job['action'] not in ('compile', 'clean') or job.get('artifact'):
-            raise ValueError('Only compilation and cleaning can be cancelled before artifact publication.')
+        if not job or job["id"] != identifier or job["state"] != "running":
+            raise ValueError("The selected firmware job is no longer running.")
+        if job["action"] not in ("compile", "clean") or job.get("artifact"):
+            raise ValueError(
+                "Only compilation and cleaning can be cancelled before artifact publication."
+            )
         job_cancel.set()
-        append_job('Cancellation requested.')
+        append_job("Cancellation requested.")
         return dict(job)
 
 
@@ -634,14 +922,23 @@ def start_job(payload):
     user_source = None
     if mode != "no-code":
         if action not in ("compile", "clean", "flash", "reset"):
-            raise ValueError("User source jobs support compile, clean, explicit flash and verified reset.")
+            raise ValueError(
+                "User source jobs support compile, clean, explicit flash and verified reset."
+            )
         if not isinstance(project, dict) or not isinstance(project.get("id"), str):
-            raise ValueError("Save the project and source revision before building user firmware.")
+            raise ValueError(
+                "Save the project and source revision before building user firmware."
+            )
         with database() as db:
             ide.require_project(db, project["id"])
             snapshot = ide.snapshot(db, project["id"])
-        if type(payload.get("source_revision")) is not int or payload["source_revision"] != snapshot["revision"]:
-            raise ValueError("The saved source revision changed. Reload it before starting a firmware job.")
+        if (
+            type(payload.get("source_revision")) is not int
+            or payload["source_revision"] != snapshot["revision"]
+        ):
+            raise ValueError(
+                "The saved source revision changed. Reload it before starting a firmware job."
+            )
         ide_build.checked_snapshot(project, mode, snapshot)
         if action == "flash" and payload.get("confirmed") is not True:
             raise ValueError("Confirm the saved user source before flashing it.")
@@ -652,25 +949,47 @@ def start_job(payload):
     entry = None
     if action not in ("compile", "clean"):
         if not checks["deployable"]:
-            raise ValueError("Confirm wiring requirements before deploying to hardware.")
+            raise ValueError(
+                "Confirm wiring requirements before deploying to hardware."
+            )
         entry = selected_port(payload.get("port"))
         if action == "reset":
-            if payload.get("confirmed") is not True or not isinstance(payload.get("device_id"), str) or not re.fullmatch(r"[0-9a-f]{12}", payload["device_id"]):
-                raise ValueError("Confirm the device identity and that the circuit can safely restart.")
+            if (
+                payload.get("confirmed") is not True
+                or not isinstance(payload.get("device_id"), str)
+                or not re.fullmatch(r"[0-9a-f]{12}", payload["device_id"])
+            ):
+                raise ValueError(
+                    "Confirm the device identity and that the circuit can safely restart."
+                )
             entry = {**entry, "expected_device": payload["device_id"]}
     with lock:
         if backup_running or host_action_running:
-            raise RuntimeError("Wait for workspace backup and system operations before starting firmware work.")
+            raise RuntimeError(
+                "Wait for workspace backup and system operations before starting firmware work."
+            )
         if job and job["state"] == "running":
             raise RuntimeError("A deployment job is already running.")
         identifier = uuid.uuid4().hex
         job_cancel.clear()
         cache_epoch = job.get("cache_epoch") if job else None
-        job = {"id": identifier, "action": action, "state": "running", "stage": "validate", "log": [],
-               "source_mode": mode, "source_revision": snapshot["revision"] if user_source else None,
-               "diagnostics": [], "cache_epoch": cache_epoch}
+        job = {
+            "id": identifier,
+            "action": action,
+            "state": "running",
+            "stage": "validate",
+            "log": [],
+            "source_mode": mode,
+            "source_revision": snapshot["revision"] if user_source else None,
+            "diagnostics": [],
+            "cache_epoch": cache_epoch,
+        }
         persist_last_job()
-        threading.Thread(target=run_job, args=(action, project, entry, identifier, user_source), daemon=True).start()
+        threading.Thread(
+            target=run_job,
+            args=(action, project, entry, identifier, user_source),
+            daemon=True,
+        ).start()
         return dict(job)
 
 
@@ -686,14 +1005,20 @@ def host_action(payload):
         return system_settings.control(payload)
     with lock:
         if host_action_running or backup_running or job and job["state"] == "running":
-            raise RuntimeError("Wait for firmware, backup and system operations to finish.")
+            raise RuntimeError(
+                "Wait for firmware, backup and system operations to finish."
+            )
         host_action_running = True
     try:
         if payload.get("action") == "power":
             if payload.get("confirmed") is not True:
-                raise ValueError("Confirm that work is saved and the connected circuit can safely restart.")
+                raise ValueError(
+                    "Confirm that work is saved and the connected circuit can safely restart."
+                )
             if not system_settings.control({"action": "status"}).get("available"):
-                raise RuntimeError("Power controls require the available PA OS Linux system service.")
+                raise RuntimeError(
+                    "Power controls require the available PA OS Linux system service."
+                )
             stop_monitor()
         return system_settings.control(payload)
     finally:
@@ -705,7 +1030,9 @@ def create_workspace_backup():
     global backup_running
     with lock:
         if backup_running or host_action_running or job and job["state"] == "running":
-            raise RuntimeError("Wait for firmware, backup and system operations to finish.")
+            raise RuntimeError(
+                "Wait for firmware, backup and system operations to finish."
+            )
         backup_running = True
     try:
         return storage.create_backup(DATA)
@@ -722,7 +1049,9 @@ class Api(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header(
+                "Content-Disposition", f'attachment; filename="{filename}"'
+            )
         self.end_headers()
         try:
             self.wfile.write(payload)
@@ -730,7 +1059,9 @@ class Api(BaseHTTPRequestHandler):
             pass
 
     def json(self, payload, status=200):
-        self.send_bytes(status, json.dumps(payload, allow_nan=False).encode(), "application/json")
+        self.send_bytes(
+            status, json.dumps(payload, allow_nan=False).encode(), "application/json"
+        )
 
     def send_backup(self, path):
         with path.open("rb") as handle:
@@ -739,7 +1070,9 @@ class Api(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(os.fstat(handle.fileno()).st_size))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+            self.send_header(
+                "Content-Disposition", f'attachment; filename="{path.name}"'
+            )
             self.end_headers()
             try:
                 shutil.copyfileobj(handle, self.wfile, length=storage.BUFFER_SIZE)
@@ -750,14 +1083,24 @@ class Api(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "").split(":")[0]
         origin = self.headers.get("Origin")
         return host in ("localhost", "127.0.0.1") and (
-            not origin or urlparse(origin).hostname in ("localhost", "127.0.0.1"))
+            not origin or urlparse(origin).hostname in ("localhost", "127.0.0.1")
+        )
 
     def source_draft(self, project_id, revision=None, kind=None):
         try:
             with database() as db:
-                result = ide.diff(db, project_id, revision) if kind == "diff" else ide.draft(db, project_id, revision)
+                result = (
+                    ide.diff(db, project_id, revision)
+                    if kind == "diff"
+                    else ide.draft(db, project_id, revision)
+                )
             if kind == "export":
-                return self.send_bytes(200, ide.archive_files(result["files"]), "application/zip", "pa-os-user-source.zip")
+                return self.send_bytes(
+                    200,
+                    ide.archive_files(result["files"]),
+                    "application/zip",
+                    "pa-os-user-source.zip",
+                )
             return self.json(result)
         except FileNotFoundError as error:
             return self.json({"error": str(error)}, 404)
@@ -771,7 +1114,9 @@ class Api(BaseHTTPRequestHandler):
         if match := re.fullmatch(DRAFT_ROUTE, path):
             return self.source_draft(match[1])
         if match := re.fullmatch(DRAFT_REVISION_ROUTE, path):
-            return self.source_draft(match[1], int(match[2]), "diff" if match[3] else None)
+            return self.source_draft(
+                match[1], int(match[2]), "diff" if match[3] else None
+            )
         if match := re.fullmatch(DRAFT_ROUTE + "/export", path):
             return self.source_draft(match[1], kind="export")
         if path == "/api/system/status":
@@ -789,42 +1134,93 @@ class Api(BaseHTTPRequestHandler):
         if path == "/api/engineering/tools":
             try:
                 observed = ngspice_adapter.identify()
-                return self.json({"ngspice": {"state": "available", **observed,
-                                  "supported_analyses": ["op", "dc", "ac", "tran"],
-                                  "coverage": "ideal-RCL-independent-voltage-sources"}})
-            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                return self.json({"ngspice": {"state": "blocked", "reason": str(error)}})
+                return self.json(
+                    {
+                        "ngspice": {
+                            "state": "available",
+                            **observed,
+                            "supported_analyses": ["op", "dc", "ac", "tran"],
+                            "coverage": "ideal-RCL-independent-voltage-sources",
+                        }
+                    }
+                )
+            except (
+                OSError,
+                ValueError,
+                RuntimeError,
+                subprocess.SubprocessError,
+            ) as error:
+                return self.json(
+                    {"ngspice": {"state": "blocked", "reason": str(error)}}
+                )
         if path == "/api/engineering/registry":
             with database() as db:
-                return self.json({"profiles": engineering_engine(db).registry,
-                                  "scope": "bundled-declared-contracts", "physical_verified": False})
+                return self.json(
+                    {
+                        "profiles": engineering_engine(db).registry,
+                        "scope": "bundled-declared-contracts",
+                        "physical_verified": False,
+                    }
+                )
         if path == "/api/catalog":
             with database() as db:
-                return self.json({**CATALOG, "templates": [*CATALOG["templates"], *scenario_packages.catalog(db)]})
+                return self.json(
+                    {
+                        **CATALOG,
+                        "templates": [
+                            *CATALOG["templates"],
+                            *scenario_packages.catalog(db),
+                        ],
+                    }
+                )
         if path == "/api/projects":
             return self.json(list_projects())
-        if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})(/events)?", path):
+        if match := re.fullmatch(
+            r"/api/engineering/projects/([a-f0-9]{32})(/events)?", path
+        ):
             try:
                 with database() as db:
                     repository = project_core.ProjectRepository(db)
                     snapshot = repository.get(match[1])
                     if match[2]:
-                        parameters = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                        parameters = parse_qs(
+                            urlparse(self.path).query, keep_blank_values=True
+                        )
                         raw_after = parameters.get("after", ["0"])
-                        if set(parameters) - {"after"} or len(raw_after) != 1 or not re.fullmatch(r"[0-9]{1,18}", raw_after[0]):
-                            return self.json({"error": "Choose a nonnegative event cursor."}, 400)
+                        if (
+                            set(parameters) - {"after"}
+                            or len(raw_after) != 1
+                            or not re.fullmatch(r"[0-9]{1,18}", raw_after[0])
+                        ):
+                            return self.json(
+                                {"error": "Choose a nonnegative event cursor."}, 400
+                            )
                         after = int(raw_after[0])
                         events = repository.events(snapshot.id, after)
-                        return self.json({"project_id": snapshot.id, "revision": snapshot.revision,
-                                          "events": events, "cursor": events[-1]["sequence"] if events else after})
-                    return self.json({"id": snapshot.id, "revision": snapshot.revision,
-                                      "semantic_hash": snapshot.semantic_hash, "model": snapshot.model,
-                                      "workspace": snapshot.workspace})
+                        return self.json(
+                            {
+                                "project_id": snapshot.id,
+                                "revision": snapshot.revision,
+                                "events": events,
+                                "cursor": events[-1]["sequence"] if events else after,
+                            }
+                        )
+                    return self.json(
+                        {
+                            "id": snapshot.id,
+                            "revision": snapshot.revision,
+                            "semantic_hash": snapshot.semantic_hash,
+                            "model": snapshot.model,
+                            "workspace": snapshot.workspace,
+                        }
+                    )
             except FileNotFoundError as error:
                 return self.json({"error": str(error)}, 404)
         if match := re.fullmatch(r"/api/projects/([a-f0-9]{32})/history", path):
             return self.json(project_history(match[1]))
-        if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/results/([a-f0-9]{32})", path):
+        if match := re.fullmatch(
+            r"/api/engineering/projects/([a-f0-9]{32})/results/([a-f0-9]{32})", path
+        ):
             try:
                 with database() as db:
                     return self.json(engineering_engine(db).result(match[1], match[2]))
@@ -837,7 +1233,11 @@ class Api(BaseHTTPRequestHandler):
                 return self.json(devices.inventory(db))
         if path in ("/api/system/preferences", "/api/system/control"):
             try:
-                return self.json(workspace_preferences() if path.endswith("preferences") else system_settings.control({"action": "status"}))
+                return self.json(
+                    workspace_preferences()
+                    if path.endswith("preferences")
+                    else system_settings.control({"action": "status"})
+                )
             except (OSError, ValueError, RuntimeError) as error:
                 return self.json({"error": str(error)}, 503)
         if path == "/api/job":
@@ -845,34 +1245,68 @@ class Api(BaseHTTPRequestHandler):
                 return self.json(job)
         if path == "/api/monitor":
             with lock:
-                return self.json({"port": monitor["path"] if monitor else None,
-                                  "lines": list(lines), "values": values, "image": image, "device": device})
+                return self.json(
+                    {
+                        "port": monitor["path"] if monitor else None,
+                        "lines": list(lines),
+                        "values": values,
+                        "image": image,
+                        "device": device,
+                    }
+                )
         if match := re.fullmatch(r"/api/artifact/([a-f0-9]{32})", path):
             folder = DATA / "artifacts"
             manifest = folder / f"{match[1]}.json"
             binary = folder / f"{match[1]}.bin"
             if manifest.is_file():
-                checksum = json.loads(manifest.read_text(encoding="utf-8"))["images"]["firmware.bin"]["sha256"]
+                checksum = json.loads(manifest.read_text(encoding="utf-8"))["images"][
+                    "firmware.bin"
+                ]["sha256"]
                 if not re.fullmatch(r"[a-f0-9]{64}", checksum):
-                    return self.json({"error": "The stored firmware manifest contains an invalid checksum."}, 409)
+                    return self.json(
+                        {
+                            "error": "The stored firmware manifest contains an invalid checksum."
+                        },
+                        409,
+                    )
                 binary = folder / f"{checksum}.bin"
                 if binary.is_file():
                     data = binary.read_bytes()
                     if sha256(data).hexdigest() != checksum:
-                        return self.json({"error": "The stored firmware failed its integrity check."}, 409)
-                    return self.send_bytes(200, data, "application/octet-stream", "firmware.bin")
+                        return self.json(
+                            {
+                                "error": "The stored firmware failed its integrity check."
+                            },
+                            409,
+                        )
+                    return self.send_bytes(
+                        200, data, "application/octet-stream", "firmware.bin"
+                    )
             if binary.is_file():
-                return self.send_bytes(200, binary.read_bytes(), "application/octet-stream", "firmware.bin")
+                return self.send_bytes(
+                    200, binary.read_bytes(), "application/octet-stream", "firmware.bin"
+                )
         if match := re.fullmatch(r"/api/artifact/([a-f0-9]{32})/manifest", path):
             manifest = DATA / "artifacts" / f"{match[1]}.json"
             if manifest.is_file():
-                return self.send_bytes(200, manifest.read_bytes(), "application/json", "firmware-manifest.json")
+                return self.send_bytes(
+                    200,
+                    manifest.read_bytes(),
+                    "application/json",
+                    "firmware-manifest.json",
+                )
         if match := re.fullmatch(r"/api/artifact/([a-f0-9]{32})/sbom", path):
             manifest = DATA / "artifacts" / f"{match[1]}.json"
             if manifest.is_file():
-                document = build_inventory(json.loads(manifest.read_text(encoding="utf-8")))
-                return self.send_bytes(200, json.dumps(document, indent=2).encode(), "application/json",
-                                       "firmware.cdx.json")
+                document = build_inventory(
+                    json.loads(manifest.read_text(encoding="utf-8"))
+                )
+                return self.send_bytes(
+                    200,
+                    json.dumps(document, indent=2).encode(),
+                    "application/json",
+                    "firmware.cdx.json",
+                )
         if not path.startswith("/api/"):
             file = (SITE / unquote(path).lstrip("/")).resolve()
             if file.is_relative_to(SITE):
@@ -881,7 +1315,10 @@ class Api(BaseHTTPRequestHandler):
                 if file.is_file():
                     mime = mimetypes.guess_type(file)[0] or "application/octet-stream"
                     return self.send_bytes(200, file.read_bytes(), mime)
-        return self.json({"error": "Resource not found. Build the Angular UI with npm run build."}, 404)
+        return self.json(
+            {"error": "Resource not found. Build the Angular UI with npm run build."},
+            404,
+        )
 
     def do_POST(self):
         if not self.local():
@@ -891,27 +1328,50 @@ class Api(BaseHTTPRequestHandler):
             draft_route = re.fullmatch(DRAFT_ROUTE, path)
             length = int(self.headers.get("Content-Length", "0"))
             limit = ide.MAX_REQUEST_BYTES if draft_route else 100_000
-            if self.headers.get_content_type() != "application/json" or not 1 <= length <= limit:
+            if (
+                self.headers.get_content_type() != "application/json"
+                or not 1 <= length <= limit
+            ):
                 raise ValueError(f"Expected a JSON request up to {limit} bytes.")
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object.")
-            if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/commands", path):
+            if match := re.fullmatch(
+                r"/api/engineering/projects/([a-f0-9]{32})/commands", path
+            ):
                 with database() as db:
                     db.execute("BEGIN IMMEDIATE")
                     result = engineering_engine(db).command(match[1], payload)
                 return self.json(result)
-            if match := re.fullmatch(r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc)", path):
-                if set(payload) != {"expected_revision", "arguments"} or not isinstance(payload["arguments"], dict):
+            if match := re.fullmatch(
+                r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc)",
+                path,
+            ):
+                if set(payload) != {"expected_revision", "arguments"} or not isinstance(
+                    payload["arguments"], dict
+                ):
                     raise ValueError("Send expected_revision and operation arguments.")
                 with database() as db:
                     engine = engineering_engine(db)
                     snapshot = engine.projects.get(match[1])
-                    if type(payload["expected_revision"]) is not int or snapshot.revision != payload["expected_revision"]:
-                        raise project_core.Conflict("Project revision changed; reload before running this operation.")
+                    if (
+                        type(payload["expected_revision"]) is not int
+                        or snapshot.revision != payload["expected_revision"]
+                    ):
+                        raise project_core.Conflict(
+                            "Project revision changed; reload before running this operation."
+                        )
                     project = engine.projection(snapshot)
-                if match[2] in ("spice", "spice-netlist", "pcb-export", "pcb-drc", "circuit"):
-                    kind,evidence=engine.tool_evidence(snapshot,match[2],payload["arguments"])
+                if match[2] in (
+                    "spice",
+                    "spice-netlist",
+                    "pcb-export",
+                    "pcb-drc",
+                    "circuit",
+                ):
+                    kind, evidence = engine.tool_evidence(
+                        snapshot, match[2], payload["arguments"]
+                    )
                 elif match[2] == "validate":
                     if payload["arguments"]:
                         raise ValueError("Validation accepts no additional arguments.")
@@ -919,44 +1379,99 @@ class Api(BaseHTTPRequestHandler):
                 else:
                     if set(payload["arguments"]) != {"duration", "inputs"}:
                         raise ValueError("Simulation requires duration and inputs.")
-                    evidence = simulate_project(project, payload["arguments"]["duration"], payload["arguments"]["inputs"])
+                    evidence = simulate_project(
+                        project,
+                        payload["arguments"]["duration"],
+                        payload["arguments"]["inputs"],
+                    )
                     kind = "simulation"
                 with database() as db:
                     db.execute("BEGIN IMMEDIATE")
-                    result = engineering_engine(db).record_result(snapshot.id, snapshot.revision, snapshot.semantic_hash, kind, evidence)
+                    result = engineering_engine(db).record_result(
+                        snapshot.id,
+                        snapshot.revision,
+                        snapshot.semantic_hash,
+                        kind,
+                        evidence,
+                    )
                 return self.json(result)
             if path == "/api/system/preferences":
-                return self.json(system_settings.save_preferences(DATA, payload, workspace_preferences()["firstBootComplete"]))
+                return self.json(
+                    system_settings.save_preferences(
+                        DATA, payload, workspace_preferences()["firstBootComplete"]
+                    )
+                )
             if path == "/api/system/control":
                 return self.json(host_action(payload))
             if path == "/api/display/preview":
                 checks = validate(payload)
                 with lock:
-                    return self.json(display.live_preview(payload, MODULES, checks, device, sample_records, bool(monitor), devices.now()))
+                    return self.json(
+                        display.live_preview(
+                            payload,
+                            MODULES,
+                            checks,
+                            device,
+                            sample_records,
+                            bool(monitor),
+                            devices.now(),
+                        )
+                    )
             if path == "/api/gps":
                 checks = validate(payload)
                 with lock:
-                    matching = bool(device and checks["revisions"].get("topology") == device.get("topology"))
-                    return self.json(gps.status(payload, bool(monitor), matching, gps_observation, devices.now()))
+                    matching = bool(
+                        device
+                        and checks["revisions"].get("topology")
+                        == device.get("topology")
+                    )
+                    return self.json(
+                        gps.status(
+                            payload,
+                            bool(monitor),
+                            matching,
+                            gps_observation,
+                            devices.now(),
+                        )
+                    )
             if path in ("/api/gps/history", "/api/gps/replay"):
                 checks = validate(payload)
                 topology = checks["revisions"].get("topology")
                 if not topology or "neo-6m" not in payload.get("modules", []):
-                    raise ValueError("Select a valid project with a GPS receiver to export its history.")
+                    raise ValueError(
+                        "Select a valid project with a GPS receiver to export its history."
+                    )
                 with database() as db:
                     records = gps.history(db, topology)
                     if path == "/api/gps/replay":
                         if checks["errors"]:
                             raise ValueError(" ".join(checks["errors"]))
-                        return self.json(gps.replay(list(reversed(records)), payload.get("hardwareSettings", {}).get("neo-6m")))
-                    return self.json({"source": "runtime serial GPS observations", "topology": topology,
-                                      "records": records})
+                        return self.json(
+                            gps.replay(
+                                list(reversed(records)),
+                                payload.get("hardwareSettings", {}).get("neo-6m"),
+                            )
+                        )
+                    return self.json(
+                        {
+                            "source": "runtime serial GPS observations",
+                            "topology": topology,
+                            "records": records,
+                        }
+                    )
             if draft_route:
                 if set(payload) != {"expected_revision", "files"}:
-                    raise ValueError("Send the expected source revision and a list of user files.")
+                    raise ValueError(
+                        "Send the expected source revision and a list of user files."
+                    )
                 try:
                     with database() as db:
-                        updated = ide.save_draft(db, draft_route[1], payload["expected_revision"], payload["files"])
+                        updated = ide.save_draft(
+                            db,
+                            draft_route[1],
+                            payload["expected_revision"],
+                            payload["files"],
+                        )
                     return self.json(updated)
                 except ide.Conflict as error:
                     return self.json({"error": str(error)}, 409)
@@ -969,24 +1484,51 @@ class Api(BaseHTTPRequestHandler):
             if path in ("/api/ide/source", "/api/ide/source/export"):
                 prepared, libraries = inspected_user_source(payload)
                 files = [{**file, "readonly": True} for file in prepared["build_files"]]
-                files.extend([
-                    {"path": "scenario.ir.json", "content": json.dumps(prepared["plan"], indent=2), "readonly": True},
-                    {"path": "libraries.lock.json", "content": json.dumps(prepared["dependency_lock"], indent=2), "readonly": True},
-                ])
+                files.extend(
+                    [
+                        {
+                            "path": "scenario.ir.json",
+                            "content": json.dumps(prepared["plan"], indent=2),
+                            "readonly": True,
+                        },
+                        {
+                            "path": "libraries.lock.json",
+                            "content": json.dumps(
+                                prepared["dependency_lock"], indent=2
+                            ),
+                            "readonly": True,
+                        },
+                    ]
+                )
                 if path.endswith("/export"):
                     from io import BytesIO
                     from zipfile import ZipFile, ZIP_DEFLATED
+
                     buffer = BytesIO()
                     with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
                         for file in files:
                             archive.writestr(file["path"], file["content"])
                         if libraries:
                             for file in prepared["dependency_lock"]["files"]:
-                                archive.write(libraries / file["path"], "lib/" + file["path"])
-                    return self.send_bytes(200, buffer.getvalue(), "application/zip", "pa-os-user-firmware.zip")
-                return self.json({"revision": prepared["composition_sha256"], "topology": prepared["topology"],
-                                  "scenario": prepared["revision"], "source_identity": prepared["source_identity"],
-                                  "source_mode": prepared["source_mode"], "files": files})
+                                archive.write(
+                                    libraries / file["path"], "lib/" + file["path"]
+                                )
+                    return self.send_bytes(
+                        200,
+                        buffer.getvalue(),
+                        "application/zip",
+                        "pa-os-user-firmware.zip",
+                    )
+                return self.json(
+                    {
+                        "revision": prepared["composition_sha256"],
+                        "topology": prepared["topology"],
+                        "scenario": prepared["revision"],
+                        "source_identity": prepared["source_identity"],
+                        "source_mode": prepared["source_mode"],
+                        "files": files,
+                    }
+                )
             if path == "/api/ide/generated":
                 return self.json(ide.inspect_generated(payload))
             if path == "/api/storage/backup":
@@ -1001,29 +1543,64 @@ class Api(BaseHTTPRequestHandler):
                 return self.json(new_project(template))
             if path == "/api/packages/scenario":
                 with database() as db:
-                    return self.json({"id": scenario_packages.install(db, payload, DATA / "scenario-keys")}, 201)
+                    return self.json(
+                        {
+                            "id": scenario_packages.install(
+                                db, payload, DATA / "scenario-keys"
+                            )
+                        },
+                        201,
+                    )
             if path == "/api/projects/save":
                 return self.json(save_project(payload))
             if path == "/api/validate":
                 return self.json(validate(payload))
             if path == "/api/wiring/reconnect":
-                return self.json(reconnect(payload.get("project"), payload.get("key"), payload.get("gpio"),
-                                           payload.get("disconnect", False)))
+                return self.json(
+                    reconnect(
+                        payload.get("project"),
+                        payload.get("key"),
+                        payload.get("gpio"),
+                        payload.get("disconnect", False),
+                    )
+                )
             if path == "/api/commissioning":
                 with lock:
-                    return self.json(commissioning_status(payload.get("project"), payload.get("port")))
+                    return self.json(
+                        commissioning_status(
+                            payload.get("project"), payload.get("port")
+                        )
+                    )
             if path == "/api/commissioning/led":
-                return self.json(test_led(payload.get("project"), payload.get("port")), 202)
+                return self.json(
+                    test_led(payload.get("project"), payload.get("port")), 202
+                )
             if path == "/api/simulate":
-                return self.json(simulate_project(payload.get("project"), payload.get("duration"), payload.get("inputs")))
+                return self.json(
+                    simulate_project(
+                        payload.get("project"),
+                        payload.get("duration"),
+                        payload.get("inputs"),
+                    )
+                )
             if path == "/api/report":
                 checks = validate(payload)
-                return self.json({"schema": 1, "name": payload.get("name"), "board": payload.get("board"),
-                                  "validation_scope": "Declared wiring only. Physical conditions are not measured.",
-                                  **checks})
+                return self.json(
+                    {
+                        "schema": 1,
+                        "name": payload.get("name"),
+                        "board": payload.get("board"),
+                        "validation_scope": "Declared wiring only. Physical conditions are not measured.",
+                        **checks,
+                    }
+                )
             if path == "/api/job":
                 return self.json(start_job(payload), 202)
-            if path == "/api/job/cancel" and isinstance(payload, dict) and set(payload) == {"id"}:
+            if (
+                path == "/api/job/cancel"
+                and isinstance(payload, dict)
+                and set(payload) == {"id"}
+            ):
                 return self.json(cancel_job(payload["id"]), 202)
             if path == "/api/monitor":
                 if payload.get("port"):
@@ -1033,13 +1610,24 @@ class Api(BaseHTTPRequestHandler):
                 return self.json({"ok": True})
             if path == "/api/source":
                 files = ide.generated_files(firmware(payload))
-                return self.send_bytes(200, ide.archive_files(files), "application/zip", "pa-os-firmware.zip")
+                return self.send_bytes(
+                    200,
+                    ide.archive_files(files),
+                    "application/zip",
+                    "pa-os-firmware.zip",
+                )
             self.json({"error": "Resource not found."}, 404)
         except project_core.Conflict as error:
             self.json({"error": str(error)}, 409)
         except FileNotFoundError as error:
             self.json({"error": str(error)}, 404)
-        except (ValueError, RuntimeError, OSError, serial.SerialException, sqlite3.Error) as error:
+        except (
+            ValueError,
+            RuntimeError,
+            OSError,
+            serial.SerialException,
+            sqlite3.Error,
+        ) as error:
             self.json({"error": str(error)}, 400)
 
     def log_request(self, code="-", size="-"):
@@ -1053,9 +1641,11 @@ class Api(BaseHTTPRequestHandler):
 
 def recover_interrupted_jobs():
     with database() as db:
-        db.execute("""UPDATE deployment_attempts SET state = 'failed', finished = ?, detail = ?
+        db.execute(
+            """UPDATE deployment_attempts SET state = 'failed', finished = ?, detail = ?
                       WHERE state = 'running'""",
-                   (devices.now(), "Service stopped before runtime verification."))
+            (devices.now(), "Service stopped before runtime verification."),
+        )
     if job and job["state"] == "failed":
         persist_last_job()
 
@@ -1063,8 +1653,11 @@ def recover_interrupted_jobs():
 if __name__ == "__main__":
     if os.environ.get("PAOS_HOST_PROFILE") == "rpi3bplus":
         from .host_platform import enforce
+
         enforce()
-    with storage.file_lock(DATA / ".service.lock", "This PA OS workspace is already open."):
+    with storage.file_lock(
+        DATA / ".service.lock", "This PA OS workspace is already open."
+    ):
         job = load_last_job()
         recover_interrupted_jobs()
         publish_job_state()

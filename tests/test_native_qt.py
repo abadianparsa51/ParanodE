@@ -36,11 +36,25 @@ class NativeQtTests(unittest.TestCase):
     self.assertIsNotNone(item,name)
     return item
    try:
+    import json
     wait(lambda:bridge.snapshot.get('revision')==1)
+    initial_model=bridge.snapshot['model']
     click('openProject')
     window.findChild(QObject,'projectName').setProperty('text','Native graphical PEE')
     click('renameButton');wait(lambda:bridge.snapshot.get('revision')==2)
     self.assertEqual(bridge.snapshot['model']['metadata']['name'],'Native graphical PEE')
+    click('openProjectHistory')
+    revisions=find_item('projectHistoryList')
+    wait(lambda:revisions.property('count')==2)
+    revisions.setProperty('currentIndex',1)
+    click('inspectProjectRevision')
+    historical=find_item('projectRevisionSnapshot')
+    wait(lambda:bool(historical.property('text')))
+    prior=json.loads(historical.property('text'))
+    self.assertTrue(historical.property('readOnly'))
+    self.assertEqual((prior['revision'],prior['model']),(1,initial_model))
+    self.assertEqual(bridge.snapshot['revision'],2)
+    QTest.keyClick(window,Qt.Key_Escape)
     click('openEngineering')
     click('validateButton');wait(lambda:'"kind": "validation"' in bridge.status)
     click('firmwareButton');wait(lambda:'void setup()' in bridge.status)
@@ -51,7 +65,6 @@ class NativeQtTests(unittest.TestCase):
     self.assertIn('project',bridge.snapshot['workspace']['nativeQtWindows'])
     click('project-minimize');self.assertTrue(item.property('minimized'));click('project-minimize');self.assertFalse(item.property('minimized'))
     click('openSimulation');click('simulateButton');wait(lambda:'"kind": "simulation"' in bridge.status)
-    import json
     result=json.loads(bridge.status);self.assertEqual(result['revision'],3);self.assertTrue(any(row['outputs'].get('led')==1 for row in result['evidence']['trace']))
     Path('.work/native-qt').mkdir(parents=True, exist_ok=True)
     self.assertTrue(window.grabWindow().save('.work/native-qt/simulation-desktop.png'))
@@ -295,7 +308,8 @@ class NativeQtTests(unittest.TestCase):
       self.assertEqual((len(payload),sha256(payload).hexdigest()),(image['bytes'],image['sha256']),name)
      print('Verified native Expert build evidence: '+json.dumps(manifest,sort_keys=True),flush=True)
      with storage.database(Path(folder)) as db:
-      ide.save_draft(db,'build-ui',2,[{'path':'user/main.cpp','content':'// newer source\n'}])
+      ide.save_draft(db,'build-ui',2,[{'path':'user/main.cpp','content':
+                     'void setup() { nonexistentFunction(); }\nvoid loop() {}\n'}])
      export_messages=[]
      bridge.firmwareExportFinished.connect(export_messages.append)
      stale_export=Path(folder)/'stale-source.zip'
@@ -303,6 +317,227 @@ class NativeQtTests(unittest.TestCase):
      wait(lambda:bool(export_messages))
      self.assertIn('source revision changed',export_messages[-1].lower())
      self.assertFalse(stale_export.exists())
+     click('reloadCurrentFirmware')
+     wait(lambda:history.property('count')==3)
+     previous=bridge.job['id']
+     click('buildEditedFirmware')
+     wait(lambda:bridge.job['id']!=previous or bool(bridge.error))
+     self.assertFalse(bridge.error,bridge.error)
+     deadline=time.monotonic()+240
+     while time.monotonic()<deadline and bridge.job.get('state')=='running':
+      QTest.qWait(100)
+     self.assertEqual(bridge.job.get('state'),'failed',str(bridge.job))
+     click('openFirmwareBuildReport')
+     report=find_item('firmwareBuildOutput').property('text')
+     self.assertIn('src/main.cpp:1:',report)
+     self.assertIn('nonexistentFunction',report)
+     self.assertIn('error:',report)
+     self.assertTrue(bridge.results['build']['stale'])
+     self.assertNotIn('result_id',bridge.job)
+     jump=find_item('openFirmwareDiagnostic')
+     self.assertTrue(jump.isEnabled())
+     click('openFirmwareDiagnostic')
+     self.assertEqual(source.property('selectedText'),'void setup() { nonexistentFunction(); }')
+     source.setProperty('text','void setup() {}\nvoid loop() {}\n')
+     click('saveFirmwareDraft')
+     wait(lambda:history.property('count')==4)
+     click('openFirmwareBuildReport')
+     self.assertFalse(jump.isEnabled())
+     QTest.keyClick(window,Qt.Key_Escape)
+    if os.environ.get('PARANODE_KICAD'):
+     from hashlib import sha256
+     from zipfile import ZipFile
+     from PySide6.QtCore import QUrl
+     model=project_core.from_legacy(new_project())
+     model['hardware']['components']=[{'id':part,'profile':'ideal-resistor','parameters':{'resistance':1000}}
+                                     for part in ('r1','r2')]
+     model['circuit']['nets']=[{'id':'shared','terminals':[{'component':'r1','pin':'2'},{'component':'r2','pin':'1'}]}]
+     footprint=('Resistor_SMD:R_0603_1608Metric' if os.environ.get('PARANODE_TEST_KICAD_SMD') == '1'
+                else 'Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal')
+     model['pcb']={'width_mm':40,'height_mm':30,'placements':[{
+         'component':part,'footprint':footprint,
+         'pads':{'1':'1','2':'2'},'x_mm':index*10,'y_mm':10,'rotation_deg':0}
+         for index,part in enumerate(('r1','r2'),1)]}
+     with storage.database(Path(folder)) as db:
+      project_core.ProjectRepository(db).commit('kicad-ui',0,model,{},'NativeUIAcceptance')
+     bridge.selectProject('kicad-ui')
+     wait(lambda:bridge.snapshot.get('id')=='kicad-ui')
+     click('openSchematic');click('pcbDocumentReload')
+     self.assertTrue(find_item('runKiCadErc').isEnabled())
+     click('runKiCadErc')
+     wait(lambda:'erc' in bridge.results.get('pcb',{}).get('evidence',{}))
+     evidence=bridge.results['pcb']['evidence']
+     self.assertEqual(evidence['erc']['state'],'passed')
+     bundle_path=Path(folder)/'schematic.zip'
+     destination=window.findChild(QObject,'schematicExportDestination')
+     destination.setProperty('selectedFile',QUrl.fromLocalFile(str(bundle_path)))
+     destination.accepted.emit()
+     with ZipFile(bundle_path) as bundle:
+      self.assertEqual({name:sha256(bundle.read(name)).hexdigest() for name in bundle.namelist()},
+                       {item['name']:item['sha256'] for item in evidence['schematic_artifacts']})
+     click('openPcb');click('boardMappingDocumentReload')
+     self.assertTrue(find_item('runKiCadDrc').isEnabled())
+     click('runKiCadDrc')
+     wait(lambda:'drc' in bridge.results.get('pcb',{}).get('evidence',{}))
+     evidence=bridge.results['pcb']['evidence']
+     board_path=Path(folder)/'board.kicad_pcb'
+     destination=window.findChild(QObject,'pcbExportDestination')
+     destination.setProperty('selectedFile',QUrl.fromLocalFile(str(board_path)))
+     destination.accepted.emit()
+     self.assertEqual(sha256(board_path.read_bytes()).hexdigest(),evidence['drc']['board_sha256'])
+     self.assertFalse(find_item('generateFabricationBundle').isVisible())
+     baseline=bridge.results['pcb']
+     pads=[pad for pad in evidence['copper_pads'] if pad['layer']=='F.Cu'
+           and (pad['component'],pad['pad']) in (('r1','2'),('r2','1'))]
+     self.assertEqual(len(pads),2)
+     self.assertEqual(pads[0]['net'],pads[1]['net'])
+     bridge.command('AddKiCadTrack',{'base_result_id':baseline['id'],'track':{
+         'layer':'F.Cu','net':pads[0]['net'],'width_nm':250000,
+         'start_nm':pads[0]['center_nm'],'end_nm':pads[1]['center_nm']}})
+     wait(lambda:bridge.snapshot['revision']==2)
+     click('generateFabricationBundle')
+     wait(lambda:bridge.results.get('pcb',{}).get('evidence',{}).get('scope')=='kicad-fabrication-export')
+     fabrication=bridge.results['pcb']['evidence']
+     self.assertEqual([fabrication[check]['state'] for check in ('erc','drc')],['passed','passed'])
+     self.assertFalse(fabrication['physical_verified'])
+     self.assertTrue(find_item('saveFabricationBundle').isEnabled())
+     destination=window.findChild(QObject,'fabricationExportDestination')
+     zip_path=Path(folder)/'fabrication.zip'
+     destination.setProperty('selectedFile',QUrl.fromLocalFile(str(zip_path)))
+     destination.accepted.emit()
+     with ZipFile(zip_path) as bundle:
+      manifest=json.loads(bundle.read('paranode-fabrication.json'))
+      result=bridge.results['pcb']
+      self.assertEqual((manifest['project_id'],manifest['project_revision'],manifest['semantic_hash']),
+                       ('kicad-ui',2,result['semantic_hash']))
+      self.assertEqual(manifest['mapping_sha256'],fabrication['mapping_sha256'])
+      self.assertEqual(manifest['erc']['report_sha256'],fabrication['erc']['report_sha256'])
+      self.assertEqual(manifest['drc']['board_sha256'],fabrication['drc']['board_sha256'])
+      self.assertFalse(manifest['physical_verified'] or manifest['manufacturing_ready'])
+      self.assertEqual(set(bundle.namelist()),{'paranode-fabrication.json'}|
+                       {item['name'] for item in fabrication['fabrication_artifacts']})
+      self.assertEqual(manifest['files'],[{key:item[key] for key in ('name','bytes','sha256')}
+                                         for item in fabrication['fabrication_artifacts']])
+      for item in manifest['files']:
+       content=bundle.read(item['name'])
+       self.assertEqual((len(content),sha256(content).hexdigest()),(item['bytes'],item['sha256']))
+     bridge.command('ReplacePCBLayout',{'layout':{**model['pcb'],'width_mm':41}})
+     wait(lambda:bridge.snapshot['revision']==3)
+     self.assertFalse(find_item('saveFabricationBundle').isEnabled())
+     stale=Path(folder)/'stale-fabrication.zip'
+     bridge.exportFabrication(QUrl.fromLocalFile(str(stale)))
+     self.assertFalse(stale.exists())
+     print(f'Qt KiCad ERC, DRC and fabrication verified for {footprint}: '
+           + ', '.join(item['name'] for item in fabrication['fabrication_artifacts']),flush=True)
+    from PySide6.QtCore import QPointF
+    window.resize(1280,720)
+    rail=find_item('workspaceStudioRail')
+    power=find_item('openPower')
+    wait(lambda:rail.height()==620)
+    self.assertGreater(power.mapToScene(power.boundingRect().center()).y(),676)
+    scrollbar=find_item('workspaceStudioScrollbar')
+    start=scrollbar.mapToScene(QPointF(scrollbar.width()/2,scrollbar.height()/2)).toPoint()
+    finish=start+QPoint(0,100)
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,start)
+    QTest.mouseMove(window,finish,100)
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,finish)
+    wait(lambda:rail.property('contentY')>0)
+    wait(lambda:power.mapToScene(power.boundingRect().center()).y()<676)
+    click('openPower')
+    self.assertTrue(find_item('powerStudioWindow').isVisible())
+    rail.setProperty('contentY',0)
+    power.forceActiveFocus()
+    wait(lambda:power.hasActiveFocus() and rail.property('contentY')>0)
+    print('720p Studio rail scrollbar, lower shortcut and keyboard focus verified.',flush=True)
+    click('workspaceLauncher')
+    search=find_item('studioLauncherSearch')
+    launcher_results=find_item('studioLauncherResults')
+    wait(lambda:search.hasActiveFocus() and launcher_results.property('count')==18)
+    search.setProperty('text','no such studio')
+    wait(lambda:launcher_results.property('count')==0)
+    search.setProperty('text','  EMBEDDED ide  ')
+    wait(lambda:launcher_results.property('count')==1)
+    QTest.keyClick(window,Qt.Key_Return)
+    wait(lambda:find_item('firmwareSourcePath').isVisible() and not search.isVisible())
+    print('720p Studio launcher lists 18 implemented workspaces and opens Embedded IDE by name.',flush=True)
+    click('openProject');click('openWorkspaceRecovery')
+    wait(find_item('createWorkspaceBackup').isEnabled)
+    click('createWorkspaceBackup')
+    backups=find_item('workspaceBackupList')
+    wait(lambda:backups.property('count')==1)
+    project_id=bridge.snapshot['id']
+    original_name=bridge.snapshot['model']['metadata']['name']
+    bridge.rename('Changed after backup')
+    wait(lambda:bridge.snapshot['model']['metadata']['name']=='Changed after backup')
+    click('restoreWorkspaceBackup')
+    recovery_status=find_item('workspaceRecoveryStatus')
+    wait(lambda:recovery_status.property('text').startswith('Restored copy: '))
+    restored=Path(recovery_status.property('text').removeprefix('Restored copy: '))
+    self.assertEqual(restored.parent,Path(folder).resolve()/'recovery')
+    with storage.database(restored) as db:
+     self.assertEqual(project_core.ProjectRepository(db).get(project_id).model['metadata']['name'],original_name)
+     self.assertEqual(ide.draft(db,'native-ui')['revision'],3)
+    self.assertEqual(bridge.snapshot['model']['metadata']['name'],'Changed after backup')
+    click('openRestoredWorkspace')
+    wait(lambda:restored in desktop._restored_desktops)
+    recovered_desktop=desktop._restored_desktops[restored]
+    recovered_bridge=recovered_desktop.bridge
+    self.assertIn('Restored workspace',recovered_desktop.window.title())
+    wait(lambda:bool(recovered_bridge.snapshot))
+    recovered_bridge.selectProject(project_id)
+    wait(lambda:recovered_bridge.snapshot.get('id')==project_id)
+    self.assertEqual(recovered_bridge.snapshot['model']['metadata']['name'],original_name)
+    recovered_bridge.rename('Edited restored copy')
+    wait(lambda:recovered_bridge.snapshot['model']['metadata']['name']=='Edited restored copy')
+    self.assertEqual(bridge.snapshot['model']['metadata']['name'],'Changed after backup')
+    recovered_desktop.window.close()
+    wait(lambda:restored not in desktop._restored_desktops)
+    self.assertEqual(recovered_bridge.process.state(),QProcess.NotRunning)
+    self.assertEqual(bridge.process.state(),QProcess.Running)
+    QTest.keyClick(window,Qt.Key_Escape)
+    (restored.parent/('restored-'+'a'*32)).symlink_to(Path(folder).resolve(),target_is_directory=True)
+    desktop.close()
+    self.assertEqual(bridge.process.state(),QProcess.NotRunning)
+    desktop=NativeDesktop(folder)
+    bridge,window=desktop.bridge,desktop.window
+    wait(lambda:bridge.snapshot.get('id')==project_id)
+    click('openProject');click('openWorkspaceRecovery')
+    copies=find_item('restoredWorkspaceList')
+    wait(lambda:copies.property('count')==1 and find_item('openRestoredWorkspace').isEnabled())
+    self.assertEqual(copies.property('currentValue'),restored.name)
+    click('openRestoredWorkspace')
+    wait(lambda:restored in desktop._restored_desktops)
+    recovered_bridge=desktop._restored_desktops[restored].bridge
+    wait(lambda:recovered_bridge.snapshot.get('id')==project_id)
+    self.assertEqual(recovered_bridge.snapshot['model']['metadata']['name'],'Edited restored copy')
+    self.assertEqual(bridge.snapshot['model']['metadata']['name'],'Changed after backup')
+    print('Native workspace backup, isolated edits and reopening after restart verified.',flush=True)
+    desktop._restored_desktops[restored].window.close()
+    wait(lambda:restored not in desktop._restored_desktops)
+    QTest.keyClick(window,Qt.Key_Escape)
+    click('openProject');click('openProjectHistory')
+    revisions=find_item('projectHistoryList')
+    wait(lambda:revisions.property('count')>=2)
+    revisions.setProperty('currentIndex',1)
+    click('inspectProjectRevision')
+    historical=find_item('projectRevisionSnapshot')
+    wait(lambda:bool(historical.property('text')))
+    target=json.loads(historical.property('text'))
+    self.assertEqual(target['model']['metadata']['name'],original_name)
+    self.assertEqual(target['current_revision'],bridge.snapshot['revision'])
+    restore=find_item('restoreProjectRevision')
+    self.assertTrue(restore.isEnabled())
+    click('restoreProjectRevision')
+    click('confirmProjectRevisionRestore')
+    wait(lambda:bridge.snapshot['revision']==target['current_revision']+1)
+    self.assertEqual(bridge.snapshot['model'],target['model'])
+    with storage.database(Path(folder)) as db:
+     history_repo=project_core.ProjectRepository(db)
+     self.assertEqual(history_repo.get_revision(project_id,target['current_revision']).model['metadata']['name'],
+                      'Changed after backup')
+     self.assertEqual(history_repo.revisions(project_id)['revisions'][0]['command'],'RestoreRevision')
+    QTest.keyClick(window,Qt.Key_Escape)
+    print('Historical project restored through PEE as a new revision, with prior history intact.',flush=True)
    finally:desktop.close();app.processEvents()
    self.assertEqual(bridge.process.state(), QProcess.NotRunning)
    desktop.close()

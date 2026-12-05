@@ -1,21 +1,134 @@
 <section class="native-shell" aria-label="ParanodE native Workspace">
- <header><b class="brand">P<span>◩</span> ParanodE <small>OS</small></b><span>WORKSPACE</span><strong>{{snapshot()?.model?.metadata?.name || 'Engineering project'}}</strong><span class="revision">Revision {{snapshot()?.revision}}</span></header>
- <nav aria-label="Studio launcher"><button [disabled]="busy()" (click)="update('pcb',{closed:false,minimized:false})">PCB Studio</button><button [disabled]="busy()" (click)="update('circuit',{closed:false,minimized:false})">Circuit Studio</button><button [disabled]="busy()" (click)="update('project',{closed:false,minimized:false})">Project model</button><button [disabled]="busy()" (click)="update('tools',{closed:false,minimized:false})">{{studioTitle()}}</button><button (click)="load(projectId())" [disabled]="busy() || localEdits() || !!circuit()?.pendingParameters || !!pcb()?.pending">Reload Workspace</button><button [disabled]="busy()" (click)="arrange('cascade')">Cascade</button><button [disabled]="busy()" (click)="arrange('minimize')">Show desktop</button><button [disabled]="busy()" (click)="arrange('restore')">Restore windows</button></nav>
- @if(error()){<p role="alert">{{error()}}</p>}
- <main class="desktop">
-  <div class="wallpaper"><small>ENGINEER YOUR ENVIRONMENT</small><h2>Everything connected.<br><em>One workspace.</em></h2></div>
-  @for(id of ids;track id){
-   @if(!windows()[id].closed){
-    <section class="studio-window" [class.max]="windows()[id].maximized" [hidden]="windows()[id].minimized" [style.left.px]="windows()[id].maximized ? 0 : windows()[id].x" [style.top.px]="windows()[id].maximized ? 0 : windows()[id].y" [style.z-index]="windows()[id].z" cdkDrag cdkDragBoundary=".desktop" [cdkDragDisabled]="windows()[id].maximized || busy()" (cdkDragEnded)="move($event,id)" [attr.aria-label]="id==='pcb' ? 'PCB Studio window' : id==='circuit' ? 'Circuit Studio window' : id==='tools' ? 'Engineering tools window' : 'Project model window'">
-     <div class="titlebar" cdkDragHandle (dblclick)="update(id,{maximized:!windows()[id].maximized})"><strong>{{id==='pcb' ? 'PCB Studio' : id==='circuit' ? 'Circuit Studio' : id==='tools' ? studioTitle() : 'Project model'}}</strong><button [disabled]="busy()" (click)="update(id,{minimized:true})" aria-label="Minimize window">−</button><button [disabled]="busy()" (click)="update(id,{maximized:!windows()[id].maximized})" aria-label="Maximize window">□</button><button [disabled]="busy()" (click)="update(id,{closed:true})" aria-label="Close window">×</button></div>
-     <div class="window-content" [class.tools]="id==='tools'">
-      @if(id==='circuit'){<pa-circuit-studio [projectId]="projectId()" (changed)="projectChanged($event)" />}
-      @else if(id==='pcb'){<pa-pcb-studio [projectId]="projectId()" (changed)="projectChanged($event)" />}
-      @else if(id==='tools'){<ng-container [ngTemplateOutlet]="studioTemplate() || null" />}
-      @else{<h2>Shared project model</h2><label>Project name <input [(ngModel)]="name"></label><button (click)="rename()" [disabled]="busy()">Rename project</button><p>Board: {{snapshot()?.model?.hardware?.board}}</p><p>Semantic hash: <code>{{snapshot()?.semantic_hash}}</code></p><h3>Component identities</h3>@for(part of snapshot()?.model?.hardware?.components;track part.id){<p>{{part.id}} · {{part.profile}}</p>}}</div>
-    </section>
-   }
+  <header>
+    <b class="brand">P<span>◩</span> ParanodE <small>OS</small></b
+    ><span>WORKSPACE</span
+    ><strong>{{ snapshot()?.model?.metadata?.name || 'Engineering project' }}</strong
+    ><span class="revision">Revision {{ snapshot()?.revision }}</span>
+  </header>
+  <nav aria-label="Studio launcher">
+    <button [disabled]="busy()" (click)="update('pcb', { closed: false, minimized: false })">
+      PCB Studio</button
+    ><button [disabled]="busy()" (click)="update('circuit', { closed: false, minimized: false })">
+      Circuit Studio</button
+    ><button [disabled]="busy()" (click)="update('project', { closed: false, minimized: false })">
+      Project model</button
+    ><button [disabled]="busy()" (click)="update('tools', { closed: false, minimized: false })">
+      {{ studioTitle() }}</button
+    ><button
+      (click)="load(projectId())"
+      [disabled]="busy() || localEdits() || !!circuit()?.pendingParameters || !!pcb()?.pending"
+    >
+      Reload Workspace</button
+    ><button [disabled]="busy()" (click)="arrange('cascade')">Cascade</button
+    ><button [disabled]="busy()" (click)="arrange('minimize')">Show desktop</button
+    ><button [disabled]="busy()" (click)="arrange('restore')">Restore windows</button>
+  </nav>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
   }
- </main>
- <footer>@for(id of ids;track id){@if(!windows()[id].closed){<button [disabled]="busy()" (click)="update(id,{minimized:false})">{{id==='pcb' ? 'PCB Studio' : id==='circuit' ? 'Circuit Studio' : id==='tools' ? studioTitle() : 'Project model'}}</button>}}<span>One Project. One Model. One Engine.</span></footer>
+  <main class="desktop">
+    <div class="wallpaper">
+      <small>ENGINEER YOUR ENVIRONMENT</small>
+      <h2>Everything connected.<br /><em>One workspace.</em></h2>
+    </div>
+    @for (id of ids; track id) {
+      @if (!windows()[id].closed) {
+        <section
+          class="studio-window"
+          [class.max]="windows()[id].maximized"
+          [hidden]="windows()[id].minimized"
+          [style.left.px]="windows()[id].maximized ? 0 : windows()[id].x"
+          [style.top.px]="windows()[id].maximized ? 0 : windows()[id].y"
+          [style.z-index]="windows()[id].z"
+          cdkDrag
+          cdkDragBoundary=".desktop"
+          [cdkDragDisabled]="windows()[id].maximized || busy()"
+          (cdkDragEnded)="move($event, id)"
+          [attr.aria-label]="
+            id === 'pcb'
+              ? 'PCB Studio window'
+              : id === 'circuit'
+                ? 'Circuit Studio window'
+                : id === 'tools'
+                  ? 'Engineering tools window'
+                  : 'Project model window'
+          "
+        >
+          <div
+            class="titlebar"
+            cdkDragHandle
+            (dblclick)="update(id, { maximized: !windows()[id].maximized })"
+          >
+            <strong>{{
+              id === 'pcb'
+                ? 'PCB Studio'
+                : id === 'circuit'
+                  ? 'Circuit Studio'
+                  : id === 'tools'
+                    ? studioTitle()
+                    : 'Project model'
+            }}</strong
+            ><button
+              [disabled]="busy()"
+              (click)="update(id, { minimized: true })"
+              aria-label="Minimize window"
+            >
+              −</button
+            ><button
+              [disabled]="busy()"
+              (click)="update(id, { maximized: !windows()[id].maximized })"
+              aria-label="Maximize window"
+            >
+              □</button
+            ><button
+              [disabled]="busy()"
+              (click)="update(id, { closed: true })"
+              aria-label="Close window"
+            >
+              ×
+            </button>
+          </div>
+          <div class="window-content" [class.tools]="id === 'tools'">
+            @if (id === 'circuit') {
+              <pa-circuit-studio [projectId]="projectId()" (changed)="projectChanged($event)" />
+            } @else if (id === 'pcb') {
+              <pa-pcb-studio [projectId]="projectId()" (changed)="projectChanged($event)" />
+            } @else if (id === 'tools') {
+              <ng-container [ngTemplateOutlet]="studioTemplate() || null" />
+            } @else {
+              <h2>Shared project model</h2>
+              <label>Project name <input [(ngModel)]="name" /></label
+              ><button (click)="rename()" [disabled]="busy()">Rename project</button>
+              <p>Board: {{ snapshot()?.model?.hardware?.board }}</p>
+              <p>
+                Semantic hash: <code>{{ snapshot()?.semantic_hash }}</code>
+              </p>
+              <h3>Component identities</h3>
+              @for (part of snapshot()?.model?.hardware?.components; track part.id) {
+                <p>{{ part.id }} · {{ part.profile }}</p>
+              }
+            }
+          </div>
+        </section>
+      }
+    }
+  </main>
+  <footer>
+    @for (id of ids; track id) {
+      @if (!windows()[id].closed) {
+        <button [disabled]="busy()" (click)="update(id, { minimized: false })">
+          {{
+            id === 'pcb'
+              ? 'PCB Studio'
+              : id === 'circuit'
+                ? 'Circuit Studio'
+                : id === 'tools'
+                  ? studioTitle()
+                  : 'Project model'
+          }}
+        </button>
+      }
+    }
+    <span>One Project. One Model. One Engine.</span>
+  </footer>
 </section>

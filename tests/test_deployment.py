@@ -42,9 +42,15 @@ class DeploymentTests(unittest.TestCase):
             patch.object(server, "stop_monitor"),
             patch.object(server, "persist_last_job"),
             patch.object(server, "run_platformio") as compiler,
-            patch.object(server, "exchange", side_effect=[(greeting, port["path"]),
-                                                         (None, port["path"]),
-                                                         (acknowledgement, port["path"])]) as exchange,
+            patch.object(
+                server,
+                "exchange",
+                side_effect=[
+                    (greeting, port["path"]),
+                    (None, port["path"]),
+                    (acknowledgement, port["path"]),
+                ],
+            ) as exchange,
         ):
             server.run_job("apply", project, port, identifier)
         self.assertEqual(job["state"], "complete")
@@ -62,7 +68,11 @@ class DeploymentTests(unittest.TestCase):
             patch.object(server, "job", job),
             patch.object(server, "stop_monitor"),
             patch.object(server, "run_platformio") as compiler,
-            patch.object(server, "exchange", return_value=("READY 0000000000000000 0000000000000000", port["path"])),
+            patch.object(
+                server,
+                "exchange",
+                return_value=("READY 0000000000000000 0000000000000000", port["path"]),
+            ),
         ):
             server.run_job("apply", project, port, "mismatch")
             with server.database() as db:
@@ -82,11 +92,15 @@ class DeploymentTests(unittest.TestCase):
             patch.object(server, "DATA", Path(folder)),
             patch.object(server, "job", job),
             patch.object(server, "stop_monitor"),
-            patch.object(server, "exchange", side_effect=[
-                (f"READY {topology} {old_revision}", port["path"]),
-                ("DEVICE cc0000000000", port["path"]),
-                (None, port["path"]),
-            ]),
+            patch.object(
+                server,
+                "exchange",
+                side_effect=[
+                    (f"READY {topology} {old_revision}", port["path"]),
+                    ("DEVICE cc0000000000", port["path"]),
+                    (None, port["path"]),
+                ],
+            ),
         ):
             server.run_job("apply", project, port, job["id"])
             with server.database() as db:
@@ -96,7 +110,10 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(result["attempts"][0]["state"], "failed")
 
     def test_camera_frame_is_published_only_after_complete_serial_frame(self):
-        with patch.object(server, "image", None), patch.object(server, "frame_buffer", None):
+        with (
+            patch.object(server, "image", None),
+            patch.object(server, "frame_buffer", None),
+        ):
             server.log_line("JPEG BEGIN")
             server.log_line("JPEG ffd8")
             self.assertIsNone(server.image)

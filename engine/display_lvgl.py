@@ -1,4 +1,5 @@
 """Lower validated UPM display layouts to LVGL 9 panel code."""
+
 import json
 
 PACKAGE = "lvgl/lvgl@9.2.2"
@@ -7,8 +8,13 @@ BUILD_FLAGS = "-DLV_CONF_SKIP -DLV_COLOR_DEPTH=16 -DLV_FONT_MONTSERRAT_10=1 -DLV
 
 def resolution(design, width, height):
     size = design.get("resolution", [width, height])
-    if (not isinstance(size, list) or len(size) != 2 or any(type(v) is not int for v in size)
-            or not 16 <= size[0] <= width or not 16 <= size[1] <= height):
+    if (
+        not isinstance(size, list)
+        or len(size) != 2
+        or any(type(v) is not int for v in size)
+        or not 16 <= size[0] <= width
+        or not 16 <= size[1] <= height
+    ):
         raise ValueError(f"LVGL resolution must fit the {width} × {height} panel.")
     if design.get("theme", "default") not in ("default", "flat"):
         raise ValueError("Choose the default or flat LVGL theme.")
@@ -19,7 +25,9 @@ def validate_widget(widget, width):
     if widget["type"] in ("text", "metric"):
         space = width - widget["x"]
         if space < 8:
-            raise ValueError("LVGL labels require at least eight pixels of available width.")
+            raise ValueError(
+                "LVGL labels require at least eight pixels of available width."
+            )
 
 
 def hex_color(value):
@@ -44,79 +52,143 @@ def compile_widget(widget, token, screen, width, ids, profiles):
     source = widget.get("source")
     reading = f"readings[{ids.index(source)}]" if source is not None else ""
     build, update, events = [], [], []
-    create = {"text": "label", "metric": "label", "bitmap": "image", "line": "line",
-              "rect": "obj", "bar": "bar", "chart": "chart", "indicator": "obj", "button": "button"}[kind]
+    create = {
+        "text": "label",
+        "metric": "label",
+        "bitmap": "image",
+        "line": "line",
+        "rect": "obj",
+        "bar": "bar",
+        "chart": "chart",
+        "indicator": "obj",
+        "button": "button",
+    }[kind]
     build.append(f"{obj} = lv_{create}_create({parent});")
     build.append(f"lv_obj_set_pos({obj}, {x}, {y});")
     if kind in ("text", "metric"):
         font = {1: "montserrat_14", 2: "montserrat_20", 3: "montserrat_28"}[scale]
         if scale == 1 and widget.get("font") == "compact":
             font = "montserrat_10"
-        build.extend([f"lv_obj_set_width({obj}, {w});", f"lv_label_set_long_mode({obj}, LV_LABEL_LONG_CLIP);",
-                      style(obj, "text_color", colour), style(obj, "text_font", f"&lv_font_{font}"),
-                      f"lv_label_set_text({obj}, {text});"])
+        build.extend(
+            [
+                f"lv_obj_set_width({obj}, {w});",
+                f"lv_label_set_long_mode({obj}, LV_LABEL_LONG_CLIP);",
+                style(obj, "text_color", colour),
+                style(obj, "text_font", f"&lv_font_{font}"),
+                f"lv_label_set_text({obj}, {text});",
+            ]
+        )
         if kind == "metric":
-            update.append(f"if (isfinite({reading})) {{ char value{suffix}[64]; "
-                          f"snprintf(value{suffix}, sizeof(value{suffix}), \"%s%.*f\", {text}, "
-                          f"{widget.get('decimals', 2)}, {reading}); lv_label_set_text({obj}, value{suffix}); }}")
-            update.append(f"else lv_label_set_text({obj}, {json.dumps(widget.get('text', '') + '?')});")
+            update.append(
+                f"if (isfinite({reading})) {{ char value{suffix}[64]; "
+                f'snprintf(value{suffix}, sizeof(value{suffix}), "%s%.*f", {text}, '
+                f"{widget.get('decimals', 2)}, {reading}); lv_label_set_text({obj}, value{suffix}); }}"
+            )
+            update.append(
+                f"else lv_label_set_text({obj}, {json.dumps(widget.get('text', '') + '?')});"
+            )
     elif kind == "bitmap":
         from .display import color
+
         data = bytes.fromhex(widget["data"])
         if widget.get("format") == "rgb565":
-            pixels = [int.from_bytes(data[i:i + 2], "big") for i in range(0, len(data), 2)]
+            pixels = [
+                int.from_bytes(data[i : i + 2], "big") for i in range(0, len(data), 2)
+            ]
         else:
             foreground = color(widget["color"])
             background = color(widget["_background"])
-            pixels = [foreground if data[i // 8] & (128 >> (i % 8)) else background for i in range(w * h)]
+            pixels = [
+                foreground if data[i // 8] & (128 >> (i % 8)) else background
+                for i in range(w * h)
+            ]
         array = ", ".join(f"0x{pixel:04x}" for pixel in pixels)
-        build.extend([
-            f"alignas(4) static const uint16_t pixels{suffix}[] = {{{array}}};",
-            f"static lv_image_dsc_t image{suffix} = {{}};",
-            f"image{suffix}.header.magic = LV_IMAGE_HEADER_MAGIC;",
-            f"image{suffix}.header.cf = LV_COLOR_FORMAT_RGB565;",
-            f"image{suffix}.header.w = {w}; image{suffix}.header.h = {h}; image{suffix}.header.stride = {w * 2};",
-            f"image{suffix}.data_size = sizeof(pixels{suffix});",
-            f"image{suffix}.data = reinterpret_cast<const uint8_t *>(pixels{suffix});",
-            f"lv_image_set_src({obj}, &image{suffix});",
-            f"lv_image_set_pivot({obj}, 0, 0); lv_image_set_scale({obj}, {scale * 256});",
-        ])
+        build.extend(
+            [
+                f"alignas(4) static const uint16_t pixels{suffix}[] = {{{array}}};",
+                f"static lv_image_dsc_t image{suffix} = {{}};",
+                f"image{suffix}.header.magic = LV_IMAGE_HEADER_MAGIC;",
+                f"image{suffix}.header.cf = LV_COLOR_FORMAT_RGB565;",
+                f"image{suffix}.header.w = {w}; image{suffix}.header.h = {h}; image{suffix}.header.stride = {w * 2};",
+                f"image{suffix}.data_size = sizeof(pixels{suffix});",
+                f"image{suffix}.data = reinterpret_cast<const uint8_t *>(pixels{suffix});",
+                f"lv_image_set_src({obj}, &image{suffix});",
+                f"lv_image_set_pivot({obj}, 0, 0); lv_image_set_scale({obj}, {scale * 256});",
+            ]
+        )
     elif kind == "line":
-        build.extend([f"static const lv_point_precise_t points{suffix}[] = {{{{0, 0}}, {{{w-1}, {h-1}}}}};",
-                      f"lv_line_set_points({obj}, points{suffix}, 2);", style(obj, "line_color", colour),
-                      style(obj, "line_width", "1")])
+        build.extend(
+            [
+                f"static const lv_point_precise_t points{suffix}[] = {{{{0, 0}}, {{{w-1}, {h-1}}}}};",
+                f"lv_line_set_points({obj}, points{suffix}, 2);",
+                style(obj, "line_color", colour),
+                style(obj, "line_width", "1"),
+            ]
+        )
     else:
         build.append(f"lv_obj_set_size({obj}, {w}, {h});")
         build.append(style(obj, "pad_all", "0"))
         if kind in ("rect", "indicator"):
             filled = kind == "indicator" or widget.get("filled", False)
-            build.extend([style(obj, "radius", "0"), style(obj, "border_width", "1"),
-                          style(obj, "border_color", colour), style(obj, "bg_color", colour),
-                          style(obj, "bg_opa", "LV_OPA_COVER" if filled else "LV_OPA_TRANSP")])
+            build.extend(
+                [
+                    style(obj, "radius", "0"),
+                    style(obj, "border_width", "1"),
+                    style(obj, "border_color", colour),
+                    style(obj, "bg_color", colour),
+                    style(obj, "bg_opa", "LV_OPA_COVER" if filled else "LV_OPA_TRANSP"),
+                ]
+            )
         if kind in ("bar", "chart"):
             low, high = map(float, profiles[source]["metric"]["range"])
             value = f"int(fminf(100, fmaxf(0, 100 * ({reading} - {low!r}f) / {high-low!r}f)))"
             if kind == "bar":
-                build.append(f"lv_obj_set_style_bg_color({obj}, {colour}, LV_PART_INDICATOR);")
-                update.extend([f"if (isfinite({reading})) {{ lv_obj_remove_flag({obj}, LV_OBJ_FLAG_HIDDEN); "
-                               f"lv_bar_set_value({obj}, {value}, LV_ANIM_OFF); }}",
-                               f"else lv_obj_add_flag({obj}, LV_OBJ_FLAG_HIDDEN);"])
+                build.append(
+                    f"lv_obj_set_style_bg_color({obj}, {colour}, LV_PART_INDICATOR);"
+                )
+                update.extend(
+                    [
+                        f"if (isfinite({reading})) {{ lv_obj_remove_flag({obj}, LV_OBJ_FLAG_HIDDEN); "
+                        f"lv_bar_set_value({obj}, {value}, LV_ANIM_OFF); }}",
+                        f"else lv_obj_add_flag({obj}, LV_OBJ_FLAG_HIDDEN);",
+                    ]
+                )
             else:
-                build.extend([f"lv_chart_set_point_count({obj}, 16);",
-                              f"{series} = lv_chart_add_series({obj}, {colour}, LV_CHART_AXIS_PRIMARY_Y);"])
-                update.append(f"lv_chart_set_next_value({obj}, {series}, isfinite({reading}) ? {value} : LV_CHART_POINT_NONE);")
+                build.extend(
+                    [
+                        f"lv_chart_set_point_count({obj}, 16);",
+                        f"{series} = lv_chart_add_series({obj}, {colour}, LV_CHART_AXIS_PRIMARY_Y);",
+                    ]
+                )
+                update.append(
+                    f"lv_chart_set_next_value({obj}, {series}, isfinite({reading}) ? {value} : LV_CHART_POINT_NONE);"
+                )
         if kind == "indicator":
-            update.append(style(obj, "bg_opa",
-                                f"!isfinite({reading}) ? LV_OPA_TRANSP : {reading} > 0 ? LV_OPA_COVER : LV_OPA_30"))
+            update.append(
+                style(
+                    obj,
+                    "bg_opa",
+                    f"!isfinite({reading}) ? LV_OPA_TRANSP : {reading} > 0 ? LV_OPA_COVER : LV_OPA_30",
+                )
+            )
         if kind == "button":
             label = "label" + suffix
-            build.extend([style(obj, "bg_color", colour), f"lv_obj_t *{label} = lv_label_create({obj});",
-                          f"lv_label_set_text({label}, {text}); lv_obj_center({label});",
-                          f"lv_obj_add_event_cb({obj}, [](lv_event_t *) {{ localScreen = {widget['target']}; }}, LV_EVENT_CLICKED, nullptr);"])
-            events.extend([f"const bool pressed{suffix} = isfinite({reading}) && {reading} >= 1;",
-                           f"if (screen == {screen} && pressed{suffix} && !held{suffix}) "
-                           f"lv_obj_send_event({obj}, LV_EVENT_CLICKED, nullptr);",
-                           f"held{suffix} = pressed{suffix};"])
+            build.extend(
+                [
+                    style(obj, "bg_color", colour),
+                    f"lv_obj_t *{label} = lv_label_create({obj});",
+                    f"lv_label_set_text({label}, {text}); lv_obj_center({label});",
+                    f"lv_obj_add_event_cb({obj}, [](lv_event_t *) {{ localScreen = {widget['target']}; }}, LV_EVENT_CLICKED, nullptr);",
+                ]
+            )
+            events.extend(
+                [
+                    f"const bool pressed{suffix} = isfinite({reading}) && {reading} >= 1;",
+                    f"if (screen == {screen} && pressed{suffix} && !held{suffix}) "
+                    f"lv_obj_send_event({obj}, LV_EVENT_CLICKED, nullptr);",
+                    f"held{suffix} = pressed{suffix};",
+                ]
+            )
     build.append(f"lv_obj_remove_flag({obj}, LV_OBJ_FLAG_SCROLLABLE);")
     declarations = [f"lv_obj_t *{obj};"]
     if kind == "chart":
@@ -131,12 +203,22 @@ def compile_panel(module, driver, design, panel, ids, profiles):
     namespace = f"lvgl_{driver}"
     declarations, build, update, events = [], [], [], []
     for index, screen in enumerate(design["screens"]):
-        build.extend([f"screens[{index}] = lv_obj_create(nullptr);",
-                      style(f"screens[{index}]", "bg_color", hex_color(screen["background"])),
-                      f"lv_obj_remove_flag(screens[{index}], LV_OBJ_FLAG_SCROLLABLE);"])
+        build.extend(
+            [
+                f"screens[{index}] = lv_obj_create(nullptr);",
+                style(f"screens[{index}]", "bg_color", hex_color(screen["background"])),
+                f"lv_obj_remove_flag(screens[{index}], LV_OBJ_FLAG_SCROLLABLE);",
+            ]
+        )
         for number, widget in enumerate(screen["widgets"]):
             declared, created, sampled, bound_events = compile_widget(
-                {**widget, "_background": screen["background"]}, f"{index}_{number}", index, width, ids, profiles)
+                {**widget, "_background": screen["background"]},
+                f"{index}_{number}",
+                index,
+                width,
+                ids,
+                profiles,
+            )
             declarations.extend(declared)
             build.extend(created)
             update.extend(sampled)
@@ -145,7 +227,11 @@ def compile_panel(module, driver, design, panel, ids, profiles):
         theme = "lv_display_set_theme(panel, nullptr);"
     else:
         theme = ""
-    flush_oled = f"if (lv_display_flush_is_last(panel)) {driver}::flush();" if module.startswith("ssd1306") else ""
+    flush_oled = (
+        f"if (lv_display_flush_is_last(panel)) {driver}::flush();"
+        if module.startswith("ssd1306")
+        else ""
+    )
     return f"""
 namespace {namespace} {{
 lv_display_t *panel;

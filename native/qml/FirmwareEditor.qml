@@ -22,6 +22,8 @@ ColumnLayout {
     property var inspection: ({})
     property var comparison: null
     property string notice: ""
+    readonly property var buildJob: bridge.job.project_id === projectId && bridge.job.operation === "build"
+        ? bridge.job : ({})
     readonly property bool editable: revision >= 0 && (!history.length || revision === history[0].revision)
     spacing: 8
 
@@ -41,6 +43,26 @@ ColumnLayout {
     function buildArguments() {
         if (sourceMode.currentIndex === 0) return {}
         return {mode: sourceMode.currentIndex === 1 ? "hybrid" : "expert", source_revision: revision}
+    }
+
+    function diagnosticFile(item) {
+        if (!item || dirty || busy || buildJob.semantic_hash !== bridge.snapshot.semantic_hash
+                || buildJob.source_revision !== revision) return -1
+        const path = item.path.replace(/^\.\//, "")
+        return files.findIndex(file => path === (buildJob.source_mode === "expert"
+            && file.path === "user/main.cpp" ? "src/main.cpp" : "src/" + file.path))
+    }
+
+    function openDiagnostic(item) {
+        const index = diagnosticFile(item)
+        if (index < 0) return
+        selectFile(index)
+        const lines = source.text.split("\n")
+        if (item.line < 1 || item.line > lines.length) return
+        const start = lines.slice(0, item.line - 1).reduce((offset, line) => offset + line.length + 1, 0)
+        buildReport.close()
+        source.forceActiveFocus()
+        source.select(start, start + lines[item.line - 1].length)
     }
 
     function addFile(path, content) {
@@ -73,6 +95,7 @@ ColumnLayout {
         comparison = null
         preview.close()
         restoreRevision.close()
+        buildReport.close()
         if (visible) openRevision(-1)
     }
     onVisibleChanged: if (visible && revision < 0) openRevision(-1)
@@ -172,6 +195,7 @@ ColumnLayout {
             }
         }
         StudioButton {
+            objectName: "reloadCurrentFirmware"
             text: "Reload current"
             enabled: !editor.busy && !editor.loadingScaffold && editor.projectId.length > 0
             onClicked: {
@@ -273,15 +297,73 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    RowLayout {
         Layout.fillWidth: true
-        text: {
-            const job = editor.bridge.job
-            const failure = editor.buildRequested ? editor.bridge.error.message : ""
-            const build = job.operation === "build" ? (job.error || "Build " + job.state) : ""
-            return [editor.notice, editor.dirty ? "Unsaved changes" : "", failure || build].filter(Boolean).join(" · ")
+        Label {
+            Layout.fillWidth: true
+            text: {
+                const job = editor.buildJob
+                const failure = editor.buildRequested ? editor.bridge.error.message : ""
+                const build = job.id ? (job.error || "Build " + job.state) : ""
+                return [editor.notice, editor.dirty ? "Unsaved changes" : "", failure || build].filter(Boolean).join(" · ")
+            }
+            wrapMode: Text.Wrap
         }
-        wrapMode: Text.Wrap
+        StudioButton {
+            objectName: "openFirmwareBuildReport"
+            text: "Build output"
+            enabled: !!editor.buildJob.id
+            onClicked: buildReport.open()
+        }
+    }
+    Dialog {
+        id: buildReport
+        title: "Firmware build output"
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(740, Overlay.overlay.width - 32)
+        height: Math.min(560, Overlay.overlay.height - 32)
+        standardButtons: Dialog.Close
+        contentItem: ColumnLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                StudioSelect {
+                    id: diagnosticList
+                    objectName: "firmwareDiagnosticList"
+                    Layout.fillWidth: true
+                    model: (editor.buildJob.diagnostics || []).map(item =>
+                        item.path + ":" + item.line + " · " + item.message)
+                }
+                StudioButton {
+                    objectName: "openFirmwareDiagnostic"
+                    text: "Go to source line"
+                    readonly property var diagnostic: (editor.buildJob.diagnostics || [])[diagnosticList.currentIndex]
+                    enabled: editor.diagnosticFile(diagnostic) >= 0
+                    onClicked: editor.openDiagnostic(diagnostic)
+                }
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                TextArea {
+                    objectName: "firmwareBuildOutput"
+                    readOnly: true
+                    selectByMouse: true
+                    font.family: "monospace"
+                    wrapMode: TextEdit.WrapAnywhere
+                    text: {
+                        const job = editor.buildJob
+                        if (!job.id) return ""
+                        const diagnostics = (job.diagnostics || []).map(item =>
+                            item.path + ":" + item.line + (item.column ? ":" + item.column : "")
+                            + " " + item.severity + ": " + item.message)
+                        return ["Project revision " + job.revision + " · " + job.state,
+                                diagnostics.join("\n"), (job.log || []).join("\n")].filter(Boolean).join("\n\n")
+                    }
+                }
+            }
+        }
     }
     Dialog {
         id: preview

@@ -12,7 +12,11 @@ class SystemStatusTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sys_net, proc_net = root / "sys", root / "proc"
-            for name, state, carrier in [("eth0", "up", "1"), ("lo", "unknown", "1"), ("wlan0", "down", "0")]:
+            for name, state, carrier in [
+                ("eth0", "up", "1"),
+                ("lo", "unknown", "1"),
+                ("wlan0", "down", "0"),
+            ]:
                 interface = sys_net / name
                 interface.mkdir(parents=True)
                 (interface / "operstate").write_text(state, encoding="utf-8")
@@ -31,16 +35,31 @@ class SystemStatusTests(unittest.TestCase):
                 encoding="utf-8",
             )
             report = system_status._network(sys_net, proc_net)
-            self.assertEqual(report, [
-                {"name": "eth0", "state": "up", "carrier": True, "default_routes": ["IPv4", "IPv6"]},
-                {"name": "wlan0", "state": "down", "carrier": False, "default_routes": []},
-            ])
+            self.assertEqual(
+                report,
+                [
+                    {
+                        "name": "eth0",
+                        "state": "up",
+                        "carrier": True,
+                        "default_routes": ["IPv4", "IPv6"],
+                    },
+                    {
+                        "name": "wlan0",
+                        "state": "down",
+                        "carrier": False,
+                        "default_routes": [],
+                    },
+                ],
+            )
 
     def test_host_mode_does_not_read_linux_status_on_windows(self):
         with (
             patch.dict("os.environ", {"PAOS_LIVE": "1"}),
             patch.object(system_status.platform, "system", return_value="Windows"),
-            patch.object(system_status.platform, "release", return_value="Windows test"),
+            patch.object(
+                system_status.platform, "release", return_value="Windows test"
+            ),
             patch.object(system_status.platform, "machine", return_value="x64"),
             patch.object(system_status.subprocess, "run") as run,
             tempfile.TemporaryDirectory() as directory,
@@ -54,9 +73,13 @@ class SystemStatusTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_read_only_journal_has_fixed_scope_and_size_limit(self):
-        result = subprocess.CompletedProcess([], 0, stdout=("x" * 800 + "\n") * 60, stderr="")
+        result = subprocess.CompletedProcess(
+            [], 0, stdout=("x" * 800 + "\n") * 60, stderr=""
+        )
         with (
-            patch.object(system_status.shutil, "which", return_value="/usr/bin/journalctl"),
+            patch.object(
+                system_status.shutil, "which", return_value="/usr/bin/journalctl"
+            ),
             patch.object(system_status.subprocess, "run", return_value=result) as run,
         ):
             report = system_status._core_logs(True)
@@ -69,7 +92,9 @@ class SystemStatusTests(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs["timeout"], 3)
             result.stderr = "Permission denied"
             result.stdout = "-- No entries --\n"
-            self.assertEqual(system_status._core_logs(True), {"state": "unavailable", "lines": []})
+            self.assertEqual(
+                system_status._core_logs(True), {"state": "unavailable", "lines": []}
+            )
 
     def test_workspace_log_records_service_start_and_errors_without_request_data(self):
         with tempfile.TemporaryDirectory() as directory:

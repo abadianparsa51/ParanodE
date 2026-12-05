@@ -7,7 +7,9 @@ def assign_pins(options, locked):
     owners = {}
 
     def insert(signal, visited):
-        pins = [pin for pin in options[signal] if pin not in reserved and pin not in visited]
+        pins = [
+            pin for pin in options[signal] if pin not in reserved and pin not in visited
+        ]
         for pin in pins:
             if pin not in owners:
                 owners[pin] = signal

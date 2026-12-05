@@ -20,6 +20,7 @@ DATABASE = "projects.sqlite"
 SCHEMA = 6
 BACKUP_SCHEMA = 1
 SNAPSHOT = re.compile(r"paos-\d{8}T\d{6}Z-[0-9a-f]{32}\.zip")
+RESTORED = re.compile(r"restored-[0-9a-f]{32}")
 MAX_ENTRIES = 10_000
 BUFFER_SIZE = 1024 * 1024
 TABLES = {"projects", "project_revisions", "managed_devices", "deployment_attempts", "scenario_packages"}
@@ -165,6 +166,11 @@ def status(root):
             database_state = "unavailable"
     else:
         database_state = "not-created"
+    return {"path": str(root), "total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free,
+            "database": database_state, "backups": list_backups(root)}
+
+
+def list_backups(root):
     backups = []
     recovery = root / "recovery"
     for path in (() if recovery.is_symlink() else recovery.glob("paos-*.zip")):
@@ -173,8 +179,31 @@ def status(root):
                 backups.append(snapshot_info(path))
             except FileNotFoundError:
                 continue
-    return {"path": str(root), "total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free,
-            "database": database_state, "backups": sorted(backups, key=lambda item: item["created_ms"], reverse=True)}
+    return sorted(backups, key=lambda item: (item["created_ms"], item["name"]), reverse=True)
+
+
+def restored_workspace_path(root, name):
+    if not isinstance(name, str) or not RESTORED.fullmatch(name):
+        raise ValueError("Select a restored workspace by its recovery name.")
+    path = root / "recovery" / name
+    database_path = path / DATABASE
+    if (path.parent.is_symlink() or path.is_symlink() or not path.is_dir()
+            or database_path.is_symlink() or not database_path.is_file()):
+        raise FileNotFoundError("The restored workspace directory is unavailable.")
+    return path.absolute()
+
+
+def list_restored_workspaces(root):
+    recovery = root / "recovery"
+    if recovery.is_symlink():
+        return []
+    copies = []
+    for path in recovery.glob("restored-*"):
+        try:
+            copies.append(snapshot_info(restored_workspace_path(root, path.name)))
+        except (FileNotFoundError, ValueError):
+            continue
+    return sorted(copies, key=lambda item: (item["created_ms"], item["name"]), reverse=True)
 
 
 def backup_entry(name):

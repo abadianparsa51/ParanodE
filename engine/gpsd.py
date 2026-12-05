@@ -1,4 +1,5 @@
 """Read real observations from the local gpsd service over its native protocol."""
+
 import json
 import socket
 import time
@@ -11,20 +12,31 @@ def observation(report, now):
     mode = report.get("mode")
     state = "waiting"
     if type(mode) is int and mode in (2, 3):
-        for field, key in {"latitude": "lat", "longitude": "lon", "speed": "speed", "heading": "track"}.items():
+        for field, key in {
+            "latitude": "lat",
+            "longitude": "lon",
+            "speed": "speed",
+            "heading": "track",
+        }.items():
             result[field] = report.get(key)
         if mode == 3:
             result["altitude"] = report.get("altMSL")
         for field, bounds in zip(FIELDS, BOUNDS):
             value = result[field]
-            if value is not None and (type(value) not in (float, int) or not bounds[0] <= value <= bounds[1]):
+            if value is not None and (
+                type(value) not in (float, int) or not bounds[0] <= value <= bounds[1]
+            ):
                 raise ValueError("gpsd reported an out-of-range measurement.")
         if result["latitude"] is None or result["longitude"] is None:
             raise ValueError("gpsd fix has no coordinates.")
         state = "valid"
     stamp = report.get("time")
-    return {**result, "state": state, "at": now,
-            "receiver_time": stamp if isinstance(stamp, str) and len(stamp) <= 40 else None}
+    return {
+        **result,
+        "state": state,
+        "at": now,
+        "receiver_time": stamp if isinstance(stamp, str) and len(stamp) <= 40 else None,
+    }
 
 
 def read(device=None, port=2947, timeout=3.0):
@@ -57,7 +69,9 @@ def read(device=None, port=2947, timeout=3.0):
                     raise ValueError("Invalid gpsd report.")
                 if report.get("class") == "ERROR":
                     raise RuntimeError("gpsd rejected the selected receiver.")
-                if report.get("class") == "TPV" and (not device or report.get("device") == device):
+                if report.get("class") == "TPV" and (
+                    not device or report.get("device") == device
+                ):
                     source = report.get("device")
                     if not isinstance(source, str) or not source or len(source) > 200:
                         raise ValueError("gpsd report lacks receiver identity.")

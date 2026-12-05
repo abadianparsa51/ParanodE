@@ -429,3 +429,105 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 
 - Native Qt compares a saved source revision to the latest through the existing PEE source-history diff. Explicit restore submits the historical contents via the revision-checked source mutation and appends a revision. Previous revisions remain available.
 - Debian ARM64 Qt passed comparison of the expected added and removed lines and restored revision 1 as revision 3 while preserving revision 2 and UPM revision 14 (`.work/arm64-integration/embedded-diff-arm64.log`). All five host IDE regression tests passed. The verified ARM64 image was preserved.
+
+### Native Embedded IDE source ZIP export
+
+- The native preview exports exact inspected files via atomic save, with project/source provenance and per-file SHA-256. PEE revalidates the preview before export and rejects stale source.
+- The Debian ARM64 Qt workflow verified the ZIP entries and hashes and refused export after an external source revision change (`.work/arm64-integration/embedded-export-arm64.log`).
+
+### Native Embedded IDE compiler diagnostics
+
+- The editor shows project-scoped live build output and structured compiler diagnostics from PEE. The Debian ARM64 Qt workflow ran real offline Hybrid and Expert builds, then compiled an invalid Expert draft. It displayed the compiler's line and error, kept the prior build stale and published no new result (`.work/arm64-integration/embedded-diagnostics-arm64.log`).
+- The milestone toolchain manifest lists three bundled ESP32 targets. STM32 toolchain, reference-project acceptance and physical hardware were not verified.
+
+### Native Embedded IDE compiler source navigation
+
+- Native jobs record the compiled draft revision and firmware mode. The Qt build output opens mapped user-source diagnostics at the reported line only while the loaded draft and semantic inputs match. Generated and external paths remain in the output.
+- The Debian ARM64 Qt workflow compiled a failing Expert draft, jumped from the compiler diagnostic to the exact user-source line and disabled the jump after saving a newer revision (`.work/arm64-integration/embedded-diagnostic-navigation-arm64.log`). Physical hardware and appliance sandbox acceptance remain NOT_VERIFIED.
+
+### Debian ARM64 KiCad provider
+
+- Installed Debian KiCad 9.0.2 and footprints in a disposable overlay of the verified milestone. Reused cached Debian packages and checked host-fetched replacements against the image's signed APT metadata. The real ARM64 reports exposed a v1 format difference. The adapter now accepts missing `ignored_checks` for KiCad 9 v1 while continuing to require all violation groups.
+- All six native IPC tests passed against ARM64 KiCad 9.0.2, including real ERC, DRC and PCB track round trip (`.work/arm64-integration/kicad-provider-arm64.log`). All six passed on host KiCad as well. Packaging now installs the provider and enables its checks. The next integrated image and physical acceptance remain open.
+
+### Integrated ARM64 KiCad milestone image
+
+- Built `.work/arm64-integration/output-kicad/paranode-os-arm64.img.xz` with the existing PA.OS builder and verified base. Preserved the prior milestone. Source and cache inputs are hashed in `kicad-build-source.json`. The package manifest records KiCad 9.0.2 and ngspice 44.2. Image partition structure, compressed/raw equality and exported SHA-256 passed (digest `8c58a7eb93401e2da4099b8ae456bcdbb900747ba27261874928d00acefb3168`).
+- All 16 installed native tests passed without skips, including Qt startup, IPC, ERC, DRC and SPICE. The existing PA.OS rootfs, build isolation, runtime, security and recovery checks completed successfully. Logs are in `output-kicad/`. Physical Raspberry Pi acceptance remains NOT_VERIFIED.
+- QEMU direct-kernel boot used the checksum-matched raw image and its own kernel, initramfs and Pi 3 B+ DTB. It mounted partition 2 and reached the init shell (`output-kicad/boot-qa/boot-emulation.log`). Serial command injection did not complete. A separate read-only ARM64 chroot ran installed KiCad 9.0.2 as `paos` and confirmed the native launcher path (`output-kicad/installed-kicad.log`). Physical firmware boot and automatic Wayland startup remain NOT_VERIFIED.
+
+### Installed native Wayland autostart
+
+- Ran `sh .work/arm64-integration/test-installed-wayland.sh` against a disposable overlay of the checksum-matched KiCad image. As `paos`, the test seeded one UPM project through installed native IPC and launched the installed labwc autostart under headless pixman with networking disabled. The Qt process started its PEE child, and the captured Wayland frame showed the saved project name. Artifacts: `output-kicad/wayland-startup.log`, `output-kicad/paranode-desktop-qa.png`.
+- The headless container had no systemd user bus or BlueZ. Its session log preserves the auxiliary applet errors. Physical display, login-time startup under systemd, Bluetooth and Raspberry Pi acceptance remain NOT_VERIFIED.
+
+### Raspberry Pi emulated systemd boot
+
+- Ran `sh .work/arm64-integration/test-kicad-systemd-boot.sh` with the verified KiCad milestone as an immutable backing image and disposable writes in a QEMU overlay. The image's kernel, initramfs and Pi 3 B+ DTB reached the installed systemd graphical target without replacing PID 1.
+- The serial log records first-boot provisioning exiting with status 1, followed by greetd skipping its missing provisioning marker and workspace services failing their provisioning dependency. The emulated VC4 drivers also failed to probe. See `output-kicad/boot-qa/systemd-boot.log`. The provisioning error text went to tty1 and was not captured by this serial test. End-to-end login, physical firmware boot and hardware acceptance remain NOT_VERIFIED.
+
+### Emulated first-boot failure diagnosis
+
+- Repeated the QEMU systemd boot using a diagnostic clone whose only rootfs change redirected first-boot output from tty1 to the journal. The installed provisioning process failed at its hardware validation with `RuntimeError: The hardware board revision is unavailable.` The system still reached graphical.target. Evidence: `output-kicad/boot-qa/provisioning-diagnostic.log`.
+- The released milestone image and host validation checks were preserved. Provisioning and login on an actual Raspberry Pi 3 B+ remain NOT_VERIFIED.
+
+### Native Schematic and PCB graphical provider checks
+
+- The native Qt test now activates the real Schematic Studio ERC and PCB Studio DRC controls when the KiCad provider is configured. It saves both exports through the native callbacks and checks every schematic bundle member plus the PCB bytes against the PEE artifact hashes.
+- Debian ARM64 passed with KiCad from the verified image rootfs, using current Qt source. Evidence: `.work/arm64-integration/output-kicad/kicad-studios-qt.log`. Full Studio visual and physical acceptance remain open.
+
+### Cortex-M toolchain availability
+
+- Debian ARM64 APT metadata provides GCC 14.2 and matching Binutils, but neither executable is on the verified milestone. Recorded the signed-index hashes in `.work/arm64-integration/stm32-toolchain-qa/index.tsv`. CDN and mirror downloads timed out, so the Debian ARM64 compiler test has not run.
+- Apple clang on the ARM64 development host compiled a freestanding Cortex-M4 Thumb fixture to an ARM EABI5 ELF object (`stm32-toolchain-qa/host-compiler.log`). This is compiler evidence only. The approved STM32 board/project, PEE build and deployment acceptance remain NOT_VERIFIED.
+
+### Native PCB fabrication ZIP
+
+- PCB Studio now invokes the existing PEE fabrication operation for linked routing and exports its verified result as a local ZIP. Gerber generation explicitly selects the KiCad extension expected by archive validation. ERC, DRC, routing, electrical and stale-result guards remain enforced.
+- Debian ARM64 Qt routed the through-hole reference fixture, ran real ERC and DRC, exported the fabrication bundle, verified all artifact hashes and refused stale export after a board change. Evidence: `.work/arm64-integration/output-kicad/kicad-fabrication-qt.log`. This verifies the digital export workflow. Physical acceptance remains NOT_VERIFIED.
+
+### Fabrication archive provenance and surface-mount coverage
+
+- The fabrication ZIP includes `paranode-fabrication.json` with the originating UPM revision, semantic and mapping hashes, provider identity, ERC/DRC report hashes, and each payload's size and hash. The manifest retains the existing physical and manufacturing readiness flags.
+- Debian ARM64 Qt passed real ERC, DRC and verified fabrication ZIP export for both through-hole and surface-mount fixtures. Both tests checked manifest provenance and rejected stale export. Logs: `output-kicad/kicad-fabrication-{tht,smd}-manifest-qt.log`. No image rebuild was needed for this source-level test.
+
+### Studio rail at 720p
+
+- The native Studio rail is vertically scrollable with a visible scrollbar when its shortcuts overflow. Keyboard focus scrolls the targeted shortcut into view.
+- Debian ARM64 Qt at 1280×720 verified that Power Studio began below the viewport, became reachable by dragging the scrollbar, opened by mouse click, and scrolled into view when given keyboard focus. Evidence: `output-kicad/studio-rail-720p-qt.log`. Test used current source and the existing verified root filesystem.
+
+### Searchable native Studio launcher
+
+- The launcher lists the 18 existing native workspace windows from the shared window registry. It preserves New project and Saved projects. Search filters by title and supports keyboard selection.
+- Debian ARM64 Qt at 1280×720 verified the full 18-entry list, the empty result state, and opening Embedded IDE with a case-insensitive query and Enter. See `output-kicad/studio-launcher-720p-qt.log`. This verifies launcher access, with individual Studio acceptance still tracked separately.
+
+### Native Project Manager workspace backup and recovery
+
+- The Project window lists and creates workspace backups via native IPC and restores a selected verified archive into a separate directory under `recovery/`. It reuses the existing storage archive and integrity validator. Backup creation shares the native job lease to avoid racing a firmware job.
+- Debian ARM64 Qt created an archive, renamed the live UPM project, restored the prior name and firmware history into a separate copy, and verified the live project retained its new name. Evidence: `output-kicad/workspace-recovery-qt.log`. Host storage suite passed all six tests. The host native job suite ran six tests with one configured-tool skip and confirmed backup is refused during a live lease.
+
+### Open restored workspace in native desktop
+
+- The recovery dialog opens the verified copy in a separate native window using the existing desktop and SDK. The copy uses its own UPM database and PEE process. Closing the copy disposes its bridge and engine process without affecting the live window.
+- Debian ARM64 Qt restored a workspace through the recovery dialog, opened it and edited the restored project independently, and confirmed that closing it stopped only its PEE process. The six native Studio SDK tests also passed. Evidence: `output-kicad/workspace-recovery-open-qt.log`, `output-kicad/workspace-recovery-sdk.log`. Tested with the existing verified rootfs and current source.
+
+### Reopen restored workspaces after restart
+
+- The recovery dialog discovers previously restored workspace directories through native IPC. It opens the selected copy by its validated recovery name and ignores link entries.
+- Debian ARM64 Qt reopened an edited copy after a full desktop restart, verified the copy retained its edit and the live project retained its own state, and ignored a symlink presented as another restored copy. See `output-kicad/workspace-recovery-reopen-qt.log`. All six host storage tests passed.
+
+### Native Project Manager revision history
+
+- The project window now pages through UPM history and opens a selected revision's model, workspace state and semantic hash read-only over native IPC. Inspection preserves the active revision.
+- Debian ARM64 Qt renamed the active project, inspected the original UPM model at revision 1, and verified revision 2 stayed active (`output-kicad/project-history-qt.log`). All five host project core tests passed, including the 50-item page boundary and snapshot equality.
+
+### Restore a project revision from native history
+
+- The history dialog confirms a restore of the inspected UPM model and workspace state. It pins the live revision observed during inspection and invokes the existing PEE RestoreRevision command. Unsaved Studio drafts and a stale inspection prevent restoring from the dialog.
+- Debian ARM64 Qt restored the inspected project as a new revision and verified the intervening revision remained readable with its original content. All five host project core tests passed, including stale revision refusal. Evidence: `output-kicad/project-history-restore-qt.log`.
+
+### Integrated ARM64 workspace recovery milestone
+
+- Built `.work/arm64-integration/output-workspace/paranode-os-arm64.img.xz` from the verified original PA.OS base and existing package caches, with the latest workspace recovery, revision history, searchable launcher, and fabrication manifest. The previous milestone was preserved. Input fingerprints are in `workspace-build-source.json`.
+- All 22 installed native tests passed, including Studio SDK, recovery reopening after restart, revision restore, real KiCad and SPICE. The original rootfs, runtime, build isolation, security and recovery checks completed. Partition structure, compressed/raw equality and independently checked SHA-256 passed. Compressed SHA-256: `326aaa6fa3be4187e48e450c6ecbfcc2379ac2dab4a50d31885695b5ab29b8a8`.
+- QEMU direct-kernel boot mounted the checksum-matched SD root and reached an init shell. In a separate headless ARM64 session, installed labwc autostart launched Qt and its PEE child. Evidence in `output-workspace/`: `native-integration.log`, `image-integrity.json`, `boot-qa/boot-emulation.log`, `wayland-startup.log`. Physical firmware boot, real login-time startup and hardware acceptance remain NOT_VERIFIED.

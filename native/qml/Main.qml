@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 Window {
  id: desktop;width:1440;height:900;visible:true;color:Design.background;title:"ParanodE OS — ICSCO · PEE"
  required property QtObject bridge
@@ -161,22 +162,48 @@ Window {
   id: rail
   width:64; anchors.top:header.bottom; anchors.bottom:footer.top; color:Design.background
   Rectangle { anchors.right:parent.right; height:parent.height; width:1; color:"#171a14" }
-  Column {
-   anchors.horizontalCenter:parent.horizontalCenter; y:20; spacing:12
-   Repeater {
-    model:desktop.studios
-    StudioButton {
-     required property int index
-     required property string modelData
-     objectName: index === 2 ? "openWiring" : index === 3 ? "openScenario" : index === 6 ? "openBreadboard" : index === 7 ? "openComponents" : index === 8 ? "openGuidedBuild" : index === 9 ? "openSchematic" : index === 10 ? "openPcb" : index === 11 ? "openPower" : ""
-     width:43; height:43; text:desktop.symbols[index]; outlined:true
-     active:(index === 2 && desktop.foreground === circuit) || (index === 3 && desktop.foreground === scenario)
-         || (index === 5 && desktop.foreground === boardManager) || (index === 6 && desktop.foreground === breadboard)
-         || (index === 7 && desktop.foreground === components) || (index === 8 && desktop.foreground === guided)
-         || (index === 9 && desktop.foreground === schematic) || (index === 10 && desktop.foreground === pcb) || (index === 11 && desktop.foreground === powerStudio)
-     onClicked:desktop.openStudio(index)
-     ToolTip.visible:containsPointer
-     ToolTip.text:modelData
+  Flickable {
+   id:studioRail
+   objectName:"workspaceStudioRail"
+   anchors.fill:parent
+   contentWidth:width
+   contentHeight:studioShortcuts.height+40
+   clip:true
+   flickableDirection:Flickable.VerticalFlick
+   boundsBehavior:Flickable.StopAtBounds
+   ScrollBar.vertical:ScrollBar {
+    objectName:"workspaceStudioScrollbar"
+    policy:studioRail.contentHeight>studioRail.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+   }
+   Connections {
+    target:desktop
+    function onActiveFocusItemChanged() {
+     const focused=desktop.activeFocusItem
+     if (!focused || focused.parent!==studioShortcuts) return
+     const top=studioShortcuts.y+focused.y
+     if (top<studioRail.contentY) studioRail.contentY=top
+     else if (top+focused.height>studioRail.contentY+studioRail.height)
+      studioRail.contentY=top+focused.height-studioRail.height
+    }
+   }
+   Column {
+    id:studioShortcuts
+    anchors.horizontalCenter:parent.horizontalCenter; y:20; spacing:12
+    Repeater {
+     model:desktop.studios
+     StudioButton {
+      required property int index
+      required property string modelData
+      objectName: index === 2 ? "openWiring" : index === 3 ? "openScenario" : index === 6 ? "openBreadboard" : index === 7 ? "openComponents" : index === 8 ? "openGuidedBuild" : index === 9 ? "openSchematic" : index === 10 ? "openPcb" : index === 11 ? "openPower" : ""
+      width:43; height:43; text:desktop.symbols[index]; outlined:true
+      active:(index === 2 && desktop.foreground === circuit) || (index === 3 && desktop.foreground === scenario)
+          || (index === 5 && desktop.foreground === boardManager) || (index === 6 && desktop.foreground === breadboard)
+          || (index === 7 && desktop.foreground === components) || (index === 8 && desktop.foreground === guided)
+          || (index === 9 && desktop.foreground === schematic) || (index === 10 && desktop.foreground === pcb) || (index === 11 && desktop.foreground === powerStudio)
+      onClicked:desktop.openStudio(index)
+      ToolTip.visible:containsPointer
+      ToolTip.text:modelData
+     }
     }
    }
   }
@@ -216,9 +243,227 @@ Window {
      TextInput{id:name;objectName:"projectName";anchors.fill:parent;anchors.margins:8;color:"white";text:bridge.snapshot.model ? bridge.snapshot.model.metadata.name : "";selectByMouse:true}
     }
     StudioButton{objectName:"renameButton";text:"Rename project";onClicked:bridge.rename(name.text)}
+    Row {
+     spacing:8
+     StudioButton{objectName:"openProjectHistory";text:"Project history";enabled:!!bridge.snapshot.id;onClicked:historyDialog.open()}
+     StudioButton{objectName:"openWorkspaceRecovery";text:"Workspace backup and recovery";onClicked:recoveryDialog.open()}
+    }
     Text{text:"Board: "+(bridge.snapshot.model ? bridge.snapshot.model.hardware.board : "");color:"white"}
     Repeater{model:bridge.snapshot.model ? bridge.snapshot.model.hardware.components : []
      Text{required property var modelData;text:modelData.id+" · "+modelData.profile;color:Design.muted}
+    }
+   }
+   Dialog {
+    id:historyDialog
+    title:"Project revision history"
+    modal:true
+    anchors.centerIn:Overlay.overlay
+    width:Math.min(760,Overlay.overlay.width-24)
+    height:Math.min(550,Overlay.overlay.height-24)
+    standardButtons:Dialog.Close
+    property string projectId:""
+    property var page:({revisions:[],before:null})
+    property var detail:({})
+    property bool busy:false
+    property string status:""
+    readonly property bool canRestore: !busy && detail.revision > 0 && detail.revision < detail.current_revision
+         && detail.id === bridge.snapshot.id && detail.current_revision === bridge.snapshot.revision
+         && !desktop.engineeringDraft && !scenarioEditor.unsaved && !digitalEditor.unsaved
+         && name.text === bridge.snapshot.model?.metadata.name
+    function read(revision, inspect) {
+     busy=true
+     status=""
+     detail={}
+     bridge.readProjectHistory(projectId,revision,inspect)
+    }
+    onOpened:{
+     projectId=bridge.snapshot.id || ""
+     page={revisions:[],before:null}
+     read(0,false)
+    }
+    Connections {
+     target:bridge
+     function onProjectHistoryFinished(result,error) {
+      if (!historyDialog.visible) return
+      historyDialog.busy=false
+      if (error.code) {
+       historyDialog.status=error.message
+      } else if (result.project_id===historyDialog.projectId) {
+       historyDialog.page=result
+       projectHistoryList.currentIndex=result.revisions.length ? 0 : -1
+      } else if (result.id===historyDialog.projectId) {
+       historyDialog.detail=result
+      }
+     }
+     function onProjectRestoreFinished(snapshot,error) {
+      if (!historyDialog.visible) return
+      historyDialog.busy=false
+      if (error.code) {
+       historyDialog.status=error.message
+      } else if (snapshot.id===historyDialog.projectId) {
+       historyDialog.read(0,false)
+       historyDialog.status="Restored as revision "+snapshot.revision
+      }
+     }
+    }
+    contentItem:ColumnLayout {
+     RowLayout {
+      Layout.fillWidth:true
+      StudioSelect {
+       id:projectHistoryList
+       objectName:"projectHistoryList"
+       Layout.fillWidth:true
+       model:historyDialog.page.revisions.map(item=>"Revision "+item.revision+" · "+item.command)
+      }
+      StudioButton {
+       objectName:"inspectProjectRevision"
+       text:"Inspect"
+       enabled:!historyDialog.busy && projectHistoryList.currentIndex>=0
+       onClicked:historyDialog.read(historyDialog.page.revisions[projectHistoryList.currentIndex].revision,true)
+      }
+      StudioButton {
+       text:"Latest"
+       enabled:!historyDialog.busy
+       onClicked:historyDialog.read(0,false)
+      }
+      StudioButton {
+       text:"Older"
+       enabled:!historyDialog.busy && historyDialog.page.before!==null
+       onClicked:historyDialog.read(historyDialog.page.before,false)
+      }
+      StudioButton {
+       objectName:"restoreProjectRevision"
+       text:"Restore inspected revision"
+       enabled:historyDialog.canRestore
+       onClicked:restoreProjectDialog.open()
+      }
+     }
+     Label {
+      Layout.fillWidth:true
+      text:historyDialog.busy ? "Reading history…" : historyDialog.status
+     }
+     ScrollView {
+      Layout.fillWidth:true
+      Layout.fillHeight:true
+      clip:true
+      TextArea {
+       objectName:"projectRevisionSnapshot"
+       readOnly:true
+       selectByMouse:true
+       font.family:"monospace"
+       wrapMode:TextEdit.NoWrap
+       text:historyDialog.detail.id ? JSON.stringify(historyDialog.detail,null,2) : ""
+      }
+     }
+    }
+   }
+   Dialog {
+    id:restoreProjectDialog
+    title:"Restore project revision "+historyDialog.detail.revision+" as a new revision?"
+    modal:true
+    anchors.centerIn:Overlay.overlay
+    footer:DialogButtonBox {
+     standardButtons:Dialog.Cancel
+     Button {
+      objectName:"confirmProjectRevisionRestore"
+      text:"Restore"
+      DialogButtonBox.buttonRole:DialogButtonBox.AcceptRole
+     }
+    }
+    onAccepted:{
+     if (!historyDialog.canRestore) {
+      historyDialog.status="Project inputs changed or have unsaved edits. Review them before restoring."
+      return
+     }
+     const inspected=historyDialog.detail
+     historyDialog.busy=true
+     bridge.restoreProjectRevision(inspected.id,inspected.current_revision,inspected.revision)
+    }
+   }
+   Dialog {
+    id:recoveryDialog
+    title:"Workspace backup and recovery"
+    modal:true
+    anchors.centerIn:Overlay.overlay
+    width:Math.min(580,Overlay.overlay.width-24)
+    standardButtons:Dialog.Close
+    property var backups:[]
+    property var copies:[]
+    property bool busy:false
+    property string status:""
+    function run(action, archive = "") {
+     busy=true
+     status=""
+     bridge.workspaceRecovery(action,archive)
+    }
+    onOpened:if (!busy) run("workspaceBackups")
+    Connections {
+     target:bridge
+     function onWorkspaceRecoveryFinished(result,error) {
+      recoveryDialog.busy=false
+      if (error.code) {
+       recoveryDialog.status=error.message
+       return
+      }
+      if (result.backups) recoveryDialog.backups=result.backups
+      if (result.copies) {
+       const selected=result.restored_name || copyList.currentValue
+       recoveryDialog.copies=result.copies.map(copy=>({
+           name:copy.name,
+           label:new Date(copy.created_ms).toLocaleString()+" · "+copy.name.slice(-8)
+       }))
+       const index=recoveryDialog.copies.findIndex(copy=>copy.name===selected)
+       copyList.currentIndex=index>=0 ? index : recoveryDialog.copies.length ? 0 : -1
+      }
+      recoveryDialog.status=result.restored ? "Restored copy: "+result.restored
+                              : result.backup ? "Saved "+result.backup.name : ""
+     }
+    }
+    contentItem:ColumnLayout {
+     StudioSelect {
+      id:backupList
+      objectName:"workspaceBackupList"
+      Layout.fillWidth:true
+      model:recoveryDialog.backups
+      textRole:"name"
+     }
+     RowLayout {
+      StudioButton {
+       objectName:"createWorkspaceBackup"
+       text:"Create workspace backup"
+       enabled:!recoveryDialog.busy
+       onClicked:recoveryDialog.run("createWorkspaceBackup")
+      }
+      StudioButton {
+       objectName:"restoreWorkspaceBackup"
+       text:"Restore as copy"
+       enabled:!recoveryDialog.busy && backupList.currentIndex >= 0
+       onClicked:recoveryDialog.run("restoreWorkspaceBackup",backupList.currentText)
+      }
+     }
+     RowLayout {
+      visible:recoveryDialog.copies.length>0
+      StudioSelect {
+       id:copyList
+       objectName:"restoredWorkspaceList"
+       Layout.fillWidth:true
+       model:recoveryDialog.copies
+       textRole:"label"
+       valueRole:"name"
+      }
+      StudioButton {
+       objectName:"openRestoredWorkspace"
+       text:"Open restored workspace"
+       enabled:copyList.currentIndex>=0 && !recoveryDialog.busy
+       onClicked:recoveryDialog.run("openWorkspaceCopy",copyList.currentValue)
+      }
+     }
+     Label {
+      objectName:"workspaceRecoveryStatus"
+      Layout.fillWidth:true
+      text:recoveryDialog.busy ? "Working…" : recoveryDialog.status
+      wrapMode:Text.WrapAnywhere
+     }
     }
    }
   }
@@ -266,7 +511,7 @@ Window {
    WiringStudio{id:wiringEditor;anchors.fill:parent;bridge:desktop.bridge}
   }
   StudioWindow {
-   id:powerStudio; visible:false; studioId:"power"; title:"Power Studio"
+   id:powerStudio; objectName:"powerStudioWindow"; visible:false; studioId:"power"; title:"Power Studio"
    normalBounds:Qt.rect(70,55,780,580)
    onActivated:desktop.raiseWindow(powerStudio)
    onLayoutChanged:desktop.saveLayout()
@@ -394,15 +639,50 @@ Window {
   }
   Rectangle {
    id:launcher
-   visible:false; x:12; y:canvas.height-height-12; width:360; height:385
+   visible:false; x:12; y:canvas.height-height-12; width:360; height:Math.min(500,canvas.height-24)
    color:Design.panel; border.color:Design.border; radius:6; z:desktop.stackOrder+1
-   Column {
-    anchors { left:parent.left; right:parent.right; top:parent.top; margins:12 }
+   onVisibleChanged: if (visible) {
+    studioSearch.clear()
+    studioSearch.forceActiveFocus()
+   }
+   ColumnLayout {
+    anchors.fill:parent
+    anchors.margins:12
     spacing:6
-    StudioButton { objectName:"launchScenario"; width:parent.width; text:"Scenario Studio"; onClicked:desktop.openWindow(scenario) }
-    StudioButton { width:parent.width; text:"Wiring Studio"; onClicked:desktop.openWindow(circuit) }
-    StudioButton { width:parent.width; text:"Simulation Studio"; onClicked:desktop.openWindow(simulation) }
-    StudioButton { objectName:"launchDigital"; width:parent.width; text:"Digital Logic and FPGA Studio"; onClicked:desktop.openWindow(digital) }
+    TextField {
+     id:studioSearch
+     objectName:"studioLauncherSearch"
+     Layout.fillWidth:true
+     placeholderText:"Find a Studio"
+     onAccepted:if (studioList.currentIndex>=0) desktop.openWindow(studioList.model[studioList.currentIndex])
+     Keys.onDownPressed:studioList.incrementCurrentIndex()
+     Keys.onUpPressed:studioList.decrementCurrentIndex()
+     Keys.onEscapePressed:launcher.visible=false
+    }
+    ListView {
+     id:studioList
+     objectName:"studioLauncherResults"
+     Layout.fillWidth:true
+     Layout.fillHeight:true
+     clip:true; spacing:4
+     model:{
+      const query=studioSearch.text.trim().toLowerCase()
+      return desktop.windows.filter(w=>w.title.toLowerCase().includes(query))
+          .sort((a,b)=>a.title.localeCompare(b.title))
+     }
+     onModelChanged:currentIndex=count ? 0 : -1
+     ScrollBar.vertical:ScrollBar { policy:ScrollBar.AsNeeded }
+     Label { anchors.centerIn:parent; visible:!studioList.count; text:"No matching Studios" }
+     delegate:StudioButton {
+      required property var modelData
+      required property int index
+      objectName:modelData===scenario ? "launchScenario" : modelData===digital ? "launchDigital" : "launchStudio-"+modelData.studioId
+      width:ListView.view.width
+      text:modelData.title
+      active:index===studioList.currentIndex
+      onClicked:desktop.openWindow(modelData)
+     }
+    }
     Row {
      spacing:12
      StudioButton {
@@ -419,7 +699,8 @@ Window {
      Text { anchors.verticalCenter:parent.verticalCenter; text:"Saved projects"; color:Design.muted; font.family:Design.fontFamily; font.pixelSize:11 }
     }
     ListView {
-     width:parent.width; height:180; clip:true; spacing:4; model:bridge.projects
+     Layout.fillWidth:true; Layout.preferredHeight:120
+     clip:true; spacing:4; model:bridge.projects
      delegate:StudioButton {
       required property var modelData
       objectName:"selectProject-" + modelData.id

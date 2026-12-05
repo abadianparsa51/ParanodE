@@ -18,14 +18,41 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
-from . import engineering_packages as packages, package_profiles, package_sources, storage
-
+from . import (
+    engineering_packages as packages,
+    package_profiles,
+    package_sources,
+    storage,
+)
 
 MIRROR = "https://deb.debian.org/debian/"
-RELATION = re.compile(r"([a-z0-9][a-z0-9+.-]*)(?::([a-z0-9-]+))?(?:\s*\((<<|<=|=|>=|>>)\s*([^ )]+)\))?")
-FIELDS = {"Package", "Version", "Architecture", "Multi-Arch", "Depends", "Pre-Depends", "Provides",
-          "Conflicts", "Breaks", "Essential", "SHA256", "Filename", "Size", "Installed-Size", "Source"}
-COMPARE = {"<<": operator.lt, "<=": operator.le, "=": operator.eq, ">=": operator.ge, ">>": operator.gt}
+RELATION = re.compile(
+    r"([a-z0-9][a-z0-9+.-]*)(?::([a-z0-9-]+))?(?:\s*\((<<|<=|=|>=|>>)\s*([^ )]+)\))?"
+)
+FIELDS = {
+    "Package",
+    "Version",
+    "Architecture",
+    "Multi-Arch",
+    "Depends",
+    "Pre-Depends",
+    "Provides",
+    "Conflicts",
+    "Breaks",
+    "Essential",
+    "SHA256",
+    "Filename",
+    "Size",
+    "Installed-Size",
+    "Source",
+}
+COMPARE = {
+    "<<": operator.lt,
+    "<=": operator.le,
+    "=": operator.eq,
+    ">=": operator.ge,
+    ">>": operator.gt,
+}
 
 
 def binary_records(compressed, arch):
@@ -66,7 +93,9 @@ def resolve(records, arch, roots):
             previous = Version(by_name[name]["Version"])
             current = Version(row["Version"])
             if previous == current and by_name[name]["SHA256"] != row["SHA256"]:
-                raise ValueError(f"Ambiguous {name} payload at the same Debian version.")
+                raise ValueError(
+                    f"Ambiguous {name} payload at the same Debian version."
+                )
             if previous >= current:
                 continue
         by_name[name] = row
@@ -96,7 +125,9 @@ def resolve(records, arch, roots):
             found.append(candidate)
         return tuple(sorted(set(found), key=lambda item: (item != name, item)))
 
-    essentials = sorted(name for name, row in by_name.items() if row.get("Essential") == "yes")
+    essentials = sorted(
+        name for name, row in by_name.items() if row.get("Essential") == "yes"
+    )
     pending = deque(sorted(set(roots) | set(essentials)))
     clauses, ids, edges = [], {}, {}
 
@@ -115,7 +146,11 @@ def resolve(records, arch, roots):
         row = by_name[name]
         for field in ("Pre-Depends", "Depends"):
             for group in filter(None, row.get(field, "").split(",")):
-                options = [item for alternative in group.split("|") for item in candidates(alternative)]
+                options = [
+                    item
+                    for alternative in group.split("|")
+                    for item in candidates(alternative)
+                ]
                 edges[name].append(options)
                 clauses.append([-variable(name), *(variable(item) for item in options)])
                 pending.extend(item for item in options if item not in edges)
@@ -127,10 +162,15 @@ def resolve(records, arch, roots):
                         clauses.append([-ids[name], -ids[other]])
     with Minisat22(bootstrap_with=clauses) as solver:
         if not solver.solve():
-            raise ValueError("No co-installable Debian closure satisfies the requested tools and Essential packages.")
+            raise ValueError(
+                "No co-installable Debian closure satisfies the requested tools and Essential packages."
+            )
         enabled = set(solver.get_model())
-    choices = {name: [next(item for item in group if ids[item] in enabled) for group in groups]
-               for name, groups in edges.items() if ids[name] in enabled}
+    choices = {
+        name: [next(item for item in group if ids[item] in enabled) for group in groups]
+        for name, groups in edges.items()
+        if ids[name] in enabled
+    }
     closures = {}
     for root in sorted(roots):
         selected, queue = set(), deque([root, *essentials])
@@ -141,18 +181,29 @@ def resolve(records, arch, roots):
                 queue.extend(choices[name])
         closures[root] = sorted(selected)
     selected = sorted(set().union(*closures.values()))
-    return closures, {name: {**by_name[name], "resolved_dependencies": sorted(set(choices[name]))}
-                      for name in selected}
+    return closures, {
+        name: {**by_name[name], "resolved_dependencies": sorted(set(choices[name]))}
+        for name in selected
+    }
 
 
 def cached_archive(row, cache, fetch):
     name, checksum, size = row["Filename"], row["SHA256"], int(row["Size"])
-    if (not re.fullmatch(r"pool/main/(?:[a-zA-Z0-9+._~-]+/)+[a-zA-Z0-9+._~-]+\.deb", name)
-            or any(part in (".", "..") for part in name.split("/"))
-            or not packages.matches(checksum, packages.DIGEST, 64) or not 0 < size <= packages.MAX_BUNDLE):
+    if (
+        not re.fullmatch(
+            r"pool/main/(?:[a-zA-Z0-9+._~-]+/)+[a-zA-Z0-9+._~-]+\.deb", name
+        )
+        or any(part in (".", "..") for part in name.split("/"))
+        or not packages.matches(checksum, packages.DIGEST, 64)
+        or not 0 < size <= packages.MAX_BUNDLE
+    ):
         raise ValueError("Unsafe or oversized Debian archive in the signed index.")
-    return verified_payload(cache / (checksum + ".deb"), {"sha256": checksum, "bytes": size},
-                            MIRROR + name, fetch)
+    return verified_payload(
+        cache / (checksum + ".deb"),
+        {"sha256": checksum, "bytes": size},
+        MIRROR + name,
+        fetch,
+    )
 
 
 def verified_payload(path, expected, url, fetch):
@@ -177,7 +228,12 @@ def verified_payload(path, expected, url, fetch):
             os.replace(temp, path)
             return path
         except (URLError, TimeoutError, IncompleteRead) as error:
-            if attempt == 2 or isinstance(error, HTTPError) and 400 <= error.code < 500 and error.code != 429:
+            if (
+                attempt == 2
+                or isinstance(error, HTTPError)
+                and 400 <= error.code < 500
+                and error.code != 429
+            ):
                 raise RuntimeError(f"Could not retrieve {url}: {error}") from error
             time.sleep(attempt + 1)
         finally:
@@ -185,12 +241,22 @@ def verified_payload(path, expected, url, fetch):
 
 
 def plan(inrelease, index, keyring, arch, verifier, selected=None):
-    compressed, provenance = package_sources.verified_index(inrelease, index, keyring, arch, verifier)
-    profiles = {p: package_profiles.DEBIAN_TOOLS[p] for p in (selected or package_profiles.DEBIAN_TOOLS)}
+    compressed, provenance = package_sources.verified_index(
+        inrelease, index, keyring, arch, verifier
+    )
+    profiles = {
+        p: package_profiles.DEBIAN_TOOLS[p]
+        for p in (selected or package_profiles.DEBIAN_TOOLS)
+    }
     roots = set().union(*profiles.values())
     closures, records = resolve(binary_records(compressed, arch), arch, roots)
-    return {**provenance, "profiles": profiles, "tool_closures": closures, "packages": records,
-            "archive_bytes": sum(int(row["Size"]) for row in records.values())}
+    return {
+        **provenance,
+        "profiles": profiles,
+        "tool_closures": closures,
+        "packages": records,
+        "archive_bytes": sum(int(row["Size"]) for row in records.values()),
+    }
 
 
 def verify_archives(records, cache, fetch):
@@ -201,8 +267,11 @@ def verify_archives(records, cache, fetch):
         except (ValueError, RuntimeError, OSError) as exc:
             return name, str(exc)
         return name, None
+
     with ThreadPoolExecutor(max_workers=8) as pool:
-        return {name: error for name, error in pool.map(check, records.items()) if error}
+        return {
+            name: error for name, error in pool.map(check, records.items()) if error
+        }
 
 
 def main():
@@ -211,24 +280,45 @@ def main():
         cli.add_argument("--" + arg, required=True, type=Path)
     cli.add_argument("--arch", choices=("arm64", "amd64"), required=True)
     cli.add_argument("--gpgv", default="gpgv")
-    cli.add_argument("--fetch", action="store_true", help="Download missing archives from the Debian mirror.")
-    cli.add_argument("--profile", choices=sorted(package_profiles.DEBIAN_TOOLS), action="append")
+    cli.add_argument(
+        "--fetch",
+        action="store_true",
+        help="Download missing archives from the Debian mirror.",
+    )
+    cli.add_argument(
+        "--profile", choices=sorted(package_profiles.DEBIAN_TOOLS), action="append"
+    )
     args = cli.parse_args()
-    lock = plan(args.inrelease, args.index, args.keyring, args.arch, args.gpgv, args.profile)
+    lock = plan(
+        args.inrelease, args.index, args.keyring, args.arch, args.gpgv, args.profile
+    )
     records, total = lock["packages"], lock["archive_bytes"]
     args.cache.mkdir(parents=True, exist_ok=True)
-    missing_bytes = sum(int(row["Size"]) for row in records.values()
-                        if not (args.cache / (row["SHA256"] + ".deb")).is_file())
+    missing_bytes = sum(
+        int(row["Size"])
+        for row in records.values()
+        if not (args.cache / (row["SHA256"] + ".deb")).is_file()
+    )
     if shutil.disk_usage(args.cache).free < missing_bytes:
         raise ValueError("Insufficient storage for the Debian archive cache.")
-    print(f"Resolved {len(records)} binaries, {total} archive bytes. Verifying payloads.", flush=True)
+    print(
+        f"Resolved {len(records)} binaries, {total} archive bytes. Verifying payloads.",
+        flush=True,
+    )
     missing = verify_archives(records, args.cache, args.fetch)
     if missing:
         lock.update(scope="Incomplete archive cache", missing=missing)
-        storage.atomic_write(args.output.with_suffix(".incomplete.json"), json.dumps(lock, indent=2).encode())
-        cli.exit(1, f"{len(missing)} archives unavailable. Verified downloads retained.\n")
+        storage.atomic_write(
+            args.output.with_suffix(".incomplete.json"),
+            json.dumps(lock, indent=2).encode(),
+        )
+        cli.exit(
+            1, f"{len(missing)} archives unavailable. Verified downloads retained.\n"
+        )
     lock["scope"] = "Verified binary payloads, Essential, Depends and Pre-Depends"
-    storage.atomic_write(args.output, json.dumps(lock, indent=2, sort_keys=True).encode())
+    storage.atomic_write(
+        args.output, json.dumps(lock, indent=2, sort_keys=True).encode()
+    )
     print(f"Verified {len(records)} Debian archives.")
 
 

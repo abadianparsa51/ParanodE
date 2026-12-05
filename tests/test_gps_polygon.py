@@ -22,20 +22,42 @@ class GPSPolygonTests(unittest.TestCase):
             project = new_project("smart-gps-display")
             with storage.database(root) as db:
                 repository = project_core.ProjectRepository(db)
-                repository.commit("test", 0, project_core.from_legacy(project), {}, "Import")
+                repository.commit(
+                    "test", 0, project_core.from_legacy(project), {}, "Import"
+                )
             session = NativeSession(root)
             fence = {"polygon": [[10, 179], [10, -179], [12, -179], [12, 179]]}
+
             def request(method, **params):
-                return session.dispatch({"id": 1, "method": method, "params": {"project_id": "test", **params}})
-            result = request("command", request={"expected_revision": 1, "command": "ConfigureGPS",
-                                                 "arguments": {"configuration": fence}})
+                return session.dispatch(
+                    {
+                        "id": 1,
+                        "method": method,
+                        "params": {"project_id": "test", **params},
+                    }
+                )
+
+            result = request(
+                "command",
+                request={
+                    "expected_revision": 1,
+                    "command": "ConfigureGPS",
+                    "arguments": {"configuration": fence},
+                },
+            )
             self.assertEqual(result["model"]["gps"], fence)
             result = request("firmware", expected_revision=2)["evidence"]
-            self.assertNotEqual(result["topology"], validate(project)["revisions"]["topology"])
+            self.assertNotEqual(
+                result["topology"], validate(project)["revisions"]["topology"]
+            )
             self.assertIn("neo_6m::read_polygon_geofence", result["source"])
             self.assertNotIn("read_polygon_geofence", firmware(project)["source"])
-            run = request("tool", expected_revision=2, operation="gps-fence-test",
-                          arguments={"points": [[11, 175], [11, -180], [11, -170]]})
+            run = request(
+                "tool",
+                expected_revision=2,
+                operation="gps-fence-test",
+                arguments={"points": [[11, 175], [11, -180], [11, -170]]},
+            )
             self.assertEqual(run["revision"], 2)
             self.assertEqual(run["evidence"]["mode"], "simulated")
             self.assertTrue(run["evidence"]["frames"][1]["entered"])
@@ -48,10 +70,16 @@ class GPSPolygonTests(unittest.TestCase):
         absent = gpsd.observation({"mode": 1, "lat": 30, "lon": 10}, 1750)
         third = gpsd.observation({"mode": 2, "lat": 10.001, "lon": 11.003}, 2750)
         route = gps.replay([first, absent, third])
-        points = geospatial.polygon([[10, 11], [10.002, 11], [10.002, 11.002], [10, 11.002]])
+        points = geospatial.polygon(
+            [[10, 11], [10.002, 11], [10.002, 11.002], [10, 11.002]]
+        )
         result = geospatial.route_fence(route, points)
-        self.assertEqual([frame["inside"] for frame in result["frames"]], [True, None, False])
-        self.assertFalse(any(frame["entered"] or frame["exited"] for frame in result["frames"]))
+        self.assertEqual(
+            [frame["inside"] for frame in result["frames"]], [True, None, False]
+        )
+        self.assertFalse(
+            any(frame["entered"] or frame["exited"] for frame in result["frames"])
+        )
 
     def test_wgs84_inverse_and_projection(self):
         try:

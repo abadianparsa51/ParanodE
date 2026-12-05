@@ -13,19 +13,29 @@ int64_t esp_timer_get_time() { return testTime; }
 void portENTER_CRITICAL(portMUX_TYPE *) {}
 void portEXIT_CRITICAL(portMUX_TYPE *) {}
 void pinMode(int, int) {}
-struct esp_timer_create_args_t { void (*callback)(void *); const char *name; };
+struct esp_timer_create_args_t
+{
+    void (*callback)(void *);
+    const char *name;
+};
 int esp_timer_create(esp_timer_create_args_t *, void **) { return ESP_OK; }
 int esp_timer_start_periodic(void *, int) { return ESP_OK; }
-struct { void println(const char *) { assert(false); } } Serial;
-namespace button {
+struct
+{
+    void println(const char *) { assert(false); }
+} Serial;
+namespace button
+{
 #include "../engine/modules/tactile-button/driver.inc"
 }
-void tick(int milliseconds, int level) {
+void tick(int milliseconds, int level)
+{
     signalLevel = level;
     testTime = int64_t(milliseconds) * 1000;
     button::sampleButton(nullptr);
 }
-int main() {
+int main()
+{
     button::init();
     tick(0, HIGH);
     tick(10, LOW);
@@ -42,20 +52,36 @@ int main() {
     assert(button::read_short_press() == 0);
     tick(425, HIGH);
     assert(button::read_short_press() == 1 && button::read_click_count() == 1);
-    tick(500, LOW); tick(525, LOW); tick(600, HIGH); tick(625, HIGH);
-    tick(700, LOW); tick(725, LOW); tick(800, HIGH); tick(825, HIGH);
+    tick(500, LOW);
+    tick(525, LOW);
+    tick(600, HIGH);
+    tick(625, HIGH);
+    tick(700, LOW);
+    tick(725, LOW);
+    tick(800, HIGH);
+    tick(825, HIGH);
     tick(1125, HIGH);
     assert(button::read_double_press() == 1 && button::read_click_count() == 2);
     assert(button::read_short_press() == 0);
-    tick(1200, LOW); tick(1225, LOW); tick(2025, LOW);
+    tick(1200, LOW);
+    tick(1225, LOW);
+    tick(2025, LOW);
     assert(button::read_long_press() == 1 && button::read_long_press() == 0);
-    assert(button::read_held_ms()==800);
-    tick(2100, HIGH); tick(2125, HIGH); tick(2500, HIGH);
+    assert(button::read_held_ms() == 800);
+    tick(2100, HIGH);
+    tick(2125, HIGH);
+    tick(2500, HIGH);
     assert(button::read_short_press() == 0 && button::read_click_count() == 0);
-    assert(button::read_held_ms()==0);
-    for(int i=0;i<3;++i){tick(2600+i*200,LOW);tick(2625+i*200,LOW);tick(2700+i*200,HIGH);tick(2725+i*200,HIGH);}
-    tick(3425,HIGH);
-    assert(button::read_triple_press()==1 && button::read_click_count()==3);
-    assert(button::read_toggled()==1);
+    assert(button::read_held_ms() == 0);
+    for (int i = 0; i < 3; ++i)
+    {
+        tick(2600 + i * 200, LOW);
+        tick(2625 + i * 200, LOW);
+        tick(2700 + i * 200, HIGH);
+        tick(2725 + i * 200, HIGH);
+    }
+    tick(3425, HIGH);
+    assert(button::read_triple_press() == 1 && button::read_click_count() == 3);
+    assert(button::read_toggled() == 1);
     puts("Button production driver debounce, press/release, short/double/long and event consumption passed.");
 }

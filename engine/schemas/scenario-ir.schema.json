@@ -18,7 +18,11 @@
     },
     "offsets": {
       "type": "object",
-      "additionalProperties": {"type": "number", "minimum": -100, "maximum": 100}
+      "additionalProperties": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100
+      }
     },
     "rules": {
       "type": "array",

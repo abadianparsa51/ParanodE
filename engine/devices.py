@@ -27,44 +27,75 @@ def now():
 
 
 def begin(db, identifier, action, project, port, topology, revision):
-    db.execute("""INSERT INTO deployment_attempts
+    db.execute(
+        """INSERT INTO deployment_attempts
         (id, project_id, board, port, action, topology, desired, state, project, started)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)""",
-        (identifier, project.get("id"), project["board"], port, action, topology, revision,
-         json.dumps(project), now()))
+        (
+            identifier,
+            project.get("id"),
+            project["board"],
+            port,
+            action,
+            topology,
+            revision,
+            json.dumps(project),
+            now(),
+        ),
+    )
 
 
 def observe(db, device_id, port, topology, revision):
     if device_id is not None:
-        db.execute("""INSERT INTO managed_devices VALUES (?, ?, ?, ?, ?)
+        db.execute(
+            """INSERT INTO managed_devices VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET port=excluded.port, topology=excluded.topology,
-            reported=excluded.reported, seen=excluded.seen""", (device_id, port, topology, revision, now()))
+            reported=excluded.reported, seen=excluded.seen""",
+            (device_id, port, topology, revision, now()),
+        )
 
 
 def attach(db, attempt, device_id):
     if device_id is not None:
-        db.execute("UPDATE deployment_attempts SET device_id = ? WHERE id = ?", (device_id, attempt))
+        db.execute(
+            "UPDATE deployment_attempts SET device_id = ? WHERE id = ?",
+            (device_id, attempt),
+        )
 
 
 def finish(db, attempt, state, detail):
-    db.execute("UPDATE deployment_attempts SET state = ?, finished = ?, detail = ? WHERE id = ?",
-               (state, now(), detail, attempt))
+    db.execute(
+        "UPDATE deployment_attempts SET state = ?, finished = ?, detail = ? WHERE id = ?",
+        (state, now(), detail, attempt),
+    )
 
 
 def previous(db, device_id, topology, revision, project_id):
-    row = db.execute("""SELECT project FROM deployment_attempts
+    row = db.execute(
+        """SELECT project FROM deployment_attempts
         WHERE device_id = ? AND topology = ? AND desired <> ? AND project_id = ? AND state = 'verified' AND action IN ('apply', 'flash', 'rollback')
-        ORDER BY finished DESC, rowid DESC LIMIT 1""", (device_id, topology, revision, project_id)).fetchone()
+        ORDER BY finished DESC, rowid DESC LIMIT 1""",
+        (device_id, topology, revision, project_id),
+    ).fetchone()
     return json.loads(row["project"]) if row else None
 
 
 def inventory(db):
     devices = []
     for row in db.execute("SELECT * FROM managed_devices ORDER BY seen DESC"):
-        attempts = list(db.execute("""SELECT id, project_id, board, port, action, topology, desired,
+        attempts = list(
+            db.execute(
+                """SELECT id, project_id, board, port, action, topology, desired,
             state, started, finished, detail FROM deployment_attempts
-            WHERE device_id = ? ORDER BY started DESC, rowid DESC LIMIT 20""", (row["id"],)))
-        devices.append({**dict(row), "attempts": [dict(attempt) for attempt in attempts]})
-    unlinked = db.execute("""SELECT id, board, port, action, desired, state, started, detail
-        FROM deployment_attempts WHERE device_id IS NULL ORDER BY started DESC LIMIT 15""")
+            WHERE device_id = ? ORDER BY started DESC, rowid DESC LIMIT 20""",
+                (row["id"],),
+            )
+        )
+        devices.append(
+            {**dict(row), "attempts": [dict(attempt) for attempt in attempts]}
+        )
+    unlinked = db.execute(
+        """SELECT id, board, port, action, desired, state, started, detail
+        FROM deployment_attempts WHERE device_id IS NULL ORDER BY started DESC LIMIT 15"""
+    )
     return {"devices": devices, "unlinked": [dict(attempt) for attempt in unlinked]}

@@ -4,7 +4,13 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from engine import debian_profiles, engineering_packages as pkg, package_manager, package_profiles, profile_inventory
+from engine import (
+    debian_profiles,
+    engineering_packages as pkg,
+    package_manager,
+    package_profiles,
+    profile_inventory,
+)
 
 
 class ProfileMediaTests(unittest.TestCase):
@@ -13,32 +19,62 @@ class ProfileMediaTests(unittest.TestCase):
             import debian.debian_support
             import pysat.solvers
         except ImportError:
-            self.skipTest("Install the Debian publisher dependencies to run this solver test.")
+            self.skipTest(
+                "Install the Debian publisher dependencies to run this solver test."
+            )
+
         def row(name, **fields):
             return {"Package": name, "Version": "1", **fields}
-        records = [row("tool", Depends="provider (>= 1:1.0) | fallback, helper:any", Conflicts="bad"),
-                   row("bad", Provides="provider (= 1:2.0)"), row("too-old", Provides="provider (= 1:1.0~rc1)"),
-                   row("fallback"), row("helper", **{"Multi-Arch": "allowed", "Pre-Depends": "base"}),
-                   row("base", Essential="yes", Depends="helper")]
+
+        records = [
+            row(
+                "tool",
+                Depends="provider (>= 1:1.0) | fallback, helper:any",
+                Conflicts="bad",
+            ),
+            row("bad", Provides="provider (= 1:2.0)"),
+            row("too-old", Provides="provider (= 1:1.0~rc1)"),
+            row("fallback"),
+            row("helper", **{"Multi-Arch": "allowed", "Pre-Depends": "base"}),
+            row("base", Essential="yes", Depends="helper"),
+        ]
         closures, packages = debian_profiles.resolve(records, "arm64", ["tool"])
         self.assertEqual(closures["tool"], ["base", "fallback", "helper", "tool"])
-        self.assertEqual(packages["tool"]["resolved_dependencies"], ["fallback", "helper"])
+        self.assertEqual(
+            packages["tool"]["resolved_dependencies"], ["fallback", "helper"]
+        )
         with self.assertRaisesRegex(ValueError, "co-installable"):
             debian_profiles.resolve(records[:-1], "arm64", ["tool"])
 
     def test_no_corrupt_cache_admission_or_license_link_escape(self):
         with tempfile.TemporaryDirectory() as work:
             cache = Path(work)
-            row = {"SHA256": sha256(b"ok").hexdigest(), "Size": "2", "Filename": "pool/main/a/a/a.deb"}
+            row = {
+                "SHA256": sha256(b"ok").hexdigest(),
+                "Size": "2",
+                "Filename": "pool/main/a/a/a.deb",
+            }
             (cache / (row["SHA256"] + ".deb")).write_bytes(b"no")
             with self.assertRaisesRegex(ValueError, "verification"):
                 debian_profiles.cached_archive(row, cache, False)
             with self.assertRaisesRegex(ValueError, "Unsafe"):
-                debian_profiles.cached_archive({**row, "Filename": "pool/main/../outside.deb"}, cache, False)
+                debian_profiles.cached_archive(
+                    {**row, "Filename": "pool/main/../outside.deb"}, cache, False
+                )
         path = "usr/share/doc/real/copyright"
-        self.assertEqual(profile_inventory.lookup_license("alias", {path: {"sha256": "abc"}},
-                         {"usr/share/doc/alias": "usr/share/doc/real"})["path"], path)
-        self.assertIsNone(profile_inventory.lookup_license("alias", {}, {"usr/share/doc/alias": "usr/share/doc/alias"}))
+        self.assertEqual(
+            profile_inventory.lookup_license(
+                "alias",
+                {path: {"sha256": "abc"}},
+                {"usr/share/doc/alias": "usr/share/doc/real"},
+            )["path"],
+            path,
+        )
+        self.assertIsNone(
+            profile_inventory.lookup_license(
+                "alias", {}, {"usr/share/doc/alias": "usr/share/doc/alias"}
+            )
+        )
 
     def test_offline_media_roundtrip_atomic_failure_and_staging(self):
         with tempfile.TemporaryDirectory() as work:
@@ -63,9 +99,18 @@ class ProfileMediaTests(unittest.TestCase):
                 bad.unlink()
                 package_manager.import_media(dest, bad.parent)
                 with self.assertRaisesRegex(ValueError, "active"):
-                    package_manager.stage(dest, root / "out", "core-engineering", "2.0.0")
+                    package_manager.stage(
+                        dest, root / "out", "core-engineering", "2.0.0"
+                    )
                 dest.change("install", 0, "core-engineering", "2.0.0")
                 package_manager.stage(dest, root / "out", "core-engineering", "2.0.0")
-                self.assertIn("esp32-devkit", json.loads((root / "out/hardware-registry/locks.json").read_bytes()))
+                self.assertIn(
+                    "esp32-devkit",
+                    json.loads(
+                        (root / "out/hardware-registry/locks.json").read_bytes()
+                    ),
+                )
                 with self.assertRaisesRegex(ValueError, "new output"):
-                    package_manager.stage(dest, root / "out", "core-engineering", "2.0.0")
+                    package_manager.stage(
+                        dest, root / "out", "core-engineering", "2.0.0"
+                    )

@@ -9,7 +9,6 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-
 STARTED_AT = time.monotonic()
 CORE_UNIT = "pa-os-core.service"
 SYS_NET = Path("/sys/class/net")
@@ -24,10 +23,14 @@ def configure_logging(data_dir):
     path = Path(data_dir) / "logs" / "core.log"
     try:
         path.parent.mkdir(exist_ok=True)
-        handler = RotatingFileHandler(path, maxBytes=128 * 1024, backupCount=1, encoding="utf-8")
+        handler = RotatingFileHandler(
+            path, maxBytes=128 * 1024, backupCount=1, encoding="utf-8"
+        )
     except OSError:
         return
-    formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%dT%H:%M:%SZ")
+    formatter = logging.Formatter(
+        "%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%dT%H:%M:%SZ"
+    )
     formatter.converter = time.gmtime
     handler.setFormatter(formatter)
     for old in CORE_LOG.handlers[:]:
@@ -83,12 +86,18 @@ def _network(sys_net=SYS_NET, proc_net=PROC_NET):
         return None
     for interface in names:
         if interface.name != "lo":
-            interfaces.append({
-                "name": interface.name,
-                "state": _read(interface / "operstate") or "unknown",
-                "carrier": {"0": False, "1": True}.get(_read(interface / "carrier")),
-                "default_routes": sorted(family for name, family in defaults if name == interface.name),
-            })
+            interfaces.append(
+                {
+                    "name": interface.name,
+                    "state": _read(interface / "operstate") or "unknown",
+                    "carrier": {"0": False, "1": True}.get(
+                        _read(interface / "carrier")
+                    ),
+                    "default_routes": sorted(
+                        family for name, family in defaults if name == interface.name
+                    ),
+                }
+            )
     return interfaces
 
 
@@ -97,9 +106,18 @@ def _memory(path=Path("/proc/meminfo")):
     for line in _read(path).splitlines():
         key, _, value = line.partition(":")
         fields = value.split()
-        if key in ("MemTotal", "MemAvailable") and len(fields) == 2 and fields[0].isascii() and fields[0].isdigit():
+        if (
+            key in ("MemTotal", "MemAvailable")
+            and len(fields) == 2
+            and fields[0].isascii()
+            and fields[0].isdigit()
+        ):
             sizes[key] = int(fields[0]) * 1024
-    return {"total_bytes": sizes["MemTotal"], "available_bytes": sizes["MemAvailable"]} if len(sizes) == 2 else None
+    return (
+        {"total_bytes": sizes["MemTotal"], "available_bytes": sizes["MemAvailable"]}
+        if len(sizes) == 2
+        else None
+    )
 
 
 def _core_logs(live):
@@ -108,12 +126,31 @@ def _core_logs(live):
         return {"state": "unavailable", "lines": []}
     try:
         result = subprocess.run(
-            [journalctl, "--unit", CORE_UNIT, "--boot", "--lines", str(LOG_LINES), "--no-pager", "--output", "short-iso"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3, check=False,
+            [
+                journalctl,
+                "--unit",
+                CORE_UNIT,
+                "--boot",
+                "--lines",
+                str(LOG_LINES),
+                "--no-pager",
+                "--output",
+                "short-iso",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return {"state": "unavailable", "lines": []}
-    lines = [line[:500] for line in result.stdout.splitlines()[-LOG_LINES:] if line and line != "-- No entries --"]
+    lines = [
+        line[:500]
+        for line in result.stdout.splitlines()[-LOG_LINES:]
+        if line and line != "-- No entries --"
+    ]
     if result.returncode != 0 or (result.stderr and not lines):
         return {"state": "unavailable", "lines": []}
     return {"state": "available", "lines": lines}
@@ -130,7 +167,10 @@ def _workspace_logs(data_dir):
             content = log.read(32 * 1024).decode("utf-8", errors="replace")
     except OSError:
         return None
-    return {"state": "available", "lines": [line[:500] for line in content.splitlines()[-LOG_LINES:]]}
+    return {
+        "state": "available",
+        "lines": [line[:500] for line in content.splitlines()[-LOG_LINES:]],
+    }
 
 
 def status(data_dir, *, live=None):
@@ -138,7 +178,9 @@ def status(data_dir, *, live=None):
     linux = host == "Linux"
     live = linux and (os.environ.get("PAOS_LIVE") == "1" if live is None else live)
     try:
-        distribution = platform.freedesktop_os_release()["PRETTY_NAME"] if linux else host
+        distribution = (
+            platform.freedesktop_os_release()["PRETTY_NAME"] if linux else host
+        )
     except (OSError, KeyError):
         distribution = host
     return {

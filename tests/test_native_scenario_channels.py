@@ -1,4 +1,5 @@
 """Author a named-channel event and inspect adjacent samples in the actual native Studio."""
+
 from pathlib import Path
 import tempfile
 import unittest
@@ -20,12 +21,31 @@ class NativeScenarioChannelTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         project = new_project()
-        project.update(modules=["tactile-button"], interval=100, rules=[counter("edge-counter", {
-            "events": [{"id": "clicks", "source": {"kind": "signal", "source": "tactile-button"}}],
-            "trigger": "clicks",
-        })])
+        project.update(
+            modules=["tactile-button"],
+            interval=100,
+            rules=[
+                counter(
+                    "edge-counter",
+                    {
+                        "events": [
+                            {
+                                "id": "clicks",
+                                "source": {
+                                    "kind": "signal",
+                                    "source": "tactile-button",
+                                },
+                            }
+                        ],
+                        "trigger": "clicks",
+                    },
+                )
+            ],
+        )
         with storage.database(Path(folder.name)) as db:
-            project_core.ProjectRepository(db).commit("buttons", 0, project_core.from_legacy(project), {}, "Seed")
+            project_core.ProjectRepository(db).commit(
+                "buttons", 0, project_core.from_legacy(project), {}, "Seed"
+            )
         self.bridge = StudioBridge(folder.name)
         self.addCleanup(self.bridge.close)
 
@@ -41,21 +61,34 @@ class NativeScenarioChannelTests(unittest.TestCase):
         channels = [item["id"] for item in self.bridge.sensors]
         self.assertIn(channel, channels)
         self.assertEqual(self.bridge.actuators, [])
-        self.assertEqual(self.bridge.projects[0]["scenario_channels"], self.bridge.snapshot["scenario_channels"])
+        self.assertEqual(
+            self.bridge.projects[0]["scenario_channels"],
+            self.bridge.snapshot["scenario_channels"],
+        )
         window, item, click = qt_contracts.NativeStudioSDKTests.open_desktop(self)
         click("openScenario")
         click("scenarioNodeEVENT")
 
         def reveal(name):
-            QTest.qWait(50)  # Let the inspector lay out newly visible timeline controls.
+            QTest.qWait(
+                50
+            )  # Let the inspector lay out newly visible timeline controls.
             control = item(name)
             self.assertTrue(control.isVisible(), name)
             view = item("scenarioInspectorScroll").property("contentItem")
             point = control.mapToItem(view, control.boundingRect().center())
             y = view.property("contentY") + point.y() - view.height() / 2
-            view.setProperty("contentY", min(max(0, y), max(0, view.property("contentHeight") - view.height())))
+            view.setProperty(
+                "contentY",
+                min(max(0, y), max(0, view.property("contentHeight") - view.height())),
+            )
             QTest.qWait(40)
-            self.assertTrue(view.boundingRect().contains(control.mapToItem(view, control.boundingRect().center())), name)
+            self.assertTrue(
+                view.boundingRect().contains(
+                    control.mapToItem(view, control.boundingRect().center())
+                ),
+                name,
+            )
 
         def choose(name, index):
             reveal(name)
@@ -72,7 +105,10 @@ class NativeScenarioChannelTests(unittest.TestCase):
         wait(lambda: self.bridge.snapshot["revision"] == 2)
         saved = self.bridge.snapshot["model"]["behavior"]["rules"][0]
         event = saved["composer"]["runtime"]["events"][0]
-        self.assertEqual((saved["uid"], event["source"]["source"], event["edge"]), ("edge-counter", channel, "change"))
+        self.assertEqual(
+            (saved["uid"], event["source"]["source"], event["edge"]),
+            ("edge-counter", channel, "change"),
+        )
         choose("scenarioInputChannel", channels.index(channel))
         reveal("scenarioTimelineToggle")
         click("scenarioTimelineToggle")
@@ -90,4 +126,7 @@ class NativeScenarioChannelTests(unittest.TestCase):
         rows = result["evidence"]["trace"][1:5]
         self.assertEqual([row["events"] for row in rows], [["1/clicks"]] * 3 + [[]])
         self.assertEqual([row["registers"]["1"]["count"] for row in rows], [1, 2, 3, 3])
-        self.assertEqual([row["inputs"] for row in rows], [{channel: 1}, {channel: 0}, {channel: 1}, {}])
+        self.assertEqual(
+            [row["inputs"] for row in rows],
+            [{channel: 1}, {channel: 0}, {channel: 1}, {}],
+        )

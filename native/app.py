@@ -16,9 +16,12 @@ class NativeDesktop:
     """Keep the shared bridge alive until all QML objects have been destroyed."""
 
     def __init__(self, data, *, bridge=None):
+        self._data = Path(data).resolve()
+        self._restored_desktops = {}
         self._owns_bridge = bridge is None
-        self.bridge = StudioBridge(data, autostart=False) if bridge is None else bridge
+        self.bridge = StudioBridge(self._data, autostart=False) if bridge is None else bridge
         self._engine = QQmlApplicationEngine()
+        self.bridge.restoredWorkspaceRequested.connect(self._open_restored_workspace)
         try:
             QQmlEngine.setObjectOwnership(self.bridge, QQmlEngine.ObjectOwnership.CppOwnership)
             self._engine.setInitialProperties({"bridge": self.bridge})
@@ -33,10 +36,44 @@ class NativeDesktop:
             self.close()
             raise
 
+    def _open_restored_workspace(self, directory):
+        path = Path(directory)
+        try:
+            if (path.parent != self._data / 'recovery' or path.resolve() != path
+                    or not path.name.startswith('restored-') or not path.is_dir()):
+                raise ValueError('The restored workspace directory is unavailable.')
+            existing = self._restored_desktops.get(path)
+            if existing is not None:
+                existing.window.show()
+                existing.window.requestActivate()
+                return
+            child = NativeDesktop(path)
+            child.window.setTitle(child.window.title() + ' · Restored workspace')
+            self._restored_desktops[path] = child
+
+            def visibility_changed(visible):
+                if not visible:
+                    QTimer.singleShot(0, lambda: self._close_restored_workspace(path, child))
+
+            child.window.visibleChanged.connect(visibility_changed)
+            child.window.requestActivate()
+        except (OSError, RuntimeError, ValueError) as error:
+            self.bridge.workspaceRecoveryFinished.emit({}, {'code': 'recovery_open_failed', 'message': str(error)})
+
+    def _close_restored_workspace(self, path, child):
+        if self._restored_desktops.get(path) is child and not child.window.isVisible():
+            del self._restored_desktops[path]
+            child.close()
+
     def close(self):
         engine, self._engine = self._engine, None
         if engine is None:
             return
+        self.bridge.restoredWorkspaceRequested.disconnect(self._open_restored_workspace)
+        children = list(self._restored_desktops.values())
+        self._restored_desktops.clear()
+        for child in children:
+            child.close()
         self.window = None
         try:
             delete(engine)

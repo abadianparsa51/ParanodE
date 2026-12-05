@@ -24,26 +24,45 @@ def read_document(path):
 def check_artifacts(document, directory):
     version = document.get("release")
     artifacts = document.get("artifacts")
-    if (type(document.get("schema")) is not int or document["schema"] != 1
-            or document.get("architecture") != "amd64" or not isinstance(version, str)
-            or not re.fullmatch(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", version)
-            or not isinstance(artifacts, dict) or not artifacts or len(artifacts) > 1000):
-        raise ValueError("Expected an amd64 PA OS release manifest with a semantic version and artifacts.")
+    if (
+        type(document.get("schema")) is not int
+        or document["schema"] != 1
+        or document.get("architecture") != "amd64"
+        or not isinstance(version, str)
+        or not re.fullmatch(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", version)
+        or not isinstance(artifacts, dict)
+        or not artifacts
+        or len(artifacts) > 1000
+    ):
+        raise ValueError(
+            "Expected an amd64 PA OS release manifest with a semantic version and artifacts."
+        )
     if sum(name.endswith(".iso") for name in artifacts) != 1:
         raise ValueError("A PA OS release must describe exactly one ISO.")
     directory = directory.resolve()
     for name, details in artifacts.items():
         parts = PurePosixPath(name)
-        if (parts.is_absolute() or str(parts) != name or ".." in parts.parts
-                or "\\" in name or PureWindowsPath(name).drive):
+        if (
+            parts.is_absolute()
+            or str(parts) != name
+            or ".." in parts.parts
+            or "\\" in name
+            or PureWindowsPath(name).drive
+        ):
             raise ValueError(f"Invalid release artifact path: {name}.")
         checksum = details.get("sha256") if isinstance(details, dict) else None
-        if (not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", checksum)
-                or type(details.get("bytes")) is not int or details["bytes"] < int(name.endswith(".iso"))):
+        if (
+            not isinstance(checksum, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", checksum)
+            or type(details.get("bytes")) is not int
+            or details["bytes"] < int(name.endswith(".iso"))
+        ):
             raise ValueError(f"Invalid size or checksum for release artifact {name}.")
         path = (directory / name).resolve()
         if not path.is_relative_to(directory) or not path.is_file():
-            raise ValueError(f"Release artifact missing or outside the release directory: {name}.")
+            raise ValueError(
+                f"Release artifact missing or outside the release directory: {name}."
+            )
         digest = hashlib.sha256()
         size = 0
         with path.open("rb") as stream:
@@ -86,12 +105,19 @@ def main():
         if args.command == "trust-key":
             print(scenario_packages.trust(args.public_key, args.keys))
         elif args.command == "sign":
-            signed = sign_release(read_document(args.manifest), args.manifest.parent, args.key)
+            signed = sign_release(
+                read_document(args.manifest), args.manifest.parent, args.key
+            )
             atomic_write(args.output, scenario_packages.canonical(signed) + b"\n")
         else:
-            report = verify_release(read_document(args.signed_manifest),
-                                    args.directory or args.signed_manifest.parent, args.keys)
-            print(f"Verified PA OS {report['release']} ({len(report['artifacts'])} artifacts).")
+            report = verify_release(
+                read_document(args.signed_manifest),
+                args.directory or args.signed_manifest.parent,
+                args.keys,
+            )
+            print(
+                f"Verified PA OS {report['release']} ({len(report['artifacts'])} artifacts)."
+            )
     except (OSError, RuntimeError, ValueError) as error:
         cli.exit(1, f"{error}\n")
 

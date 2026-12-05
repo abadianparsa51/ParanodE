@@ -41,7 +41,7 @@ ColumnLayout {
             enabled: editor.dirty && editor.projectId === bridge.snapshot.id
             onClicked: bridge.saveStudioDocument(editor.section, editor.projectId, editor.revision, document.text)
         }
-        StudioButton { text: "Reload"; onClicked: editor.reload() }
+        StudioButton { objectName: editor.documentObjectName + "Reload"; text: "Reload"; onClicked: editor.reload() }
         Label { color: Design.muted; text: "Revision " + editor.revision }
     }
     ScrollView {

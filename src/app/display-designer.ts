@@ -1,17 +1,27 @@
-import {Component, ElementRef, input, output, signal, viewChild} from '@angular/core';
-import {FormsModule} from '@angular/forms';
-import {CdkDrag, CdkDragEnd} from '@angular/cdk/drag-drop';
-import {Sensor} from './rule-composer';
+import { Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
+import { Sensor } from './rule-composer';
 
 export type DisplayWidget = {
-  id: string; type: 'text' | 'metric' | 'bitmap' | 'rect' | 'line' | 'ellipse' | 'bar'; text: string; source?: string;
-  x: number; y: number; color: string; scale: number;
-  decimals?: number; font?: 'standard' | 'bold' | 'compact'; filled?: boolean;
-  width?: number; height?: number; data?: string;
+  id: string;
+  type: 'text' | 'metric' | 'bitmap' | 'rect' | 'line' | 'ellipse' | 'bar';
+  text: string;
+  source?: string;
+  x: number;
+  y: number;
+  color: string;
+  scale: number;
+  decimals?: number;
+  font?: 'standard' | 'bold' | 'compact';
+  filled?: boolean;
+  width?: number;
+  height?: number;
+  data?: string;
   format?: 'mono' | 'rgb565';
 };
-export type DisplayScreen = {name: string; background: string; widgets: DisplayWidget[]};
-export type DisplayDesign = {active: number; screens: DisplayScreen[]};
+export type DisplayScreen = { name: string; background: string; widgets: DisplayWidget[] };
+export type DisplayDesign = { active: number; screens: DisplayScreen[] };
 
 @Component({
   selector: 'pa-display-designer',
@@ -25,69 +35,124 @@ export class DisplayDesigner {
   readonly liveValues = input<Record<string, number | null>>({});
   readonly liveMatched = input(false);
   readonly live = signal(false);
-  get panelHeight() { return this.panel().startsWith('ssd1306') ? 64 : 160; }
-  get panelName() { return this.panel().startsWith('ssd1306') ? 'Adafruit 326 SSD1306 QT · 128 × 64' : 'Adafruit 358 ST7735R · 128 × 160'; }
+  get panelHeight() {
+    return this.panel().startsWith('ssd1306') ? 64 : 160;
+  }
+  get panelName() {
+    return this.panel().startsWith('ssd1306')
+      ? 'Adafruit 326 SSD1306 QT · 128 × 64'
+      : 'Adafruit 358 ST7735R · 128 × 160';
+  }
   readonly sources = input.required<Sensor[]>();
   readonly designChange = output<DisplayDesign>();
   readonly selected = signal('');
   readonly importError = signal('');
   imageFormat: 'mono' | 'rgb565' = 'rgb565';
   readonly canvas = viewChild<ElementRef<SVGSVGElement>>('canvas');
-  private readonly empty: DisplayDesign = {active: 0, screens: [{name: 'Screen 1', background: '#101820', widgets: []}]};
-  get current() { return this.design() ?? this.empty; }
-  get screen() { return this.current.screens[this.current.active]; }
-  get widget() { return this.screen.widgets.find(widget => widget.id === this.selected()); }
+  private readonly empty: DisplayDesign = {
+    active: 0,
+    screens: [{ name: 'Screen 1', background: '#101820', widgets: [] }],
+  };
+  get current() {
+    return this.design() ?? this.empty;
+  }
+  get screen() {
+    return this.current.screens[this.current.active];
+  }
+  get widget() {
+    return this.screen.widgets.find((widget) => widget.id === this.selected());
+  }
 
   changeScreen(patch: Partial<DisplayScreen>) {
-    this.designChange.emit({...this.current, screens: this.current.screens.map((screen, index) =>
-      index === this.current.active ? {...screen, ...patch} : screen)});
+    this.designChange.emit({
+      ...this.current,
+      screens: this.current.screens.map((screen, index) =>
+        index === this.current.active ? { ...screen, ...patch } : screen,
+      ),
+    });
   }
   activate(index: number) {
     this.selected.set('');
-    this.designChange.emit({...this.current, active: index});
+    this.designChange.emit({ ...this.current, active: index });
   }
   addScreen() {
     if (this.current.screens.length >= 4) return;
-    const screens = [...this.current.screens, {name: 'Screen ' + (this.current.screens.length + 1), background: '#101820', widgets: []}];
+    const screens = [
+      ...this.current.screens,
+      { name: 'Screen ' + (this.current.screens.length + 1), background: '#101820', widgets: [] },
+    ];
     this.selected.set('');
-    this.designChange.emit({active: screens.length - 1, screens});
+    this.designChange.emit({ active: screens.length - 1, screens });
   }
   removeScreen() {
     if (this.current.screens.length <= 1) return;
-    this.designChange.emit({active: 0, screens: this.current.screens.filter((_, i) => i !== this.current.active)});
+    this.designChange.emit({
+      active: 0,
+      screens: this.current.screens.filter((_, i) => i !== this.current.active),
+    });
     this.selected.set('');
   }
   addWidget(type: 'text' | 'metric' | 'rect' | 'line' | 'ellipse' | 'bar', x = 4, y = 4) {
-    if (this.screen.widgets.length >= 12 || (type === 'metric' || type === 'bar') && !this.sources().length) return;
-    const widget: DisplayWidget = {id: crypto.randomUUID(), type, text: type === 'text' ? 'TEXT' : '',
-      x: Math.max(0, Math.min(104, Math.round(x))), y: Math.max(0, Math.min(this.panelHeight - 10, Math.round(y))),
-      color: '#ffffff', scale: 1, ...(['metric','bar'].includes(type) ? {source: this.sources()[0].id} : {}),
-      ...(['rect','line','ellipse','bar'].includes(type) ? {width:24,height:10,filled:false} : {})};
-    this.changeScreen({widgets: [...this.screen.widgets, widget]});
+    if (
+      this.screen.widgets.length >= 12 ||
+      ((type === 'metric' || type === 'bar') && !this.sources().length)
+    )
+      return;
+    const widget: DisplayWidget = {
+      id: crypto.randomUUID(),
+      type,
+      text: type === 'text' ? 'TEXT' : '',
+      x: Math.max(0, Math.min(104, Math.round(x))),
+      y: Math.max(0, Math.min(this.panelHeight - 10, Math.round(y))),
+      color: '#ffffff',
+      scale: 1,
+      ...(['metric', 'bar'].includes(type) ? { source: this.sources()[0].id } : {}),
+      ...(['rect', 'line', 'ellipse', 'bar'].includes(type)
+        ? { width: 24, height: 10, filled: false }
+        : {}),
+    };
+    this.changeScreen({ widgets: [...this.screen.widgets, widget] });
     this.selected.set(widget.id);
   }
   changeWidget(patch: Partial<DisplayWidget>) {
-    this.changeScreen({widgets: this.screen.widgets.map(widget => widget.id === this.selected() ? {...widget, ...patch} : widget)});
+    this.changeScreen({
+      widgets: this.screen.widgets.map((widget) =>
+        widget.id === this.selected() ? { ...widget, ...patch } : widget,
+      ),
+    });
   }
   removeWidget() {
-    this.changeScreen({widgets: this.screen.widgets.filter(widget => widget.id !== this.selected())});
+    this.changeScreen({
+      widgets: this.screen.widgets.filter((widget) => widget.id !== this.selected()),
+    });
     this.selected.set('');
   }
   start(event: DragEvent, type: string) {
     event.dataTransfer?.setData('application/x-paos-display-widget', type);
   }
   over(event: DragEvent) {
-    if (event.dataTransfer?.types.includes('application/x-paos-display-widget')) event.preventDefault();
+    if (event.dataTransfer?.types.includes('application/x-paos-display-widget'))
+      event.preventDefault();
   }
   drop(event: DragEvent) {
     const type = event.dataTransfer?.getData('application/x-paos-display-widget');
-    if (!['text','metric','battery','location','rect','line','ellipse','bar'].includes(type ?? '')) return;
+    if (
+      !['text', 'metric', 'battery', 'location', 'rect', 'line', 'ellipse', 'bar'].includes(
+        type ?? '',
+      )
+    )
+      return;
     event.preventDefault();
     const matrix = this.canvas()?.nativeElement.getScreenCTM();
     if (!matrix) return;
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     if (type === 'battery' || type === 'location') this.addIcon(type, point.x, point.y);
-    else this.addWidget(type as 'text' | 'metric' | 'rect' | 'line' | 'ellipse' | 'bar', point.x, point.y);
+    else
+      this.addWidget(
+        type as 'text' | 'metric' | 'rect' | 'line' | 'ellipse' | 'bar',
+        point.x,
+        point.y,
+      );
   }
   move(event: CdkDragEnd, widget: DisplayWidget) {
     event.source.reset();
@@ -95,51 +160,92 @@ export class DisplayDesigner {
     if (!matrix) return;
     const scale = Math.hypot(matrix.a, matrix.b);
     this.selected.set(widget.id);
-    this.changeWidget({x: Math.max(0, Math.min(127, Math.round(widget.x + event.distance.x / scale))),
-      y: Math.max(0, Math.min(this.panelHeight - widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 7)),
-        Math.round(widget.y + event.distance.y / scale)))});
+    this.changeWidget({
+      x: Math.max(0, Math.min(127, Math.round(widget.x + event.distance.x / scale))),
+      y: Math.max(
+        0,
+        Math.min(
+          this.panelHeight - widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 7)),
+          Math.round(widget.y + event.distance.y / scale),
+        ),
+      ),
+    });
   }
 
-  addBitmap(width: number, height: number, data: string, x = 4, y = 4, format: 'mono' | 'rgb565' = 'mono') {
+  addBitmap(
+    width: number,
+    height: number,
+    data: string,
+    x = 4,
+    y = 4,
+    format: 'mono' | 'rgb565' = 'mono',
+  ) {
     if (this.screen.widgets.length >= 12) return;
-    const widget: DisplayWidget = {id: crypto.randomUUID(), type: 'bitmap', text: '',
-      x: Math.max(0, Math.min(128 - width, Math.round(x))), y: Math.max(0, Math.min(this.panelHeight - height, Math.round(y))),
-      color: '#ffffff', scale: 1, width, height, data, format};
-    this.changeScreen({widgets: [...this.screen.widgets, widget]});
+    const widget: DisplayWidget = {
+      id: crypto.randomUUID(),
+      type: 'bitmap',
+      text: '',
+      x: Math.max(0, Math.min(128 - width, Math.round(x))),
+      y: Math.max(0, Math.min(this.panelHeight - height, Math.round(y))),
+      color: '#ffffff',
+      scale: 1,
+      width,
+      height,
+      data,
+      format,
+    };
+    this.changeScreen({ widgets: [...this.screen.widgets, widget] });
     this.selected.set(widget.id);
   }
   addIcon(icon: 'battery' | 'location', x = 4, y = 4) {
     this.addBitmap(8, 8, icon === 'battery' ? '187e424242427e00' : '3c428181423c1818', x, y);
   }
-  pixels(widget: DisplayWidget): {x: number; y: number; color: string}[] {
+  pixels(widget: DisplayWidget): { x: number; y: number; color: string }[] {
     if (!widget.data || !widget.width || !widget.height) return [];
     const result = [];
     for (let index = 0; index < widget.width * widget.height; index++) {
       if (widget.format === 'rgb565') {
         const pixel = parseInt(widget.data.slice(index * 4, index * 4 + 4), 16);
-        const color = 'rgb(' + Math.round((pixel >> 11) * 255 / 31) + ',' +
-          Math.round(((pixel >> 5) & 63) * 255 / 63) + ',' + Math.round((pixel & 31) * 255 / 31) + ')';
-        result.push({x: index % widget.width, y: Math.floor(index / widget.width), color});
+        const color =
+          'rgb(' +
+          Math.round(((pixel >> 11) * 255) / 31) +
+          ',' +
+          Math.round((((pixel >> 5) & 63) * 255) / 63) +
+          ',' +
+          Math.round(((pixel & 31) * 255) / 31) +
+          ')';
+        result.push({ x: index % widget.width, y: Math.floor(index / widget.width), color });
         continue;
       }
-      const byte = parseInt(widget.data.slice(Math.floor(index / 8) * 2, Math.floor(index / 8) * 2 + 2), 16);
-      if (byte & (0x80 >> index % 8)) result.push({x: index % widget.width, y: Math.floor(index / widget.width), color: widget.color});
+      const byte = parseInt(
+        widget.data.slice(Math.floor(index / 8) * 2, Math.floor(index / 8) * 2 + 2),
+        16,
+      );
+      if (byte & (0x80 >> (index % 8)))
+        result.push({
+          x: index % widget.width,
+          y: Math.floor(index / widget.width),
+          color: widget.color,
+        });
     }
     return result;
   }
-  isDrawing(widget: DisplayWidget) { return ['rect','line','ellipse','bar'].includes(widget.type); }
+  isDrawing(widget: DisplayWidget) {
+    return ['rect', 'line', 'ellipse', 'bar'].includes(widget.type);
+  }
   metricText(widget: DisplayWidget) {
-    if(widget.type !== 'metric')return widget.text;
-    if(!this.live())return widget.text + '{' + widget.source + '}';
-    const value=this.liveMatched() ? this.liveValues()[widget.source!] : null;
+    if (widget.type !== 'metric') return widget.text;
+    if (!this.live()) return widget.text + '{' + widget.source + '}';
+    const value = this.liveMatched() ? this.liveValues()[widget.source!] : null;
     return widget.text + (value == null ? '?' : value.toFixed(widget.decimals ?? 2));
   }
   barWidth(widget: DisplayWidget) {
-    if(!this.live() || !this.liveMatched())return 0;
-    const value=this.liveValues()[widget.source!], source=this.sources().find(s=>s.id===widget.source);
-    if(value == null || !source)return 0;
-    const [low,high]=source.metric.range;
-    return widget.width! * Math.max(0,Math.min(1,(value-low)/(high-low)));
+    if (!this.live() || !this.liveMatched()) return 0;
+    const value = this.liveValues()[widget.source!],
+      source = this.sources().find((s) => s.id === widget.source);
+    if (value == null || !source) return 0;
+    const [low, high] = source.metric.range;
+    return widget.width! * Math.max(0, Math.min(1, (value - low) / (high - low)));
   }
   async importImage(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -147,7 +253,10 @@ export class DisplayDesigner {
     input.value = '';
     if (!file) return;
     this.importError.set('');
-    if (file.size > 2 * 1024 * 1024) { this.importError.set('Choose an image under 2 MiB.'); return; }
+    if (file.size > 2 * 1024 * 1024) {
+      this.importError.set('Choose an image under 2 MiB.');
+      return;
+    }
     let bitmap: ImageBitmap | undefined;
     try {
       bitmap = await createImageBitmap(file);
@@ -167,20 +276,30 @@ export class DisplayDesigner {
         const words = [];
         for (let index = 0; index < width * height; index++) {
           const at = index * 4;
-          const pixel = (rgba[at] >> 3) << 11 | (rgba[at + 1] >> 2) << 5 | rgba[at + 2] >> 3;
+          const pixel = ((rgba[at] >> 3) << 11) | ((rgba[at + 1] >> 2) << 5) | (rgba[at + 2] >> 3);
           words.push(pixel.toString(16).padStart(4, '0'));
         }
         this.addBitmap(width, height, words.join(''), 4, 4, 'rgb565');
         return;
       }
-      const packed = new Uint8Array(Math.ceil(width * height / 8));
+      const packed = new Uint8Array(Math.ceil((width * height) / 8));
       for (let index = 0; index < width * height; index++) {
         const at = index * 4;
-        if (rgba[at + 3] >= 128 && rgba[at] * .2126 + rgba[at + 1] * .7152 + rgba[at + 2] * .0722 >= 128)
-          packed[Math.floor(index / 8)] |= 0x80 >> index % 8;
+        if (
+          rgba[at + 3] >= 128 &&
+          rgba[at] * 0.2126 + rgba[at + 1] * 0.7152 + rgba[at + 2] * 0.0722 >= 128
+        )
+          packed[Math.floor(index / 8)] |= 0x80 >> (index % 8);
       }
-      this.addBitmap(width, height, [...packed].map(value => value.toString(16).padStart(2, '0')).join(''));
-    } catch { this.importError.set('The browser could not decode this image. Choose PNG, JPEG or WebP.'); }
-    finally { bitmap?.close(); }
+      this.addBitmap(
+        width,
+        height,
+        [...packed].map((value) => value.toString(16).padStart(2, '0')).join(''),
+      );
+    } catch {
+      this.importError.set('The browser could not decode this image. Choose PNG, JPEG or WebP.');
+    } finally {
+      bitmap?.close();
+    }
   }
 }

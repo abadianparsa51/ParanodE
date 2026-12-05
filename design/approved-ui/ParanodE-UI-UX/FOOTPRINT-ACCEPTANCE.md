@@ -13,6 +13,7 @@ PASS — Save / Reload: Resistor and LED restored, two package bodies retained. 
 PASS — final browser sweep returned no new JavaScript errors.
 
 Fixed during QA:
+
 - Generate button rebound to physical-footprint generator instead of old jumper-only generator.
 - Lift operation now clears physical placement metadata as well as hole assignments.
 - Square hole-grid spacing restored for consistent geometric rendering.
@@ -21,6 +22,7 @@ Fixed during QA:
 - Screenshots captured using the current tab screenshot API after native capture showed stale/obstructed content.
 
 FAIL / scope limits:
+
 - Universal real-package support is not complete: sensor/servo/breakout variants without specified dimensions and pitch are refused. No guessed physical footprint is generated.
 - Package tolerances, lead forming limits, actual manufacturer variant verification, 3D heights, wire-body collision and arbitrary rotated footprints are not covered. The sample is a simulation using the stated package profiles.
 - Collision/pitch rejection is unit-tested. Every possible pointer drag and package combination has not been tested in browser.

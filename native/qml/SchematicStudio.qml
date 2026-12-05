@@ -84,11 +84,21 @@ Rectangle {
 
     FileDialog {
         id: saveBundle
+        objectName: studio.boardMode ? "pcbExportDestination" : "schematicExportDestination"
         title: studio.boardMode ? "Save KiCad board" : "Save KiCad schematic bundle"
         fileMode: FileDialog.SaveFile
         defaultSuffix: studio.boardMode ? "kicad_pcb" : "zip"
         nameFilters: studio.boardMode ? ["KiCad board (*.kicad_pcb)"] : ["KiCad project bundle (*.zip)"]
         onAccepted: studio.boardMode ? studio.bridge.exportPcb(selectedFile) : studio.bridge.exportSchematic(selectedFile)
+    }
+    FileDialog {
+        id: saveFabrication
+        objectName: "fabricationExportDestination"
+        title: "Save fabrication ZIP"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "zip"
+        nameFilters: ["ZIP archives (*.zip)"]
+        onAccepted: studio.bridge.exportFabrication(selectedFile)
     }
 
     Dialog {
@@ -129,11 +139,13 @@ Rectangle {
                 }
             }
             StudioButton {
+                objectName: studio.boardMode ? "generateKiCadBoard" : "runKiCadErc"
                 text: studio.boardMode ? "Generate board" : "Run schematic ERC"
                 enabled: studio.canRun
                 onClicked: studio.bridge.executeTool(studio.boardMode ? "pcb-export" : "pcb-schematic", {})
             }
             StudioButton {
+                objectName: "runKiCadDrc"
                 text: "Run DRC"
                 visible: studio.boardMode
                 enabled: studio.canRun
@@ -177,6 +189,18 @@ Rectangle {
                     clearRouting.revision = studio.snapshot.revision
                     clearRouting.open()
                 }
+            }
+            StudioButton {
+                objectName: "generateFabricationBundle"
+                text: "Check and generate fabrication files"
+                enabled: studio.canRun
+                onClicked: studio.bridge.executeTool("pcb-fabrication", {})
+            }
+            StudioButton {
+                objectName: "saveFabricationBundle"
+                text: "Save fabrication ZIP"
+                enabled: studio.exportReady && studio.result?.evidence?.scope === "kicad-fabrication-export"
+                onClicked: saveFabrication.open()
             }
         }
         RowLayout {

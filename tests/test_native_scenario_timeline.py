@@ -1,4 +1,5 @@
 """Author and simulate a guarded state machine through the actual Qt Studio and PEE."""
+
 import json
 from pathlib import Path
 import tempfile
@@ -22,7 +23,9 @@ class NativeScenarioTimelineTests(unittest.TestCase):
         project = fixture.project()
         del project["rules"][1]["composer"]["runtime"]["transitions"]
         with storage.database(Path(folder.name)) as db:
-            project_core.ProjectRepository(db).commit("timeline", 0, project_core.from_legacy(project), {}, "Seed")
+            project_core.ProjectRepository(db).commit(
+                "timeline", 0, project_core.from_legacy(project), {}, "Seed"
+            )
         self.bridge = StudioBridge(folder.name)
         self.addCleanup(self.bridge.close)
 
@@ -47,13 +50,20 @@ class NativeScenarioTimelineTests(unittest.TestCase):
         wait(lambda: editor.property("selectedBlock") == "TRANSITION")
         properties = item("scenarioProperties")
         initial = json.loads(properties.property("text"))
-        self.assertEqual(initial, [{"variable": "phase", "from": "idle", "to": "armed"}])
+        self.assertEqual(
+            initial, [{"variable": "phase", "from": "idle", "to": "armed"}]
+        )
         properties.setProperty("text", json.dumps(fixture.transitions()))
         click("saveScenario")
-        wait(lambda: self.bridge.snapshot["revision"] == 2 and not editor.property("unsaved"))
+        wait(
+            lambda: self.bridge.snapshot["revision"] == 2
+            and not editor.property("unsaved")
+        )
         rules = self.bridge.snapshot["model"]["behavior"]["rules"]
         self.assertEqual(rules[1]["uid"], "phase-monitor")
-        self.assertEqual(rules[1]["composer"]["runtime"]["transitions"], fixture.transitions())
+        self.assertEqual(
+            rules[1]["composer"]["runtime"]["transitions"], fixture.transitions()
+        )
         self.assertTrue(item("scenarioNodeTRANSITION").isVisible())
 
         def reveal(name):
@@ -63,10 +73,16 @@ class NativeScenarioTimelineTests(unittest.TestCase):
             view = item("scenarioInspectorScroll").property("contentItem")
             point = target.mapToItem(view, QPointF(0, target.height() / 2))
             y = view.property("contentY") + point.y() - view.height() / 2
-            view.setProperty("contentY", max(0, min(y, view.property("contentHeight") - view.height())))
+            view.setProperty(
+                "contentY",
+                max(0, min(y, view.property("contentHeight") - view.height())),
+            )
             QTest.qWait(30)
             center = target.mapToItem(view, target.boundingRect().center())
-            self.assertTrue(view.boundingRect().contains(center), (name, center, view.size(), view.property("contentY")))
+            self.assertTrue(
+                view.boundingRect().contains(center),
+                (name, center, view.size(), view.property("contentY")),
+            )
 
         reveal("scenarioTimelineToggle")
         click("scenarioTimelineToggle")
@@ -74,7 +90,9 @@ class NativeScenarioTimelineTests(unittest.TestCase):
         reveal("scenarioQueueEvent")
         item("scenarioInputTime").setProperty("value", 150)
         click("scenarioQueueEvent")
-        self.assertEqual(editor.property("timeline").toVariant(), [{"at": 150, "event": "2/advance"}])
+        self.assertEqual(
+            editor.property("timeline").toVariant(), [{"at": 150, "event": "2/advance"}]
+        )
         reveal("scenarioRunSimulation")
         click("scenarioRunSimulation")
         wait(lambda: "simulation" in self.bridge.results)

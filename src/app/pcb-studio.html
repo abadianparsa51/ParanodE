@@ -1,8 +1,73 @@
-<section aria-label="PCB Studio"><h2>PCB Studio</h2><p>Assign installed footprints and pad numbers explicitly. Exported connectivity has no routed tracks.</p>
-@if(error()){<p role="alert">{{error()}}</p>}
-<div class="dimensions"><label>Board width mm<input type="number" [(ngModel)]="layout.width_mm" [disabled]="busy() || outdated()"></label><label>Board height mm<input type="number" [(ngModel)]="layout.height_mm" [disabled]="busy() || outdated()"></label></div>
-@for(item of layout.placements;track item.component){<fieldset [disabled]="busy() || outdated()"><legend>{{item.component}}</legend><label>Footprint for {{item.component}}<input [(ngModel)]="item.footprint" placeholder="Library:Footprint"></label><div class="dimensions"><label>X mm for {{item.component}}<input type="number" [(ngModel)]="item.x_mm"></label><label>Y mm for {{item.component}}<input type="number" [(ngModel)]="item.y_mm"></label><label>Rotation for {{item.component}}<input type="number" [(ngModel)]="item.rotation_deg"></label></div>@for(pin of pins(item);track pin){<label>Pad for {{item.component}}:{{pin}}<input [(ngModel)]="item.pads[pin]"></label>}</fieldset>}
-@empty{<p>Add engineering components in Circuit Studio before assigning footprints.</p>}
-<div class="actions"><button (click)="save()" [disabled]="busy() || outdated() || !layout.placements.length">Save PCB mapping</button><button (click)="run(false)" [disabled]="busy() || outdated() || pending">Generate KiCad board</button><button (click)="run(true)" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button><button (click)="load()" [disabled]="busy()">Reload PCB mapping</button></div>
-@if(result();as result){<section aria-label="PCB engineering result"><h3>PCB result · revision {{result.revision}}</h3><p>{{stale ? 'Stale engineering result' : 'Current engineering inputs'}} · Unrouted · Manufacturing not verified</p><p>SHA256 <code>{{result.evidence.artifact.sha256}}</code></p><button (click)="download()">Download KiCad board</button>@if(result.evidence.drc;as drc){<h3>DRC: {{drc.state}}</h3>@for(issue of issues;track $index){<p>{{issue.severity}} · {{issue.type}} · {{issue.description}}</p>}@empty{<p>No violations in the executed checks.</p>}}</section>}
+<section aria-label="PCB Studio">
+  <h2>PCB Studio</h2>
+  <p>
+    Assign installed footprints and pad numbers explicitly. Exported connectivity has no routed
+    tracks.
+  </p>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <div class="dimensions">
+    <label
+      >Board width mm<input
+        type="number"
+        [(ngModel)]="layout.width_mm"
+        [disabled]="busy() || outdated()" /></label
+    ><label
+      >Board height mm<input
+        type="number"
+        [(ngModel)]="layout.height_mm"
+        [disabled]="busy() || outdated()"
+    /></label>
+  </div>
+  @for (item of layout.placements; track item.component) {
+    <fieldset [disabled]="busy() || outdated()">
+      <legend>{{ item.component }}</legend>
+      <label
+        >Footprint for {{ item.component
+        }}<input [(ngModel)]="item.footprint" placeholder="Library:Footprint"
+      /></label>
+      <div class="dimensions">
+        <label>X mm for {{ item.component }}<input type="number" [(ngModel)]="item.x_mm" /></label
+        ><label>Y mm for {{ item.component }}<input type="number" [(ngModel)]="item.y_mm" /></label
+        ><label
+          >Rotation for {{ item.component }}<input type="number" [(ngModel)]="item.rotation_deg"
+        /></label>
+      </div>
+      @for (pin of pins(item); track pin) {
+        <label>Pad for {{ item.component }}:{{ pin }}<input [(ngModel)]="item.pads[pin]" /></label>
+      }
+    </fieldset>
+  } @empty {
+    <p>Add engineering components in Circuit Studio before assigning footprints.</p>
+  }
+  <div class="actions">
+    <button (click)="save()" [disabled]="busy() || outdated() || !layout.placements.length">
+      Save PCB mapping</button
+    ><button (click)="run(false)" [disabled]="busy() || outdated() || pending">
+      Generate KiCad board</button
+    ><button (click)="run(true)" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button
+    ><button (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
+  </div>
+  @if (result(); as result) {
+    <section aria-label="PCB engineering result">
+      <h3>PCB result · revision {{ result.revision }}</h3>
+      <p>
+        {{ stale ? 'Stale engineering result' : 'Current engineering inputs' }} · Unrouted ·
+        Manufacturing not verified
+      </p>
+      <p>
+        SHA256 <code>{{ result.evidence.artifact.sha256 }}</code>
+      </p>
+      <button (click)="download()">Download KiCad board</button>
+      @if (result.evidence.drc; as drc) {
+        <h3>DRC: {{ drc.state }}</h3>
+        @for (issue of issues; track $index) {
+          <p>{{ issue.severity }} · {{ issue.type }} · {{ issue.description }}</p>
+        } @empty {
+          <p>No violations in the executed checks.</p>
+        }
+      }
+    </section>
+  }
 </section>

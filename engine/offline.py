@@ -16,7 +16,6 @@ from pathlib import Path
 
 from .project import BOARDS, PLATFORM, new_project, write_firmware
 
-
 MANIFEST = "paos-offline-lock.json"
 COMMON = ("framework-arduinoespressif32", "tool-esptoolpy", "tool-scons")
 TOOLCHAINS = {
@@ -40,29 +39,39 @@ def build_environment(source=None):
     if env.get("PAOS_OFFLINE") == "1":
         root = cache_root(env)
         # PlatformIO 6.1 checks every run at zero. Keep the offline cache beyond its check window.
-        env.update(PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL="365000",
-                   PLATFORMIO_SETTING_CHECK_PRUNE_SYSTEM_THRESHOLD="0",
-                   PLATFORMIO_CORE_DIR=str(root), PLATFORMIO_PLATFORMS_DIR=str(root / "platforms"),
-                   PLATFORMIO_PACKAGES_DIR=str(root / "packages"))
+        env.update(
+            PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL="365000",
+            PLATFORMIO_SETTING_CHECK_PRUNE_SYSTEM_THRESHOLD="0",
+            PLATFORMIO_CORE_DIR=str(root),
+            PLATFORMIO_PLATFORMS_DIR=str(root / "platforms"),
+            PLATFORMIO_PACKAGES_DIR=str(root / "packages"),
+        )
     return env
 
 
 def cache_root(env):
     path = env.get("PLATFORMIO_CORE_DIR")
     if not path:
-        raise RuntimeError("PA OS offline builds require PLATFORMIO_CORE_DIR to point to a seeded cache.")
+        raise RuntimeError(
+            "PA OS offline builds require PLATFORMIO_CORE_DIR to point to a seeded cache."
+        )
     return Path(path).resolve()
 
 
 def metadata_version(directory, name, required_file):
     try:
         metadata = json.loads((directory / ".piopm").read_text(encoding="utf-8"))
-        if (metadata["name"] == name and isinstance(metadata["version"], str)
-                and (directory / required_file).is_file()):
+        if (
+            metadata["name"] == name
+            and isinstance(metadata["version"], str)
+            and (directory / required_file).is_file()
+        ):
             return metadata["version"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    raise RuntimeError(f"Offline toolchain is missing or incomplete: {name} ({directory}).")
+    raise RuntimeError(
+        f"Offline toolchain is missing or incomplete: {name} ({directory})."
+    )
 
 
 def package_version(root, name):
@@ -76,18 +85,26 @@ def platform_version(root):
     name, expected = PLATFORM.split("@", 1)
     found = metadata_version(root / "platforms" / name, name, "platform.py")
     if found != expected:
-        raise RuntimeError(f"Offline platform {name} requires {expected}; cache contains {found}.")
+        raise RuntimeError(
+            f"Offline platform {name} requires {expected}; cache contains {found}."
+        )
     return found
 
 
 def create_manifest(root):
     if set(BOARDS) != set(TOOLCHAINS):
-        raise RuntimeError("Add offline toolchain requirements for every bundled board profile.")
+        raise RuntimeError(
+            "Add offline toolchain requirements for every bundled board profile."
+        )
     platform_version(root)
-    return {"schema": 1, "platform": PLATFORM, "platformio": importlib.metadata.version("platformio"),
-            "host": {"os": platform.system(), "machine": platform.machine()},
-            "boards": {key: board["pio"] for key, board in BOARDS.items()},
-            "packages": {name: package_version(root, name) for name in PACKAGE_FILES}}
+    return {
+        "schema": 1,
+        "platform": PLATFORM,
+        "platformio": importlib.metadata.version("platformio"),
+        "host": {"os": platform.system(), "machine": platform.machine()},
+        "boards": {key: board["pio"] for key, board in BOARDS.items()},
+        "packages": {name: package_version(root, name) for name in PACKAGE_FILES},
+    }
 
 
 def preflight(folder, env):
@@ -99,26 +116,54 @@ def preflight(folder, env):
         if not isinstance(manifest, dict) or manifest["schema"] != 1:
             raise ValueError("unsupported manifest")
         if manifest["host"] != {"os": platform.system(), "machine": platform.machine()}:
-            raise RuntimeError("The offline toolchain was prepared for a different host platform.")
-        if manifest["platformio"] != importlib.metadata.version("platformio") or manifest["platform"] != PLATFORM:
-            raise RuntimeError("The offline toolchain was prepared for a different PlatformIO release.")
+            raise RuntimeError(
+                "The offline toolchain was prepared for a different host platform."
+            )
+        if (
+            manifest["platformio"] != importlib.metadata.version("platformio")
+            or manifest["platform"] != PLATFORM
+        ):
+            raise RuntimeError(
+                "The offline toolchain was prepared for a different PlatformIO release."
+            )
         config = configparser.ConfigParser(interpolation=None)
         config.read(Path(folder) / "platformio.ini", encoding="utf-8")
         target = config["env:paos"]["board"]
-        board_id = next((key for key, board in BOARDS.items() if board["pio"] == target), None)
+        board_id = next(
+            (key for key, board in BOARDS.items() if board["pio"] == target), None
+        )
         if board_id is None or manifest["boards"].get(board_id) != target:
-            raise RuntimeError(f"Offline firmware build has no bundled board definition for {target}.")
+            raise RuntimeError(
+                f"Offline firmware build has no bundled board definition for {target}."
+            )
         if config["env:paos"]["platform"] != PLATFORM:
-            raise RuntimeError(f"Offline firmware build requires the bundled {PLATFORM} platform.")
+            raise RuntimeError(
+                f"Offline firmware build requires the bundled {PLATFORM} platform."
+            )
         platform_version(root)
         platform_name = PLATFORM.split("@", 1)[0]
-        if not (root / "platforms" / platform_name / "boards" / f"{target}.json").is_file():
-            raise RuntimeError(f"Offline toolchain is missing PlatformIO board definition {target}.")
+        if not (
+            root / "platforms" / platform_name / "boards" / f"{target}.json"
+        ).is_file():
+            raise RuntimeError(
+                f"Offline toolchain is missing PlatformIO board definition {target}."
+            )
         for name in (*COMMON, *TOOLCHAINS[board_id]):
             if package_version(root, name) != manifest["packages"].get(name):
-                raise RuntimeError(f"Offline toolchain version mismatch for {name}. Restore the PA OS toolchain seed.")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, configparser.Error) as error:
-        raise RuntimeError(f"Offline toolchain metadata or project configuration is unavailable: {error}.") from error
+                raise RuntimeError(
+                    f"Offline toolchain version mismatch for {name}. Restore the PA OS toolchain seed."
+                )
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        configparser.Error,
+    ) as error:
+        raise RuntimeError(
+            f"Offline toolchain metadata or project configuration is unavailable: {error}."
+        ) from error
 
 
 def check_network_isolated():
@@ -126,7 +171,9 @@ def check_network_isolated():
         raise RuntimeError("Network-isolated offline verification requires Linux.")
     external = [name for _, name in socket.if_nameindex() if name != "lo"]
     if external:
-        raise RuntimeError(f"Offline verification requires a network namespace with only loopback. Found: {', '.join(external)}.")
+        raise RuntimeError(
+            f"Offline verification requires a network namespace with only loopback. Found: {', '.join(external)}."
+        )
 
 
 def compile_targets(env):
@@ -147,17 +194,27 @@ def compile_targets(env):
             preflight(target, env)
             print(f"PA OS firmware target: {fixture}", flush=True)
             start = perf_counter()
-            subprocess.run([sys.executable, "-m", "platformio", "run"], cwd=target, env=env, check=True)
+            subprocess.run(
+                [sys.executable, "-m", "platformio", "run"],
+                cwd=target,
+                env=env,
+                check=True,
+            )
             seconds = perf_counter() - start
             image = (target / ".pio" / "build" / "paos" / "firmware.bin").read_bytes()
-            results[fixture] = {"bytes": len(image), "sha256": hashlib.sha256(image).hexdigest(),
-                                 "seconds": round(seconds, 3)}
+            results[fixture] = {
+                "bytes": len(image),
+                "sha256": hashlib.sha256(image).hexdigest(),
+                "seconds": round(seconds, 3),
+            }
     return results
 
 
 def write_json(path, contents):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, delete=False
+    ) as stream:
         temporary = Path(stream.name)
         try:
             json.dump(contents, stream, indent=2, sort_keys=True)
@@ -183,7 +240,10 @@ def main():
         env = build_environment(source)
         if args.action == "verify":
             check_network_isolated()
-            document = {"network": "Linux namespace with loopback only", "firmware": compile_targets(env)}
+            document = {
+                "network": "Linux namespace with loopback only",
+                "firmware": compile_targets(env),
+            }
         else:
             if args.action == "seed":
                 compile_targets(env)

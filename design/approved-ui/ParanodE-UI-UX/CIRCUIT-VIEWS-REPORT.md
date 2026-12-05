@@ -13,6 +13,7 @@ PASS: Existing graph and hardware-model suites also pass. All edited scripts pas
 PASS: Views use the existing Workspace window styling, dragging, CSS resizing, minimize/maximize/close, taskbar and left docking. View layouts are saved with the project. Engineering endpoint buttons focus their exact pins/holes in the editable wiring canvas. Manual topology changes are never silently accepted into the source reference; explicit acceptance asks for confirmation.
 
 Limits / not fully accepted:
+
 - Generated layouts use breakout-terminal jumpers and isolated breadboard net groups; package-specific lead pitch, body collision avoidance, wire-length minimization and manufacturing assembly constraints are not solved. These are simulation layouts, not verified physical wiring diagrams.
 - Capacity and corrupt/shorted-source failures are implemented/tested; exhaustive physical impossibility detection is not claimed.
 - Engineering has editable net groups/direct terminal wiring; detailed component dragging remains in the shared wiring/Breadboard canvas reached from endpoint highlights.

@@ -29,6 +29,10 @@ class StudioBridge(QObject):
     firmwareExportFinished = Signal(str)
     firmwareScaffoldFinished = Signal('QVariantMap', 'QVariantMap')
     packagesChanged = Signal()
+    workspaceRecoveryFinished = Signal('QVariantMap', 'QVariantMap')
+    restoredWorkspaceRequested = Signal(str)
+    projectHistoryFinished = Signal('QVariantMap', 'QVariantMap')
+    projectRestoreFinished = Signal('QVariantMap', 'QVariantMap')
     scenarioSaved = Signal(str, int)
     studioDocumentSaved = Signal(str, str, str)
     scenarioFinished = Signal()
@@ -132,6 +136,42 @@ class StudioBridge(QObject):
     @Property('QVariantMap', notify=packagesChanged)
     def packages(self):
         return self._packages
+
+    @Slot(str, str)
+    def workspaceRecovery(self, action, archive):
+        if action not in ('workspaceBackups', 'createWorkspaceBackup', 'restoreWorkspaceBackup', 'openWorkspaceCopy'):
+            return
+        params = {'name': archive} if action in ('restoreWorkspaceBackup', 'openWorkspaceCopy') else {}
+
+        def finished(result):
+            self.workspaceRecoveryFinished.emit(result, {})
+            if 'opened' in result:
+                self.restoredWorkspaceRequested.emit(result['opened'])
+
+        self._request(action, params, finished,
+                      lambda error: self.workspaceRecoveryFinished.emit({}, error),
+                      scoped=False)
+
+    @Slot(str, int, bool)
+    def readProjectHistory(self, project_id, revision, detail):
+        def failed(error):
+            self.projectHistoryFinished.emit({}, error)
+
+        if self._check_revision(project_id, self._snapshot.get('revision'), failed):
+            method = 'projectRevision' if detail else 'projectRevisions'
+            params = {'project_id': project_id}
+            if detail:
+                params['revision'] = revision
+            else:
+                params['before'] = revision or None
+            self._request(method, params, lambda result: self.projectHistoryFinished.emit(result, {}), failed)
+
+    @Slot(str, int, int)
+    def restoreProjectRevision(self, project_id, current_revision, archived_revision):
+        self.command('RestoreRevision', {'revision': archived_revision},
+                     project_id=project_id, revision=current_revision,
+                     saved=lambda snapshot: self.projectRestoreFinished.emit(snapshot, {}),
+                     failed=lambda error: self.projectRestoreFinished.emit({}, error))
 
     def _catalog(self, value):
         self._packages = value
@@ -675,22 +715,59 @@ class StudioBridge(QObject):
 
     @Slot(QUrl)
     def exportSchematic(self, url):
+        self._export_kicad_bundle(url, fabrication=False)
+
+    @Slot(QUrl)
+    def exportFabrication(self, url):
+        self._export_kicad_bundle(url, fabrication=True)
+
+    def _export_kicad_bundle(self, url, *, fabrication):
+        kind = 'fabrication' if fabrication else 'schematic'
         result = self._results.get('pcb')
         try:
             if not result or result['stale'] or self._is_stale(result) or not url.isLocalFile():
-                raise ValueError('Choose a local file and a current schematic result.')
-            artifacts = result['evidence'].get('schematic_artifacts', [])
-            expected = {'project.kicad_sch', 'project.kicad_pro', 'primitives.kicad_sym',
-                        'sym-lib-table', 'fp-lib-table', 'netlist.xml'}
-            if len(artifacts) != len(expected) or {item['name'] for item in artifacts} != expected:
-                raise ValueError('The current result does not contain a complete schematic bundle.')
+                raise ValueError(f'Choose a local file and a current {kind} result.')
+            evidence = result['evidence']
+            artifacts = evidence.get(kind + '_artifacts', [])
+            names = {item['name'] for item in artifacts}
+            if fabrication:
+                complete = (evidence.get('scope') == 'kicad-fabrication-export'
+                            and all(evidence.get(check, {}).get('state') == 'passed' for check in ('erc', 'drc'))
+                            and sum(name.endswith('.gbr') for name in names) == 9
+                            and any(name.endswith('.drl') for name in names)
+                            and {'placement.csv', 'bom.csv'} <= names)
+            else:
+                complete = names == {'project.kicad_sch', 'project.kicad_pro', 'primitives.kicad_sym',
+                                     'sym-lib-table', 'fp-lib-table', 'netlist.xml'}
+            if not complete or len(artifacts) != len(names) or any(
+                not name or '/' in name or '\\' in name or name in ('.', '..', 'paranode-fabrication.json')
+                for name in names
+            ):
+                raise ValueError(f'The current result does not contain a complete {kind} bundle.')
             buffer = BytesIO()
             with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
                 for item in artifacts:
                     content = base64.b64decode(item['content'], validate=True)
                     if len(content) != item['bytes'] or sha256(content).hexdigest() != item['sha256']:
-                        raise ValueError('Schematic artifact integrity check failed.')
+                        raise ValueError(f'{kind.title()} artifact integrity check failed.')
                     archive.writestr(item['name'], content)
+                if fabrication:
+                    manifest = {
+                        'schema': 1,
+                        'project_id': result['project_id'],
+                        'project_revision': result['revision'],
+                        'semantic_hash': result['semantic_hash'],
+                        'mapping_sha256': evidence['mapping_sha256'],
+                        'tool': evidence['tool'],
+                        'erc': {key: evidence['erc'][key] for key in
+                                ('state', 'report_sha256', 'schematic_sha256')},
+                        'drc': {key: evidence['drc'][key] for key in
+                                ('state', 'report_sha256', 'board_sha256')},
+                        'physical_verified': evidence['physical_verified'],
+                        'manufacturing_ready': evidence['manufacturing_ready'],
+                        'files': [{key: item[key] for key in ('name', 'bytes', 'sha256')} for item in artifacts],
+                    }
+                    archive.writestr('paranode-fabrication.json', json.dumps(manifest, indent=2) + '\n')
             content = buffer.getvalue()
             output = QSaveFile(url.toLocalFile())
             if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
@@ -698,9 +775,9 @@ class StudioBridge(QObject):
             if output.write(content) != len(content) or not output.commit():
                 raise OSError(output.errorString())
             self._clear_error()
-            self._message_text(f'Saved schematic from revision {result["revision"]}.')
+            self._message_text(f'Saved {kind} from revision {result["revision"]}.')
         except (ValueError, OSError, KeyError, TypeError) as error:
-            self._report({'code': 'schematic_export_failed', 'message': str(error)})
+            self._report({'code': kind + '_export_failed', 'message': str(error)})
 
     @Slot(QUrl, str, bool)
     def exportDigitalArtifact(self, url, field, view_waveform):

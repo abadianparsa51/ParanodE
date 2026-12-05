@@ -1,38 +1,124 @@
 <div class="page-head">
-  <div><h1>Expert IDE</h1><p>Inspect generated firmware and maintain project extensions.</p></div>
+  <div>
+    <h1>Expert IDE</h1>
+    <p>Inspect generated firmware and maintain project extensions.</p>
+  </div>
   <div class="heading-actions ide-heading-actions">
-    <button type="button" class="button neutral" (click)="refreshGenerated()" [disabled]="loading()">Refresh source</button>
-    @if(sourceMode()==='no-code'){
-    <button type="button" class="button primary" (click)="compile.emit()" [disabled]="!compileAvailable()">Compile generated</button>
-    <button type="button" class="button neutral" (click)="clean.emit()" [disabled]="!compileAvailable()">Clean generated build</button>
+    <button
+      type="button"
+      class="button neutral"
+      (click)="refreshGenerated()"
+      [disabled]="loading()"
+    >
+      Refresh source
+    </button>
+    @if (sourceMode() === 'no-code') {
+      <button
+        type="button"
+        class="button primary"
+        (click)="compile.emit()"
+        [disabled]="!compileAvailable()"
+      >
+        Compile generated
+      </button>
+      <button
+        type="button"
+        class="button neutral"
+        (click)="clean.emit()"
+        [disabled]="!compileAvailable()"
+      >
+        Clean generated build
+      </button>
     }
   </div>
 </div>
 
 <div class="heading-actions ide-mode-controls">
-  <label>Source mode<select aria-label="Source mode" [ngModel]="sourceMode()" (ngModelChange)="setSourceMode($event)">
-    <option value="no-code">No-Code</option><option value="hybrid">Hybrid</option><option value="expert">Expert</option>
-  </select></label>
-  @if(sourceMode()!=='no-code'){
-    <button class="button neutral" (click)="addScaffold()" [disabled]="!project().id || saving() || !!conflict()">Add mode scaffold</button>
-    <button class="button primary" (click)="runSource('compile')" [disabled]="!compileAvailable() || saving() || !!conflict() || !draft()?.revision">Compile saved source</button>
-    <button class="button neutral" (click)="runSource('clean')" [disabled]="!compileAvailable() || saving() || !!conflict() || !draft()?.revision">Clean source build</button>
-    <label><input type="checkbox" [(ngModel)]="sourceConfirmed">Reviewed this saved source; the circuit can restart.</label>
-    <button class="button neutral" (click)="runSource('flash')" [disabled]="!compileAvailable() || !port() || !sourceConfirmed || saving() || !!conflict()">Flash saved source</button>
-    <button class="button neutral" (click)="runSource('reset')" [disabled]="!compileAvailable() || !port() || !deviceId() || !sourceConfirmed || saving() || !!conflict()">Reset source runtime</button>
-    <p>Hybrid retains scenarios and adds hooks. Expert uses user/main.cpp with paosBegin()/paosPoll(); scenarios are disabled. Each build records its own source identity. Flash verifies that identity and runtime revisions.</p>
+  <label
+    >Source mode<select
+      aria-label="Source mode"
+      [ngModel]="sourceMode()"
+      (ngModelChange)="setSourceMode($event)"
+    >
+      <option value="no-code">No-Code</option>
+      <option value="hybrid">Hybrid</option>
+      <option value="expert">Expert</option>
+    </select></label
+  >
+  @if (sourceMode() !== 'no-code') {
+    <button
+      class="button neutral"
+      (click)="addScaffold()"
+      [disabled]="!project().id || saving() || !!conflict()"
+    >
+      Add mode scaffold
+    </button>
+    <button
+      class="button primary"
+      (click)="runSource('compile')"
+      [disabled]="!compileAvailable() || saving() || !!conflict() || !draft()?.revision"
+    >
+      Compile saved source
+    </button>
+    <button
+      class="button neutral"
+      (click)="runSource('clean')"
+      [disabled]="!compileAvailable() || saving() || !!conflict() || !draft()?.revision"
+    >
+      Clean source build
+    </button>
+    <label
+      ><input type="checkbox" [(ngModel)]="sourceConfirmed" />Reviewed this saved source; the
+      circuit can restart.</label
+    >
+    <button
+      class="button neutral"
+      (click)="runSource('flash')"
+      [disabled]="!compileAvailable() || !port() || !sourceConfirmed || saving() || !!conflict()"
+    >
+      Flash saved source
+    </button>
+    <button
+      class="button neutral"
+      (click)="runSource('reset')"
+      [disabled]="
+        !compileAvailable() ||
+        !port() ||
+        !deviceId() ||
+        !sourceConfirmed ||
+        saving() ||
+        !!conflict()
+      "
+    >
+      Reset source runtime
+    </button>
+    <p>
+      Hybrid retains scenarios and adds hooks. Expert uses user/main.cpp with
+      paosBegin()/paosPoll(); scenarios are disabled. Each build records its own source identity.
+      Flash verifies that identity and runtime revisions.
+    </p>
   }
 </div>
 
-@if (generatedError()) { <p class="message error" role="alert">{{ generatedError() }}</p> }
-@if (draftError()) { <p class="message error" role="alert">{{ draftError() }}</p> }
-@if (notice()) { <p class="message success" role="status">{{ notice() }}</p> }
+@if (generatedError()) {
+  <p class="message error" role="alert">{{ generatedError() }}</p>
+}
+@if (draftError()) {
+  <p class="message error" role="alert">{{ draftError() }}</p>
+}
+@if (notice()) {
+  <p class="message success" role="status">{{ notice() }}</p>
+}
 @if (conflict(); as latest) {
   <section class="panel ide-conflict" aria-label="Extension conflict">
     <p>Revision {{ latest.revision }} was saved elsewhere. Your local draft is still open.</p>
     <div class="heading-actions">
-      <button type="button" class="button neutral" (click)="resolveConflict(false)">Discard local draft and open saved revision</button>
-      <button type="button" class="button primary" (click)="resolveConflict(true)">Save local draft as a new revision</button>
+      <button type="button" class="button neutral" (click)="resolveConflict(false)">
+        Discard local draft and open saved revision
+      </button>
+      <button type="button" class="button primary" (click)="resolveConflict(true)">
+        Save local draft as a new revision
+      </button>
     </div>
   </section>
 }
@@ -44,31 +130,64 @@
     @if (generated(); as source) {
       <div class="ide-file-list">
         @for (file of source.files; track file.path) {
-          <button type="button" (click)="openFile(file.path)" [attr.aria-current]="current() === file.path ? 'true' : null">{{ file.path }}</button>
+          <button
+            type="button"
+            (click)="openFile(file.path)"
+            [attr.aria-current]="current() === file.path ? 'true' : null"
+          >
+            {{ file.path }}
+          </button>
         }
       </div>
-      <button type="button" class="button neutral ide-file-action" (click)="exportSourceBuild()">Export generated ZIP</button>
-    } @else if (loading()) { <p class="ide-note">Loading generated source…</p> }
-    @if(generated()?.source_identity){<p class="ide-note mono">Source {{generated()?.source_mode}} · {{generated()?.source_identity}}</p>}
+      <button type="button" class="button neutral ide-file-action" (click)="exportSourceBuild()">
+        Export generated ZIP
+      </button>
+    } @else if (loading()) {
+      <p class="ide-note">Loading generated source…</p>
+    }
+    @if (generated()?.source_identity) {
+      <p class="ide-note mono">
+        Source {{ generated()?.source_mode }} · {{ generated()?.source_identity }}
+      </p>
+    }
     <h3>Project extensions</h3>
     @if (draft(); as saved) {
       <p class="ide-note" role="status">
-        @if (saving()) { Saving extensions… }
-        @else if (dirty()) { Unsaved extensions }
-        @else { Saved revision {{ saved.revision }} }
+        @if (saving()) {
+          Saving extensions…
+        } @else if (dirty()) {
+          Unsaved extensions
+        } @else {
+          Saved revision {{ saved.revision }}
+        }
       </p>
       <div class="ide-file-list">
         @for (file of files(); track file.path) {
-          <button type="button" (click)="openFile(file.path)" [attr.aria-current]="current() === file.path ? 'true' : null">{{ file.path }}</button>
+          <button
+            type="button"
+            (click)="openFile(file.path)"
+            [attr.aria-current]="current() === file.path ? 'true' : null"
+          >
+            {{ file.path }}
+          </button>
         }
       </div>
-      <button type="button" class="button neutral ide-file-action" (click)="startFileAction('new')">New extension file</button>
+      <button type="button" class="button neutral ide-file-action" (click)="startFileAction('new')">
+        New extension file
+      </button>
       @if (saved.files.length) {
-        <a class="button neutral ide-file-action" [href]="extensionExport" download="pa-os-extensions.zip">Export saved extensions</a>
+        <a
+          class="button neutral ide-file-action"
+          [href]="extensionExport"
+          download="pa-os-extensions.zip"
+          >Export saved extensions</a
+        >
       }
     } @else if (!project().id) {
       <p class="ide-note">Save the project to open its extension workspace.</p>
-      <button type="button" class="button neutral ide-file-action" (click)="saveProject.emit()">Save project</button>
+      <button type="button" class="button neutral ide-file-action" (click)="saveProject.emit()">
+        Save project
+      </button>
     }
   </section>
 
@@ -76,22 +195,41 @@
     <div class="ide-tabs" aria-label="Open files">
       @for (path of tabs(); track path) {
         <div class="ide-tab" [class.selected]="current() === path">
-          <button type="button" (click)="openFile(path)" [attr.aria-pressed]="current() === path">{{ path.split('/').at(-1) }}</button>
-          <button type="button" (click)="closeFile(path)" [attr.aria-label]="'Close ' + path">×</button>
+          <button type="button" (click)="openFile(path)" [attr.aria-pressed]="current() === path">
+            {{ path.split('/').at(-1) }}
+          </button>
+          <button type="button" (click)="closeFile(path)" [attr.aria-label]="'Close ' + path">
+            ×
+          </button>
         </div>
       }
     </div>
     <div class="ide-toolbar">
-      @if (current()) { <span class="mono">{{ current() }}</span> }
-      @if (current()) { <button type="button" class="button neutral" (click)="findText()">Search</button> }
+      @if (current()) {
+        <span class="mono">{{ current() }}</span>
+      }
+      @if (current()) {
+        <button type="button" class="button neutral" (click)="findText()">Search</button>
+      }
       @if (writable) {
         <button type="button" class="button neutral" (click)="undoEdit()">Undo</button>
         <button type="button" class="button neutral" (click)="redoEdit()">Redo</button>
-        <button type="button" class="button neutral" (click)="startFileAction('rename')">Rename</button>
-        <button type="button" class="button neutral" (click)="startFileAction('delete')">Delete</button>
+        <button type="button" class="button neutral" (click)="startFileAction('rename')">
+          Rename
+        </button>
+        <button type="button" class="button neutral" (click)="startFileAction('delete')">
+          Delete
+        </button>
       }
       @if (dirty()) {
-        <button type="button" class="button neutral" (click)="saveDraft()" [disabled]="saving() || !!conflict()">Save extensions</button>
+        <button
+          type="button"
+          class="button neutral"
+          (click)="saveDraft()"
+          [disabled]="saving() || !!conflict()"
+        >
+          Save extensions
+        </button>
       }
     </div>
     @if (fileAction(); as action) {
@@ -99,9 +237,24 @@
         @if (action === 'delete') {
           <span>Delete {{ displayName }} from the current draft?</span>
         } @else {
-          <label>File name <input name="filename" [(ngModel)]="filename" autocomplete="off" placeholder="extension.cpp"></label>
+          <label
+            >File name
+            <input
+              name="filename"
+              [(ngModel)]="filename"
+              autocomplete="off"
+              placeholder="extension.cpp"
+          /></label>
         }
-        <button type="submit" class="button primary">{{ action === 'new' ? 'Create file' : action === 'rename' ? 'Rename file' : 'Confirm delete' }}</button>
+        <button type="submit" class="button primary">
+          {{
+            action === 'new'
+              ? 'Create file'
+              : action === 'rename'
+                ? 'Rename file'
+                : 'Confirm delete'
+          }}
+        </button>
         <button type="button" class="button neutral" (click)="fileAction.set(null)">Cancel</button>
       </form>
     }
@@ -116,23 +269,43 @@
       <ul class="ide-history">
         @for (item of saved.history; track item.revision) {
           <li>
-            <span>Revision {{ item.revision }} · {{ item.saved_ms | date:'medium' }}</span>
+            <span>Revision {{ item.revision }} · {{ item.saved_ms | date: 'medium' }}</span>
             @if (item.revision !== saved.revision) {
-              <button type="button" class="button neutral" [attr.aria-label]="'Compare revision ' + item.revision"
-                (click)="inspectRevision(item.revision)" [disabled]="dirty() || saving()">Compare</button>
+              <button
+                type="button"
+                class="button neutral"
+                [attr.aria-label]="'Compare revision ' + item.revision"
+                (click)="inspectRevision(item.revision)"
+                [disabled]="dirty() || saving()"
+              >
+                Compare
+              </button>
             }
           </li>
         }
       </ul>
       @if (diff(); as comparison) {
         <div class="ide-diff">
-          <p>Revision {{ comparison.base_revision }} and current revision {{ comparison.revision }}</p>
+          <p>
+            Revision {{ comparison.base_revision }} and current revision {{ comparison.revision }}
+          </p>
           @for (file of comparison.files; track file.path) {
             <h3>{{ file.path }} · {{ file.change }}</h3>
             <pre class="terminal">{{ file.patch }}</pre>
-          } @empty { <p class="ide-note">No file differences.</p> }
-          <button type="button" class="button neutral" (click)="previewRevision(comparison.base_revision)" [disabled]="dirty() || saving()">Load this revision</button>
-          <button type="button" class="button neutral" (click)="diff.set(null)">Close comparison</button>
+          } @empty {
+            <p class="ide-note">No file differences.</p>
+          }
+          <button
+            type="button"
+            class="button neutral"
+            (click)="previewRevision(comparison.base_revision)"
+            [disabled]="dirty() || saving()"
+          >
+            Load this revision
+          </button>
+          <button type="button" class="button neutral" (click)="diff.set(null)">
+            Close comparison
+          </button>
         </div>
       }
     </details>
@@ -141,30 +314,66 @@
 
 <section class="panel ide-panel" aria-labelledby="ide-build-heading">
   <div class="panel-head">
-    <div><h2 id="ide-build-heading">Build and serial</h2>
-      <p>All modes use the board configuration and wiring guards. User source builds lock resolved library content and preserve source revision identity.</p>
+    <div>
+      <h2 id="ide-build-heading">Build and serial</h2>
+      <p>
+        All modes use the board configuration and wiring guards. User source builds lock resolved
+        library content and preserve source revision identity.
+      </p>
     </div>
     <div class="heading-actions ide-heading-actions">
-      <button type="button" class="button neutral" (click)="openDeploy.emit()">Deploy Center</button>
-      <button type="button" class="button neutral" (click)="openMonitor.emit()">Live Monitor</button>
+      <button type="button" class="button neutral" (click)="openDeploy.emit()">
+        Deploy Center
+      </button>
+      <button type="button" class="button neutral" (click)="openMonitor.emit()">
+        Live Monitor
+      </button>
     </div>
   </div>
-  @if (port(); as serial) { <p class="ide-note">Selected serial port · {{ serial }}</p> }
+  @if (port(); as serial) {
+    <p class="ide-note">Selected serial port · {{ serial }}</p>
+  }
   @if (job(); as build) {
-    <p class="ide-note">{{ build.state }} · {{ build.stage }} · {{build.source_mode ?? 'no-code'}}</p>
-    @if(build.source_identity){<p class="ide-note mono">{{build.source_identity}}</p>}
-    @for(item of build.diagnostics ?? [];track $index){<button class="button neutral" (click)="openDiagnostic(item)">{{item.path}}:{{item.line}} {{item.severity}}: {{item.message}}</button>}
+    <p class="ide-note">
+      {{ build.state }} · {{ build.stage }} · {{ build.source_mode ?? 'no-code' }}
+    </p>
+    @if (build.source_identity) {
+      <p class="ide-note mono">{{ build.source_identity }}</p>
+    }
+    @for (item of build.diagnostics ?? []; track $index) {
+      <button class="button neutral" (click)="openDiagnostic(item)">
+        {{ item.path }}:{{ item.line }} {{ item.severity }}: {{ item.message }}
+      </button>
+    }
     <pre class="terminal ide-build-log">{{ build.log.join('\n') }}</pre>
-  } @else { <p class="ide-note">No build output.</p> }
+  } @else {
+    <p class="ide-note">No build output.</p>
+  }
 </section>
 
-@if(sourceMode()!=='no-code'){
-<section class="panel ide-panel" aria-label="Pinned source libraries">
-  <h2>Pinned libraries</h2>
-  <p>Registry owner/name and exact version. Resolved transitive libraries are content-locked, reused offline, and exported with the source. Host build scripts are rejected.</p>
-  @for(item of libraries;track item.name){<p>{{item.name}} @ {{item.version}} <button class="button neutral" (click)="setLibrary(item.name)">Remove {{item.name}}</button></p>}
-  <label>Library owner/name<input [(ngModel)]="libraryName"></label>
-  <label>Exact library version<input [(ngModel)]="libraryVersion"></label>
-  <button class="button neutral" (click)="setLibrary()" [disabled]="!project().id || !!conflict()">Save library dependency</button>
-</section>
+@if (sourceMode() !== 'no-code') {
+  <section class="panel ide-panel" aria-label="Pinned source libraries">
+    <h2>Pinned libraries</h2>
+    <p>
+      Registry owner/name and exact version. Resolved transitive libraries are content-locked,
+      reused offline, and exported with the source. Host build scripts are rejected.
+    </p>
+    @for (item of libraries; track item.name) {
+      <p>
+        {{ item.name }} @ {{ item.version }}
+        <button class="button neutral" (click)="setLibrary(item.name)">
+          Remove {{ item.name }}
+        </button>
+      </p>
+    }
+    <label>Library owner/name<input [(ngModel)]="libraryName" /></label>
+    <label>Exact library version<input [(ngModel)]="libraryVersion" /></label>
+    <button
+      class="button neutral"
+      (click)="setLibrary()"
+      [disabled]="!project().id || !!conflict()"
+    >
+      Save library dependency
+    </button>
+  </section>
 }
