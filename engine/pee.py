@@ -89,8 +89,8 @@ class EngineeringEngine:
                 from . import kicad_adapter
                 kicad_adapter.validate(model,self.registry,args['layout'])
                 model['pcb']=deepcopy(args['layout'])
-            elif name == 'SynchronizeKiCadTracks':
-                self.fields(args, {'base_result_id', 'board_content'})
+            elif name in ('SynchronizeKiCadTracks', 'AddKiCadTrack'):
+                self.fields(args, {'base_result_id', 'board_content' if name == 'SynchronizeKiCadTracks' else 'track'})
                 from . import kicad_adapter
                 if not isinstance(args['base_result_id'], str):
                     raise ValueError('Choose an existing PCB export result.')
@@ -99,7 +99,10 @@ class EngineeringEngine:
                     raise core.Conflict('KiCad export is stale. Export the current revision before editing.')
                 if base['kind'] != 'pcb' or 'mapping_sha256' not in base['evidence']:
                     raise ValueError('Choose a compatible KiCad board export as the synchronization base.')
-                linked = kicad_adapter.synchronize(model, self.registry, base['evidence'], args['board_content'])
+                if name == 'SynchronizeKiCadTracks':
+                    linked = kicad_adapter.synchronize(model, self.registry, base['evidence'], args['board_content'])
+                else:
+                    linked = kicad_adapter.append_track(model, self.registry, base['evidence'], args['track'])
                 model['artifacts']['kicad_routing'] = {
                     **linked, 'base_result_id': base['id'], 'base_revision': base['revision'],
                 }

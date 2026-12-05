@@ -1,8 +1,8 @@
 """Bounded native stdio IPC boundary over the existing PEE/UPM; no HTTP runtime."""
-import argparse,json,subprocess,sys
+import argparse,base64,json,os,stat,subprocess,sys
 from pathlib import Path
 from dataclasses import asdict
-from . import storage,pee,project_core,ide
+from . import storage,pee,project_core,ide,ide_build,ide_dependencies,native_firmware_jobs
 from .metrics import resources
 from .native_jobs import NativeJobs
 from .native_instruments import capabilities as tool_capabilities
@@ -29,6 +29,10 @@ class NativeSession:
  def dispatch(self,request):
   if not isinstance(request,dict) or set(request)!={'id','method','params'} or not isinstance(request['params'],dict):raise ValueError('IPC requires id, method and params.')
   method,args=request['method'],request['params']
+  if method=='firmwareScaffold' and set(args)=={'mode'}:
+   if not isinstance(args['mode'],str) or args['mode'] not in ide_build.SCAFFOLDS:
+    raise ValueError('Choose a Hybrid or Expert scaffold.')
+   return ide_build.SCAFFOLDS[args['mode']]
   if method=='boardCatalog' and not args:
    return [{key:board[key] for key in ('id','name','chip','description','flash','pins')}
            for board in CATALOG['boards']]
@@ -76,6 +80,38 @@ class NativeSession:
     evidence=simulate_project(engine.projection(snapshot),args['duration'],args['inputs'])
     return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,'simulation',evidence)
    if method=='snapshot' and set(args)=={'project_id'}:return with_scenario_channels(engine.snapshot(args['project_id']))
+   if ((method=='sourceDraft' and set(args) in ({'project_id'},{'project_id','revision'}))
+       or (method=='sourceDiff' and set(args)=={'project_id','revision'})):
+    db.execute('BEGIN')
+    snapshot=engine.projects.get(args['project_id'])
+    revision=args.get('revision')
+    if 'revision' in args and (type(revision) is not int or not 0<=revision<=ide.MAX_REVISIONS):
+     raise ValueError('Choose a saved source revision.')
+    if method=='sourceDiff':
+     return ide.diff(db,snapshot.id,revision)
+    return ide.draft(db,snapshot.id,revision)
+   if method=='saveSourceDraft' and set(args)=={'project_id','expected_revision','files'}:
+    snapshot=engine.projects.get(args['project_id'])
+    return ide.save_draft(db,snapshot.id,args['expected_revision'],args['files'])
+   if method=='inspectFirmwareSource' and set(args)=={'project_id','expected_revision','arguments'}:
+    db.execute('BEGIN')
+    snapshot=engine.projects.get(args['project_id'])
+    if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:
+     raise project_core.Conflict('Project revision changed; reload before inspecting firmware.')
+    if not isinstance(args['arguments'],dict) or set(args['arguments'])-{'mode','source_revision'}:
+     raise ValueError('Choose a source mode and its saved revision.')
+    project,mode,draft,_=native_firmware_jobs.freeze(engine,snapshot,'build',args['arguments'])
+    if draft is None:
+     inspection=ide.inspect_generated(project)
+    else:
+     _,requested=ide_build.checked_snapshot(project,mode,draft)
+     _,lock=ide_dependencies.resolve(self.data,requested,lambda _:None,existing_only=True)
+     prepared=ide_build.prepare(project,mode,draft,lock)
+     inspection={'source_mode':mode,'source_revision':draft['revision'],
+                 'source_identity':prepared['source_identity'],'composition_sha256':prepared['composition_sha256'],
+                 'files':[{**file,'readonly':True} for file in prepared['build_files']]}
+    return {**inspection,'project_id':snapshot.id,'project_revision':snapshot.revision,
+            'semantic_hash':snapshot.semantic_hash}
    if method=='tool' and set(args)=={'project_id','expected_revision','operation','arguments'}:
     snapshot=engine.projects.get(args['project_id'])
     if type(args['expected_revision']) is not int or snapshot.revision!=args['expected_revision']:
@@ -85,6 +121,23 @@ class NativeSession:
     kind,evidence=engine.tool_evidence(snapshot,args['operation'],args['arguments'])
     if not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     return engine.record_result(snapshot.id,snapshot.revision,snapshot.semantic_hash,kind,evidence)
+   if method=='importPcbTracks' and set(args)=={'project_id','expected_revision','base_result_id','path'}:
+    from .kicad_adapter import MAX_ARTIFACT
+    if not isinstance(args['path'],str):raise ValueError('Choose a local KiCad board file.')
+    path=Path(args['path'])
+    if not path.is_absolute() or path.is_symlink() or not path.is_file():
+     raise ValueError('Choose a regular local KiCad board file.')
+    flags=os.O_RDONLY | getattr(os,'O_NONBLOCK',0) | getattr(os,'O_NOFOLLOW',0) | getattr(os,'O_BINARY',0)
+    with os.fdopen(os.open(path,flags),'rb') as file:
+     metadata=os.fstat(file.fileno())
+     if not stat.S_ISREG(metadata.st_mode) or metadata.st_size>MAX_ARTIFACT:
+      raise ValueError('Choose a regular KiCad board file up to 2 MiB.')
+     content=file.read(MAX_ARTIFACT+1)
+    if len(content)>MAX_ARTIFACT:raise ValueError('KiCad board exceeds 2 MiB.')
+    request={'command':'SynchronizeKiCadTracks','expected_revision':args['expected_revision'],
+             'arguments':{'base_result_id':args['base_result_id'],'board_content':base64.b64encode(content).decode('ascii')}}
+    db.execute('BEGIN IMMEDIATE')
+    return with_scenario_channels(engine.command(args['project_id'],request))
    if method=='command' and set(args)=={'project_id','request'}:
     db.execute('BEGIN IMMEDIATE');return with_scenario_channels(engine.command(args['project_id'],args['request']))
    if method=='events' and set(args)=={'project_id','after'}:
@@ -103,18 +156,22 @@ class NativeSession:
  def handle(self,request):
   identifier=request.get('id') if isinstance(request,dict) else None
   try:return {'id':identifier,'result':self.dispatch(request)}
-  except (ValueError,FileNotFoundError) as error:return {'id':identifier,'error':{'code':'conflict' if isinstance(error,project_core.Conflict) else 'invalid_request','message':str(error)}}
+  except (ValueError,FileNotFoundError) as error:return {'id':identifier,'error':{'code':'conflict' if isinstance(error,(project_core.Conflict,ide.Conflict)) else 'invalid_request','message':str(error)}}
   except (RuntimeError,OSError,subprocess.SubprocessError) as error:return {'id':identifier,'error':{'code':'engineering_failed','message':str(error)}}
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--data',required=True,type=Path);args=parser.parse_args();session=NativeSession(args.data)
  while True:
-  line=sys.stdin.buffer.readline(MAX_MESSAGE+1)
+  line=sys.stdin.buffer.readline(ide.MAX_REQUEST_BYTES+1)
   if not line:
    session.jobs.shutdown()
    return
-  if len(line)>MAX_MESSAGE:
-   print(json.dumps({'id':None,'error':{'code':'message_too_large','message':'Native IPC message exceeds 100000 bytes.'}}),flush=True);raise SystemExit(2)
-  try:response=session.handle(json.loads(line))
-  except (ValueError,UnicodeError):response={'id':None,'error':{'code':'invalid_json','message':'Malformed IPC JSON.'}}
+  try:request=json.loads(line) if len(line)<=ide.MAX_REQUEST_BYTES else None
+  except (ValueError,UnicodeError,RecursionError):request=None
+  if len(line)>MAX_MESSAGE and not (
+      isinstance(request,dict) and request.get('method')=='saveSourceDraft'):
+   print(json.dumps({'id':None,'error':{'code':'message_too_large','message':'Native IPC message exceeds the operation limit.'}}),flush=True)
+   session.jobs.shutdown()
+   raise SystemExit(2)
+  response=session.handle(request) if request is not None else {'id':None,'error':{'code':'invalid_json','message':'Malformed IPC JSON.'}}
   print(json.dumps(response,ensure_ascii=True,allow_nan=False),flush=True)
 if __name__=='__main__':main()

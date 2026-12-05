@@ -6,6 +6,8 @@ ColumnLayout {
     id: editor
     required property QtObject bridge
     required property string section
+    property string documentObjectName: section + "Document"
+    property string saveObjectName: section + "Save"
     property string projectId: ""
     property int revision: 0
     property string original: ""
@@ -23,21 +25,18 @@ ColumnLayout {
     Component.onCompleted: reload()
     Connections {
         target: bridge
-        function onSnapshotChanged() {
-            const saved = bridge.snapshot.model?.[editor.section]
-            try {
-                if (editor.dirty && editor.projectId === bridge.snapshot.id
-                        && JSON.stringify(saved || {}) === JSON.stringify(JSON.parse(document.text))) {
-                    editor.reload()
-                    return
-                }
-            } catch (_) {}
+        function onChanged() {
             if (!editor.dirty) editor.reload()
+        }
+        function onStudioDocumentSaved(section, projectId, submitted) {
+            if (section === editor.section && projectId === editor.projectId && submitted === document.text)
+                editor.reload()
         }
     }
 
     RowLayout {
         StudioButton {
+            objectName: editor.saveObjectName
             text: "Save"
             enabled: editor.dirty && editor.projectId === bridge.snapshot.id
             onClicked: bridge.saveStudioDocument(editor.section, editor.projectId, editor.revision, document.text)
@@ -50,7 +49,7 @@ ColumnLayout {
         Layout.fillHeight: true
         TextArea {
             id: document
-            objectName: editor.section + "Document"
+            objectName: editor.documentObjectName
             color: "white"
             selectionColor: Design.accent
             font.family: "monospace"

@@ -92,7 +92,9 @@ def checked_files(files):
 
 
 def require_project(db, project_id):
-    if db.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+    if db.execute("""SELECT 1 FROM engineering_projects WHERE id = ?
+                  UNION ALL SELECT 1 FROM projects WHERE id = ? LIMIT 1""",
+                  (project_id, project_id)).fetchone() is None:
         raise FileNotFoundError("Save the PA OS project before working on user source drafts.")
 
 

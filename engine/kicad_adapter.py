@@ -80,11 +80,37 @@ def validate_tracks(prepared, tracks):
  allowed={f'N{index}' for index, net in enumerate(prepared['nets'],1) if len(net['terminals'])>1}
  width,height=(round(prepared['layout'][key]*1e6) for key in ('width_mm','height_mm'))
  for track in tracks:
-  if track['net'] not in allowed:
+  if not isinstance(track,dict) or set(track)!={'net','layer','start_nm','end_nm','width_nm'}:
+   raise ValueError('A PCB track requires a net, layer, endpoints and width.')
+  if not isinstance(track['net'],str) or track['net'] not in allowed:
    raise ValueError('KiCad routing must use the existing connected circuit nets.')
-  for x,y in (track['start_nm'],track['end_nm']):
+  if track['layer'] not in ('F.Cu','B.Cu') or type(track['width_nm']) is not int or not 0<track['width_nm']<=2**31-1:
+   raise ValueError('Use an outer copper layer and a positive KiCad track width.')
+  if track['start_nm']==track['end_nm']:
+   raise ValueError('Choose two distinct track endpoints.')
+  for point in (track['start_nm'],track['end_nm']):
+   if not isinstance(point,list) or len(point)!=2 or any(type(value) is not int for value in point):
+    raise ValueError('Track endpoints must be integer nanometer coordinates.')
+   x,y=point
    if not (0<=x<=width and 0<=y<=height):
     raise ValueError('KiCad routing is outside the declared board outline.')
+
+
+def append_track(model,registry,baseline,track):
+ prepared=validate(model,registry,model['pcb'])
+ digest=mapping_hash(prepared)
+ if baseline.get('mapping_sha256')!=digest:
+  raise project_core.Conflict('Generate a board from the current layout and nets before adding tracks.')
+ linked=model['artifacts'].get('kicad_routing')
+ if linked and linked['mapping_sha256']!=digest:
+  raise project_core.Conflict('Clear stale linked routing before adding tracks.')
+ tracks=linked['tracks'] if linked else []
+ validate_tracks(prepared,[*tracks,track])
+ start,end=sorted((track['start_nm'],track['end_nm']))
+ normalized={**track,'start_nm':start,'end_nm':end}
+ if normalized in tracks:raise ValueError('This track already exists.')
+ return {'mapping_sha256':digest,'base_board_sha256':baseline['artifact']['sha256'],
+         'tracks':[*tracks,normalized]}
 
 
 def synchronize(model,registry,baseline,edited_content):
@@ -186,6 +212,8 @@ def execute(model,registry,run_drc=False,*,operation=None):
    details=worker(python,folder,board,{**prepared,'libraries':str(libraries),'tracks':tracks})
    evidence={'scope':'kicad-native-connectivity-export','physical_verified':False,'manufacturing_ready':False,
              'routing':'LINKED_TRACKS' if tracks else 'NOT_ROUTED',
+             'verified_tracks':tracks,
+             'copper_pads':details['copper_pads'],
              'tool':{'name':'KiCad pcbnew','version':details['version'],
                      'executable_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()},
              'mapping':prepared,'mapping_sha256':digest,'artifact':artifact(board),

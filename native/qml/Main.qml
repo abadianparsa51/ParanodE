@@ -20,10 +20,10 @@ Window {
  property int stackOrder: 10
  property string workspaceProject: ""
  property var canonicalPositions: ({})
- property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore, boardManager, breadboard, components, guided, schematic]
- readonly property bool engineeringDraft: displayEditor.dirty || gpsEditor.dirty || communicationEditor.dirty
- property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager", "Breadboard Studio", "Component Manager", "Guided Build", "Schematic Studio"]
- property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤", "⠿", "⊕", "▸", "⌇"]
+ property var windows: [project, engineering, circuit, scenario, simulation, digital, displayStudio, gpsStudio, communication, moduleStore, boardManager, breadboard, components, guided, schematic, pcb, powerStudio, firmwareWindow]
+ readonly property bool engineeringDraft: displayEditor.dirty || gpsEditor.dirty || communicationEditor.dirty || schematicEditor.dirty || pcbEditor.dirty || firmwareEditor.dirty
+ property var studios: ["Display Designer", "GPS Studio", "Wiring Studio", "Scenario Studio", "Module Store", "Board Manager", "Breadboard Studio", "Component Manager", "Guided Build", "Schematic Studio", "PCB Studio", "Power Studio"]
+ property var symbols: ["▣", "⌖", "⌁", "⋈", "▦", "▤", "⠿", "⊕", "▸", "⌇", "▧", "ϟ"]
  property string clockText: Qt.formatTime(new Date(), "hh:mm:ss")
  property var foreground: null
 
@@ -52,6 +52,8 @@ Window {
   else if (i === 7) openWindow(components)
   else if (i === 8) openWindow(guided)
   else if (i === 9) openWindow(schematic)
+  else if (i === 10) openWindow(pcb)
+  else if (i === 11) openWindow(powerStudio)
  }
  function closeWindow(w) {
   if (w === scenario && scenarioEditor.unsaved) {
@@ -63,7 +65,8 @@ Window {
    return
   }
   if ((w === displayStudio && displayEditor.dirty) || (w === gpsStudio && gpsEditor.dirty)
-      || (w === communication && communicationEditor.dirty)) {
+      || (w === communication && communicationEditor.dirty) || (w === schematic && schematicEditor.dirty)
+      || (w === pcb && pcbEditor.dirty) || (w === firmwareWindow && firmwareEditor.dirty)) {
    studioDraftDialog.open()
    return
   }
@@ -165,11 +168,12 @@ Window {
     StudioButton {
      required property int index
      required property string modelData
-     objectName: index === 2 ? "openWiring" : index === 3 ? "openScenario" : index === 6 ? "openBreadboard" : index === 7 ? "openComponents" : index === 8 ? "openGuidedBuild" : ""
+     objectName: index === 2 ? "openWiring" : index === 3 ? "openScenario" : index === 6 ? "openBreadboard" : index === 7 ? "openComponents" : index === 8 ? "openGuidedBuild" : index === 9 ? "openSchematic" : index === 10 ? "openPcb" : index === 11 ? "openPower" : ""
      width:43; height:43; text:desktop.symbols[index]; outlined:true
      active:(index === 2 && desktop.foreground === circuit) || (index === 3 && desktop.foreground === scenario)
          || (index === 5 && desktop.foreground === boardManager) || (index === 6 && desktop.foreground === breadboard)
          || (index === 7 && desktop.foreground === components) || (index === 8 && desktop.foreground === guided)
+         || (index === 9 && desktop.foreground === schematic) || (index === 10 && desktop.foreground === pcb) || (index === 11 && desktop.foreground === powerStudio)
      onClicked:desktop.openStudio(index)
      ToolTip.visible:containsPointer
      ToolTip.text:modelData
@@ -229,6 +233,7 @@ Window {
     Flow {
      width:parent.width;spacing:8
      StudioButton{objectName:"buildButton";text:"Build firmware";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("build",{})}
+     StudioButton{objectName:"openFirmwareEditor";text:"Embedded IDE";onClicked:desktop.openWindow(firmwareWindow)}
      StudioButton{objectName:"cancelBuildButton";text:"Cancel job";enabled:bridge.job.state==="running" && bridge.job.operation!=="debug-inspect";onClicked:bridge.cancelToolJob()}
      StudioButton{text:"Tools";onClicked:bridge.readToolCapabilities()}
      StudioButton{text:"clangd";enabled:bridge.job.state!=="running";onClicked:bridge.startToolJob("clangd",{})}
@@ -243,6 +248,14 @@ Window {
    }
   }
   StudioWindow {
+   id:firmwareWindow; visible:false; studioId:"firmware"; title:"Embedded IDE"; normalBounds:Qt.rect(310,60,620,500)
+   onMoved:(px,py)=>bridge.position(studioId,px,py)
+   onActivated:desktop.raiseWindow(firmwareWindow)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(firmwareWindow)
+   FirmwareEditor { id:firmwareEditor; bridge:desktop.bridge; anchors.fill:parent }
+  }
+  StudioWindow {
    id:circuit
    visible:false; studioId:"circuit"; title:"Wiring Studio"
    normalBounds:Qt.rect(canvas.width*0.03,canvas.height*0.04,canvas.width*0.91,canvas.height*0.89)
@@ -253,12 +266,28 @@ Window {
    WiringStudio{id:wiringEditor;anchors.fill:parent;bridge:desktop.bridge}
   }
   StudioWindow {
+   id:powerStudio; visible:false; studioId:"power"; title:"Power Studio"
+   normalBounds:Qt.rect(70,55,780,580)
+   onActivated:desktop.raiseWindow(powerStudio)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(powerStudio)
+   PowerStudio { anchors.fill:parent; bridge:desktop.bridge }
+  }
+  StudioWindow {
+   id:pcb; visible:false; studioId:"pcb"; title:"PCB Studio"
+   normalBounds:Qt.rect(100,85,760,520)
+   onActivated:desktop.raiseWindow(pcb)
+   onLayoutChanged:desktop.saveLayout()
+   onCloseRequested:desktop.closeWindow(pcb)
+   SchematicStudio { id:pcbEditor; anchors.fill:parent; bridge:desktop.bridge; boardMode:true }
+  }
+  StudioWindow {
    id:schematic; visible:false; studioId:"schematic"; title:"Schematic Studio"
    normalBounds:Qt.rect(85,75,760,520)
    onActivated:desktop.raiseWindow(schematic)
    onLayoutChanged:desktop.saveLayout()
    onCloseRequested:desktop.closeWindow(schematic)
-   SchematicStudio { anchors.fill:parent; bridge:desktop.bridge }
+   SchematicStudio { id:schematicEditor; anchors.fill:parent; bridge:desktop.bridge }
   }
   StudioWindow {
    id:guided; visible:false; studioId:"guided"; title:"Guided Build"

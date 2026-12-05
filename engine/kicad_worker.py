@@ -43,7 +43,26 @@ def main():
  if pad_nets!=expected:raise RuntimeError('KiCad round-trip pad/net mapping differs from the canonical circuit.')
  if sorted(map(track_key, read_tracks(reopened)))!=sorted(map(track_key,data.get('tracks',[]))):
   raise RuntimeError('KiCad round-trip routing differs from the linked geometry.')
- print(json.dumps({'version':pcb.GetBuildVersion(),'pad_nets':pad_nets}))
+ print(json.dumps({'version':pcb.GetBuildVersion(),'pad_nets':pad_nets,'copper_pads':copper_pads(reopened)}))
+
+
+def copper_pads(board):
+ result=[]
+ for footprint in board.GetFootprints():
+  for pad in footprint.Pads():
+   if not pad.GetNumber():continue
+   for layer in (pcb.F_Cu,pcb.B_Cu):
+    if not pad.IsOnLayer(layer):continue
+    polygons=pcb.SHAPE_POLY_SET()
+    pad.TransformShapeToPolygon(polygons,layer,0,pcb.FromMM(.01),pcb.ERROR_INSIDE)
+    outlines=[]
+    for index in range(polygons.OutlineCount()):
+     polygon=polygons.COutline(index)
+     outlines.append([[polygon.CPoint(i).x,polygon.CPoint(i).y] for i in range(polygon.PointCount())])
+    position=pad.GetPosition()
+    result.append({'component':footprint.GetReference(),'pad':pad.GetNumber(),'net':pad.GetNetname(),
+                   'layer':board.GetLayerName(layer),'center_nm':[position.x,position.y],'outlines_nm':outlines})
+ return sorted(result,key=lambda item:(item['component'],item['pad'],item['layer']))
 
 
 def track_key(track):

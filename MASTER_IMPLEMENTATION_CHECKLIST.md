@@ -281,11 +281,11 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 | Wiring Studio | Circuit canvas routing between component pins, plus board and breadboard pin connections / remaining canvas interactions and full reference acceptance |
 | Breadboard Studio | Native board, hole placement and circuit analysis through UPM/PEE / full reference interactions and visual evidence |
 | Guided Build | Native revision-bound assembly steps, electrical checks and Wiring endpoint inspection / visual and physical acceptance |
-| Schematic Studio | PEE KiCad / native editor |
-| PCB Studio | PEE KiCad / native editor |
+| Schematic Studio | Native UPM footprint and pad mapping, PEE KiCad ERC and verified ZIP export / graphical schematic editing, visual parity and installed ARM64 provider acceptance |
+| PCB Studio | Native shared mapping, placement, KiCad copper pad outlines, pad snapping and straight track editing, PEE board generation and DRC, verified export and track round trip / full footprint artwork, advanced routing, visual parity and ARM64 provider acceptance |
 | Scenario Studio | Native visual editor / visual gate |
 | Simulation Studio | Native logical traces / full simulator controls |
-| Power Studio | PEE ngspice / native workbench |
+| Power Studio | Native SPICE setup, revision-bound source, waveform and provenance export through PEE, real ARM64 solver and installed-image evidence / visual acceptance |
 | Digital Logic Studio | Native digital window / complete HDL visual workflow |
 | FPGA Studio | Native digital window / complete FPGA workflow |
 | Embedded IDE | Source engine / native workbench |
@@ -368,6 +368,64 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 - PEE now derives ordered breadboard placements and declared wire connections from the current UPM circuit. The assembly result records electrical errors, warnings, project revision and semantic hash. The native Guided Build window steps through the result and opens the selected endpoint in Wiring. No physical verification is inferred from the circuit check.
 - `sh .work/arm64-integration/test-current-native.sh` passed on Debian ARM64. The Qt test generated two placement steps and one connection, selected LED Cathode in Wiring from the guide, and confirmed the guide became stale after the net was removed. See `.work/arm64-integration/guided-build-qt.log`. The verified SD images remain unchanged. Commissioning hardware acceptance is open.
 
+### Native Schematic Studio increment — 2026-12-05
+
+- The native window prepares footprint and pad mappings from registered UPM component pins, saves through `ReplacePCBLayout`, and runs revision-bound KiCad ERC through PEE. The ZIP writer verifies all six artifact names, byte lengths and hashes before atomic export, and refuses stale results.
+- `sh .work/arm64-integration/test-current-native.sh` passed the Debian ARM64 QML mapping preparation workflow (`schematic-qt.log`). With the locally installed `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`, `test_native_ipc.py` passed all four tests, including real schematic ERC, artifact integrity and stale revision rejection (`schematic-kicad.log`).
+- The ARM64 Qt ZIP check used six actual KiCad output files and verified byte integrity, tamper rejection and stale rejection. See `.work/arm64-integration/schematic-zip-arm64.log` and `verified-schematic.zip`. KiCad itself ran on macOS. The installed ARM64 provider, graphical schematic editing and visual acceptance remain open. Existing verified images were preserved.
+
+### Native PCB Studio increment — 2026-12-05
+
+- PCB Studio uses the same revision-checked footprint mapping as Schematic Studio. The native controls invoke PEE board generation and DRC and display the recorded revision and routing status. The SDK checks the board artifact length and hash before atomic export and rejects stale results.
+- The Debian ARM64 Qt workflow (`pcb-qt.log`) verified both workspaces prepare the same mapping from UPM. Host KiCad verified real board export, DRC evidence, connectivity and stale revision invalidation (`pcb-kicad.log`). Debian ARM64 Qt exported actual KiCad bytes and refused stale export (`pcb-export-arm64.log`, `verified-board.kicad_pcb`). The KiCad producer for this evidence ran on macOS. Verified image artifacts remain intact.
+- Added a scaled board outline and draggable component placement markers. Coordinates update the same mapping draft and persist through `ReplacePCBLayout`. Studio documents clear their saved draft on the matching PEE acknowledgment. `sh .work/arm64-integration/test-current-native.sh` passed a real drag and save at revision 14 (`pcb-placement-qt.log`). `sh .work/arm64-integration/test-current-sdk.sh` passed 6 tests (`pcb-placement-sdk.log`). The disposable ARM64 KiCad provider installation remains in progress. Physical acceptance remains NOT_VERIFIED.
+- PCB Studio can import straight outer-layer tracks from a locally edited KiCad board against the selected export, and clear the linked tracks through PEE. Native IPC reads a bounded regular file and uses the existing KiCad geometry comparison and revision-checked mutation. Five native IPC tests passed with macOS KiCad, including real track import, re-export, rejection of footprint movement and stale revision rejection (`pcb-tracks-kicad.log`). The Debian ARM64 Qt workflow passed with the new controls (`pcb-tracks-qt.log`). The ARM64 KiCad install is still downloading its dependencies. Verified SD images remain intact.
+- PCB Studio now renders verified tracks by layer at the board's scale. The preview uses the latest KiCad result and hides tracks on draft edits or semantic invalidation. Five macOS KiCad IPC tests passed and produced the real track fixture (`pcb-track-preview-kicad.log`). `sh .work/arm64-integration/test-pcb-track-preview.sh` verified the exported trace's scale and stale/dirty suppression on Debian ARM64 (`pcb-track-preview-qt.log`). Native track editing and physical acceptance remain open.
+- PCB Studio can add a straight track by selecting an existing mapped net, outer layer, width and two endpoints. PEE validates revision, net, layer, integer coordinates, width and board bounds and preserves existing linked tracks. `sh .work/arm64-integration/test-pcb-native-route.sh` passed the two-click edit through live Debian ARM64 IPC (`pcb-native-route-ui.log`). Five host KiCad IPC tests passed, including native track re-export and DRC (`pcb-native-route-kicad.log`). Tracks require KiCad checking after edits. Advanced routing, target provider testing and physical acceptance remain open. The verified SD images were preserved.
+- The KiCad worker now records outer-layer copper pad outlines and centers from the reopened board. PCB Studio displays these outlines for a current result and snaps nearby clicks to the closest pad on the active net and layer. Five host KiCad IPC tests passed, checking that actual pad centers match the verified route endpoints (`pcb-pads-kicad.log`). Debian ARM64 Qt snapped a click offset from a real KiCad pad to the exact pad center and persisted it through native IPC (`pcb-pad-snap-qt.log`). The ARM64 KiCad installation is still running. Full footprint artwork and physical acceptance remain open.
+
+### Native Power Studio increment — 2026-12-05
+
+- Native controls configure operating point, DC sweep, AC and transient analyses and read the selected project terminals from PEE. SPICE netlists and real ngspice traces use the existing revision-bound PEE results. No hardware acceptance is inferred from simulation.
+- `sh .work/arm64-integration/test-power-studio.sh` passed the Debian ARM64 Qt divider netlist workflow through native IPC (`power-native-workflow.log`). Native IPC ran real ngspice on macOS and measured the expected simulated 2.5 V divider midpoint (`power-native-actual.log`). Nine host tests passed for conversion, parser and real solver operations (`power-ngspice-host.log`). Target solver installation and visual acceptance remain open. Verified images were preserved.
+- Verified Debian's ARM64 ngspice 44.2 package against the signed index SHA-256 (`3b9f21b49f68c4c1562371713a5912599e742fe680bd34f4eec5cafbe2be77ee`). In the read-only ARM64 rootfs, `test-power-studio-solver.sh` exercised native Qt and actual solver IPC. The divider produced 2.5 V and displayed an 11-point DC sweep. Netlist and result exports preserved exact bytes and provenance, and stale export was rejected (`power-native-arm64-solver.log`). The ARM64 SPICE suite passed 9 tests (`power-ngspice-arm64.log`). The image installer now selects Debian ngspice and runs the real solver suite during packaging. Physical acceptance remains NOT_VERIFIED.
+
 - Reused Docker Desktop and `paos-desktop-tools:local`. `docker info --format '{{.OSType}}/{{.Architecture}}'` returned `linux/aarch64` and the builder found `/dev/loop0`. The original PA.OS builder created the SD partition filesystems and started Debian Trixie debootstrap with verified repository signatures. Output and build evidence are under `.work/arm64-integration/`.
 - `os/build-arm64-image.sh` opts into `os/install-native-rootfs.sh` through the existing PA.OS builder. The hook overlays the existing engineering source, keeps the original appliance engine files for recovery, uses the appliance project path and runtime environment, and launches the existing Qt/QML desktop from labwc. The original rootfs and appliance checks remain in the build. The new gate runs native IPC and Qt tests within ARM64 Debian and saves a screenshot. The original image verifier checks partition structure and compressed/raw equivalence before recording a checksum.
 - The native session uses the existing `paos` account and `/home/paos/.local/share/pa-os`. On-device serial discovery, host enforcement and the existing bubblewrap firmware build sandbox remain wired. `test_native_ipc.py` passed 3 tests on the host. `test_engineering_http.py` ran 9 tests with 2 skips. Shell syntax checks and `git diff --check` passed. ARM64 desktop startup, hardware boot, and physical acceptance remain NOT_VERIFIED until their respective evidence is available.
+
+### Integrated ARM64 Power Studio image — 2026-12-05
+
+- Reused the verified PA.OS base and ARM64 Docker builder. The milestone image is `.work/arm64-integration/output-power/paranode-os-arm64.img.xz`. The two-partition structure and compressed/raw equality passed, with SHA-256 recorded in `output-power/SHA256SUMS` and source provenance in `power-build-source.json`. Independent `shasum -a 256 -c SHA256SUMS` returned OK.
+- Installed Debian ARM64 Qt and PEE IPC exercised the packaged ngspice solver against the UPM divider, measuring a simulated 2.5 V and displaying an 11-point DC sweep. Exact export and stale rejection passed (`output-power/power-installed-ui.log`). Installed QA ran 15 tests with two KiCad skips (`build-power.log`).
+- QEMU direct-kernel boot mounted the image root filesystem and reached an init shell (`output-power/boot-qa/boot-emulation.log`). Raspberry Pi firmware boot and physical hardware acceptance remain NOT_VERIFIED.
+
+### Native Embedded IDE source persistence increment
+
+- Native IPC reads current and historical firmware drafts and saves through the existing revision-checked source store. Canonical UPM project IDs can use the same store as legacy projects. The larger IPC envelope applies only to source saves, preserving the existing draft limits and the default IPC limit.
+- Host `test_native_ipc.py` passed all six tests with KiCad and `test_ide.py` passed all five. The native IPC suite on Debian ARM64 ran six tests with two KiCad skips. The new process test verifies a 120 KB draft, history, and stale write rejection. Logs: `.work/arm64-integration/embedded-source-{ipc,ipc-arm64,legacy}.log`. Qt editor integration and STM32 acceptance remain open.
+
+### Native Embedded IDE graphical draft workflow
+
+- The Engineering window opens a native Qt Embedded IDE for adding, editing and removing user source files, saving revisions through PEE, and reading historical revisions. Build controls submit No-Code, Hybrid or Expert jobs through the existing provider. Hybrid and Expert pin the saved source revision.
+- `test_native_qt.py` passed on Debian ARM64 using the read-only ARM64 milestone rootfs and current source. The Qt workflow created a file, saved two revisions, opened the first read-only, and returned to the second. The canonical project stayed at revision 14. Evidence: `.work/arm64-integration/embedded-editor-arm64.log`. Build execution from this editor, full workbench acceptance, and the STM32 reference remain open.
+
+### Native Embedded IDE offline Hybrid build
+
+- The native editor built actual ESP32 DevKit firmware from saved source revision 1 through PEE, using the milestone image's seeded Debian ARM64 PlatformIO cache. The opt-in Qt test verifies UPM origin, three binary hashes and ELF hash. Evidence: `sh .work/arm64-integration/test-embedded-build.sh`, `.work/arm64-integration/embedded-build-arm64.log`. The compiler ran as `paos` in a network-isolated Docker test environment. The original SD image was preserved.
+- The separate appliance Bubblewrap test failed closed because Docker denied creation of a nested namespace (`embedded-build-sandbox-arm64.log`). Appliance sandbox acceptance, the STM32 reference and physical hardware acceptance remain NOT_VERIFIED.
+
+### Native Embedded IDE generated-source inspection
+
+- The native workbench shows read-only generated files through PEE, scoped to current UPM inputs and the saved source revision where applicable. Hybrid and Expert composition use the existing build provider and installed dependency lock.
+- `sh .work/arm64-integration/test-embedded-build.sh` passed on Debian ARM64 (`embedded-inspection-arm64.log`). Qt opened the No-Code output and the Hybrid user file, and the inspected Hybrid composition digest matched the offline compiler's artifact manifest. Expert graphical acceptance, appliance sandbox and STM32 reference acceptance remain open. The verified SD image was preserved.
+
+### Native Embedded IDE Expert scaffold and build
+
+- The editor inserts the existing Hybrid or Expert PEE scaffold into the draft, with duplicate paths refused. Acknowledged source saves mark older source-bound firmware results stale.
+- `sh .work/arm64-integration/test-embedded-build.sh` passed on Debian ARM64 (`embedded-expert-arm64.log`). Qt inserted and saved the Expert entrypoint, invalidated the prior Hybrid result, inspected the protected runtime and built real offline ESP32 firmware. Expert source revision 2 matched the build composition digest, and all three binary hashes verified. Full IDE acceptance, appliance sandbox, STM32 and physical hardware remain open.
+
+### Native Embedded IDE revision diff and restore
+
+- Native Qt compares a saved source revision to the latest through the existing PEE source-history diff. Explicit restore submits the historical contents via the revision-checked source mutation and appends a revision. Previous revisions remain available.
+- Debian ARM64 Qt passed comparison of the expected added and removed lines and restored revision 1 as revision 3 while preserving revision 2 and UPM revision 14 (`.work/arm64-integration/embedded-diff-arm64.log`). All five host IDE regression tests passed. The verified ARM64 image was preserved.

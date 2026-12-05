@@ -23,8 +23,14 @@ class StudioBridge(QObject):
     eventsReceived = Signal(str, 'QVariantList')
     resultsChanged = Signal()
     jobChanged = Signal()
+    sourceDraftFinished = Signal(str, 'QVariantMap', 'QVariantMap')
+    firmwareInspectionFinished = Signal('QVariantMap', 'QVariantMap')
+    firmwareDiffFinished = Signal('QVariantMap', 'QVariantMap')
+    firmwareExportFinished = Signal(str)
+    firmwareScaffoldFinished = Signal('QVariantMap', 'QVariantMap')
     packagesChanged = Signal()
     scenarioSaved = Signal(str, int)
+    studioDocumentSaved = Signal(str, str, str)
     scenarioFinished = Signal()
     digitalSaved = Signal(str, int)
     digitalSaveFinished = Signal()
@@ -41,6 +47,8 @@ class StudioBridge(QObject):
         self._message = 'Starting PEE'
         self._error = {}
         self._results = {}
+        self._source_revision = None
+        self._firmware_inspection = None
         self._job = {}
         self._packages = {}
         self._polling_job = False
@@ -303,6 +311,8 @@ class StudioBridge(QObject):
             self._selecting = False
             if self._snapshot.get('id') != snapshot['id']:
                 self._cursor = 0
+                self._source_revision = None
+                self._firmware_inspection = None
             self._clear_error()
             self._accept(snapshot)
             self._layout.setValue('activeProject', snapshot['id'])
@@ -437,8 +447,11 @@ class StudioBridge(QObject):
         except (KeyError, ValueError):
             self._report({'code': 'invalid_request', 'message': 'Enter a valid JSON Studio document.'})
             return
-        self.command(command, {field: value}, project_id=project_id, revision=revision,
-                     saved=lambda snapshot: self._message_text(f"Saved at revision {snapshot['revision']}."))
+        def saved(snapshot):
+            self.studioDocumentSaved.emit(section, snapshot['id'], document)
+            self._message_text(f"Saved at revision {snapshot['revision']}.")
+
+        self.command(command, {field: value}, project_id=project_id, revision=revision, saved=saved)
 
     @Slot(result=str)
     def newRuleIdentity(self):
@@ -461,8 +474,11 @@ class StudioBridge(QObject):
                      project_id=project_id, revision=revision, saved=saved, failed=failed)
 
     def _is_stale(self, result):
+        source_revision = result['evidence'].get('source_revision')
         return (result['project_id'] != self._snapshot.get('id')
                 or result['semantic_hash'] != self._snapshot.get('semantic_hash')
+                or (source_revision is not None and self._source_revision is not None
+                    and source_revision != self._source_revision)
                 or (result['kind'] == 'deployment'
                     and result['evidence'].get('scope') == 'fpga-deployment-preflight'
                     and result['revision'] != self._snapshot.get('revision')))
@@ -539,6 +555,35 @@ class StudioBridge(QObject):
     def executeTool(self, operation, arguments):
         self._analyze('tool', operation=operation, arguments=arguments)
 
+    @Slot('QVariantMap', bool)
+    def runSpice(self, analysis, source_only):
+        analysis = dict(analysis)
+        points = analysis.get('points')
+        if isinstance(points, float) and points.is_integer():
+            analysis['points'] = int(points)
+        self.executeTool('spice-netlist' if source_only else 'spice', {'analysis': analysis})
+
+    @Slot(QUrl, bool)
+    def exportSpice(self, url, netlist_only):
+        result = self._results.get('electrical')
+        try:
+            if not result or result['stale'] or self._is_stale(result) or not url.isLocalFile():
+                raise ValueError('Choose a local file and a current SPICE result.')
+            evidence = result['evidence']
+            source = evidence.get('netlist', '').encode('ascii')
+            if not source or sha256(source).hexdigest() != evidence.get('netlist_sha256'):
+                raise ValueError('The current result has no verified SPICE netlist.')
+            content = source if netlist_only else (json.dumps(result, indent=2, allow_nan=False) + '\n').encode('utf-8')
+            output = QSaveFile(url.toLocalFile())
+            if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            if output.write(content) != len(content) or not output.commit():
+                raise OSError(output.errorString())
+            self._clear_error()
+            self._message_text(f'Saved SPICE evidence from revision {result["revision"]}.')
+        except (ValueError, OSError) as error:
+            self._report({'code': 'spice_export_failed', 'message': str(error)})
+
     @Slot(QUrl, str, int, int, result='QVariantMap')
     def displayImage(self, url, background, width, height):
         backdrop = QColor(background)
@@ -569,6 +614,64 @@ class StudioBridge(QObject):
                 rgb565 = ((pixel >> 8) & 0xF800) | ((pixel >> 5) & 0x07E0) | ((pixel >> 3) & 0x1F)
                 data.extend(rgb565.to_bytes(2, 'big'))
         return {'format': 'rgb565', 'width': image.width(), 'height': image.height(), 'data': data.hex()}
+
+    @Slot(QUrl, str, int, str)
+    def importPcbTracks(self, url, project_id, revision, result_id):
+        result = self._results.get('pcb')
+        if (not result or result['id'] != result_id or result['stale'] or self._is_stale(result)
+                or not url.isLocalFile()):
+            self._report({'code': 'pcb_import_failed', 'message': 'Choose an edited board and its current KiCad export.'})
+            return
+        if not self._check_revision(project_id, revision, self._report):
+            return
+
+        def accepted(snapshot):
+            self._clear_error()
+            self._accept(snapshot)
+            self._message_text(f'Imported KiCad tracks at revision {snapshot["revision"]}.')
+
+        self._request('importPcbTracks', {'project_id': project_id, 'expected_revision': revision,
+                                        'base_result_id': result_id, 'path': url.toLocalFile()}, accepted)
+
+    @Slot(str, int)
+    def clearPcbTracks(self, project_id, revision):
+        self.command('ClearKiCadTracks', {}, project_id=project_id, revision=revision)
+
+    @Slot(str, int, str, 'QVariantMap')
+    def addPcbTrack(self, project_id, revision, result_id, track):
+        def integer_if_exact(value):
+            return int(value) if isinstance(value, float) and value.is_integer() else value
+
+        track = dict(track)
+        for field in ('start_nm', 'end_nm'):
+            if isinstance(track.get(field), list):
+                track[field] = [integer_if_exact(value) for value in track[field]]
+        if 'width_nm' in track:
+            track['width_nm'] = integer_if_exact(track['width_nm'])
+        self.command('AddKiCadTrack', {'base_result_id': result_id, 'track': track},
+                     project_id=project_id, revision=revision)
+
+    @Slot(QUrl)
+    def exportPcb(self, url):
+        result = self._results.get('pcb')
+        try:
+            if not result or result['stale'] or self._is_stale(result) or not url.isLocalFile():
+                raise ValueError('Choose a local file and a current PCB result.')
+            artifact = result['evidence']['artifact']
+            if artifact['name'] != 'project.kicad_pcb':
+                raise ValueError('The current result does not contain a KiCad board.')
+            content = base64.b64decode(artifact['content'], validate=True)
+            if len(content) != artifact['bytes'] or sha256(content).hexdigest() != artifact['sha256']:
+                raise ValueError('PCB artifact integrity check failed.')
+            output = QSaveFile(url.toLocalFile())
+            if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            if output.write(content) != len(content) or not output.commit():
+                raise OSError(output.errorString())
+            self._clear_error()
+            self._message_text(f'Saved PCB from revision {result["revision"]}.')
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            self._report({'code': 'pcb_export_failed', 'message': str(error)})
 
     @Slot(QUrl)
     def exportSchematic(self, url):
@@ -675,6 +778,95 @@ class StudioBridge(QObject):
         self._clear_error()
         self._request('jobStart', {'project_id': identity, 'expected_revision': revision,
                                   'operation': operation, 'arguments': arguments}, self._accept_job)
+
+    def _source_request(self, method, project_id, arguments):
+        def received(draft):
+            self._source_revision = draft['history'][0]['revision'] if draft['history'] else 0
+            self._update_results()
+            self.sourceDraftFinished.emit(project_id, draft, {})
+
+        def failed(error):
+            self.sourceDraftFinished.emit(project_id, {}, error)
+
+        if self._check_revision(project_id, self._snapshot.get('revision'), failed):
+            self._request(method, {'project_id': project_id, **arguments}, received, failed)
+
+    @Slot(str, int)
+    def loadSourceDraft(self, project_id, revision):
+        self._source_request('sourceDraft', project_id, {} if revision == -1 else {'revision': revision})
+
+    @Slot(str, int, 'QVariantList')
+    def saveSourceDraft(self, project_id, revision, files):
+        self._source_request('saveSourceDraft', project_id, {'expected_revision': revision, 'files': files})
+
+    @Slot(str, 'QVariantMap')
+    def inspectFirmwareSource(self, project_id, arguments):
+        revision = self._snapshot.get('revision')
+        self._firmware_inspection = None
+        params = {'project_id': project_id, 'expected_revision': revision, 'arguments': arguments}
+
+        def failed(error):
+            self.firmwareInspectionFinished.emit({}, error)
+
+        def loaded(inspection):
+            self._firmware_inspection = (params, inspection)
+            self.firmwareInspectionFinished.emit(inspection, {})
+
+        if self._check_revision(project_id, revision, failed):
+            self._request('inspectFirmwareSource', params, loaded, failed)
+
+    @Slot(QUrl)
+    def exportFirmwareSource(self, url):
+        if not self._firmware_inspection or not url.isLocalFile():
+            self.firmwareExportFinished.emit('Inspect firmware and choose a local ZIP file.')
+            return
+        params, inspected = self._firmware_inspection
+
+        def failed(error):
+            self.firmwareExportFinished.emit(error['message'])
+
+        def verified(current):
+            try:
+                if current != inspected:
+                    raise ValueError('Firmware inputs changed. Inspect the current source before exporting.')
+                manifest = {key: value for key, value in inspected.items() if key != 'files'}
+                manifest['files'] = []
+                buffer = BytesIO()
+                with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
+                    for file in current['files']:
+                        content = file['content'].encode('utf-8')
+                        archive.writestr(file['path'], content)
+                        manifest['files'].append({'path': file['path'], 'bytes': len(content),
+                                                  'sha256': sha256(content).hexdigest()})
+                    archive.writestr('paranode-source.json', json.dumps(manifest, indent=2) + '\n')
+                content = buffer.getvalue()
+                output = QSaveFile(url.toLocalFile())
+                if not output.open(QSaveFile.OpenModeFlag.WriteOnly):
+                    raise OSError(output.errorString())
+                if output.write(content) != len(content) or not output.commit():
+                    raise OSError(output.errorString())
+            except (ValueError, OSError) as error:
+                failed({'message': str(error)})
+            else:
+                self.firmwareExportFinished.emit('Firmware source ZIP saved.')
+
+        if self._check_revision(params['project_id'], params['expected_revision'], failed):
+            self._request('inspectFirmwareSource', params, verified, failed)
+
+    @Slot(str)
+    def loadFirmwareScaffold(self, mode):
+        self._request('firmwareScaffold', {'mode': mode},
+                      lambda scaffold: self.firmwareScaffoldFinished.emit(scaffold, {}),
+                      lambda error: self.firmwareScaffoldFinished.emit({}, error))
+
+    @Slot(str, int)
+    def compareFirmwareRevision(self, project_id, revision):
+        def failed(error):
+            self.firmwareDiffFinished.emit({}, error)
+
+        if self._check_revision(project_id, self._snapshot.get('revision'), failed):
+            self._request('sourceDiff', {'project_id': project_id, 'revision': revision},
+                          lambda diff: self.firmwareDiffFinished.emit(diff, {}), failed)
 
     @Slot()
     def cancelToolJob(self):
