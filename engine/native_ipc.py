@@ -1,6 +1,6 @@
 """Bounded native stdio IPC boundary over the existing PEE/UPM; no HTTP runtime."""
 
-import argparse, base64, json, os, stat, subprocess, sys
+import argparse, base64, json, os, sqlite3, stat, subprocess, sys, zlib
 from pathlib import Path
 from dataclasses import asdict
 from uuid import uuid4
@@ -72,25 +72,23 @@ class NativeSession:
             return {
                 "opened": str(storage.restored_workspace_path(self.data, args["name"]))
             }
+        if method == "exportWorkspaceBackup" and set(args) == {"name", "path"}:
+            return {"exported": str(storage.export_backup(self.data, args["name"], args["path"]))}
         if method == "createWorkspaceBackup" and not args:
             with self.jobs.workspace_lease():
                 created = storage.create_backup(self.data)
             return {"backup": created, "backups": storage.list_backups(self.data)}
         if method == "restoreWorkspaceBackup" and set(args) == {"name"}:
             archive = storage.snapshot_path(self.data, args["name"])
-            destination = archive.parent / f"restored-{uuid4().hex}"
-            try:
-                restored = storage.restore_backup(archive, destination)
-            except BadZipFile as error:
-                raise ValueError(
-                    "The selected workspace backup is not a valid ZIP archive."
-                ) from error
-            return {
-                "restored": str(restored),
-                "restored_name": restored.name,
-                "backups": storage.list_backups(self.data),
-                "copies": storage.list_restored_workspaces(self.data),
-            }
+            return self.restore_workspace(archive)
+        if method == "importWorkspaceBackup" and set(args) == {"path"}:
+            if not isinstance(args["path"], str) or not Path(args["path"]).is_absolute():
+                raise ValueError("Choose a local workspace backup file.")
+            flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+            with os.fdopen(os.open(args["path"], flags), "rb") as archive:
+                if not stat.S_ISREG(os.fstat(archive.fileno()).st_mode):
+                    raise ValueError("Choose a regular workspace backup file.")
+                return self.restore_workspace(archive)
         if method == "firmwareScaffold" and set(args) == {"mode"}:
             if (
                 not isinstance(args["mode"], str)
@@ -422,6 +420,24 @@ class NativeSession:
                     evidence,
                 )
             raise ValueError("Unknown native method or invalid parameters.")
+
+    def restore_workspace(self, archive):
+        recovery = self.data / "recovery"
+        if recovery.is_symlink():
+            raise ValueError("The workspace recovery directory must be a local directory.")
+        recovery.mkdir(parents=True, exist_ok=True)
+        try:
+            restored = storage.restore_backup(archive, recovery / f"restored-{uuid4().hex}")
+        except (BadZipFile, zlib.error) as error:
+            raise ValueError("The selected workspace backup is not a valid ZIP archive.") from error
+        except sqlite3.DatabaseError as error:
+            raise ValueError("The backup contains an unreadable workspace database.") from error
+        return {
+            "restored": str(restored),
+            "restored_name": restored.name,
+            "backups": storage.list_backups(self.data),
+            "copies": storage.list_restored_workspaces(self.data),
+        }
 
     def handle(self, request):
         identifier = request.get("id") if isinstance(request, dict) else None

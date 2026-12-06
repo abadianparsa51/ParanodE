@@ -10,7 +10,7 @@ Rectangle {
         property var selectedTerminal: null
             signal pinSelected(string component, string pin)
             readonly property var snapshot: studio.snapshot
-                readonly property var parts: snapshot.model ? snapshot.model.hardware.components: []]
+                readonly property var parts: snapshot.model ? snapshot.model.hardware.components: []
                 property string displayedProject: ""
                     property var componentIds: []
                     property var drafts: ({})
@@ -97,7 +97,7 @@ Rectangle {
                                             for (let y = 0; y < height; y += 20) { ctx.moveTo(0, y); ctx.lineTo(width, y) }
                                                 ctx.stroke()
                                                 ctx.strokeStyle = Design.accent
-                                                const nets = graph.snapshot.model ? graph.snapshot.model.circuit.nets: []]
+                                                const nets = graph.snapshot.model ? graph.snapshot.model.circuit.nets: []
                                                 for (const net of nets) {
                                                     const ends = net.terminals.map(t => graph.componentIds.indexOf(t.component)).filter(i => i >= 0)
                                                     if (ends.length < 2) continue

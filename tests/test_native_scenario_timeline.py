@@ -20,13 +20,14 @@ class NativeScenarioTimelineTests(unittest.TestCase):
         self.app = QGuiApplication.instance() or QGuiApplication([])
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name)
         project = fixture.project()
         del project["rules"][1]["composer"]["runtime"]["transitions"]
-        with storage.database(Path(folder.name)) as db:
+        with storage.database(self.data) as db:
             project_core.ProjectRepository(db).commit(
                 "timeline", 0, project_core.from_legacy(project), {}, "Seed"
             )
-        self.bridge = StudioBridge(folder.name)
+        self.bridge = StudioBridge(self.data)
         self.addCleanup(self.bridge.close)
 
         def wait(predicate):

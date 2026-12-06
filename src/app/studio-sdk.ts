@@ -57,34 +57,84 @@ export class StudioClient {
     onError: (error: unknown) => void = () => {},
     interval = 1500,
   ): () => void {
-    let stopped = false,
-      inFlight = false,
-      cursor = 0,
-      identity = '';
-    const timer = setInterval(async () => {
+    type EventBatch = { revision: number; cursor: number };
+    let stopped = false;
+    let inFlight = false;
+    let cursor = 0;
+    let identity = '';
+    let socket: WebSocket | undefined;
+    let retryAt = 0;
+    let pending: EventBatch | undefined;
+
+    const deliver = () => {
+      if (!pending || paused()) return;
       const current = project();
-      if (stopped || inFlight || paused() || !current) return;
-      if (identity !== current.id) {
-        identity = current.id;
+      if (current?.id === identity && pending.revision > current.revision) onChange(pending);
+    };
+
+    const receive = (batch: EventBatch) => {
+      cursor = batch.cursor;
+      pending = batch;
+      deliver();
+    };
+
+    const tick = async () => {
+      if (stopped) return;
+      const id = project()?.id ?? '';
+      if (id !== identity) {
+        socket?.close();
+        socket = undefined;
+        identity = id;
         cursor = 0;
+        pending = undefined;
+        retryAt = 0;
       }
+      if (!id || paused()) return;
+      if (socket) {
+        deliver();
+        return;
+      }
+      if (inFlight) return;
       inFlight = true;
+      const route = 'engineering/projects/' + encodeURIComponent(id);
+      const active = () => !stopped && identity === id && project()?.id === id;
       try {
-        const event = await this.events(current.id, cursor);
-        if (stopped || project()?.id !== current.id || paused()) return;
-        cursor = event.cursor;
-        if (event.revision > (project()?.revision ?? -1)) onChange(event);
+        if (Date.now() >= retryAt && typeof WebSocket !== 'undefined') {
+          retryAt = Date.now() + 10_000;
+          const { ticket } = await this.request<{ ticket: string | null }>(route + '/event-ticket');
+          if (!active()) return;
+          if (ticket) {
+            const url = new URL(this.base + route + '/event-stream', location.href);
+            url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+            url.searchParams.set('after', String(cursor));
+            const connection = new WebSocket(url, ticket);
+            socket = connection;
+            connection.onmessage = (message) => {
+              if (active() && socket === connection) receive(JSON.parse(message.data));
+            };
+            connection.onclose = () => {
+              if (socket === connection) socket = undefined;
+            };
+            return;
+          }
+          retryAt = Infinity;
+        }
+        const event = await this.events(id, cursor);
+        if (active()) receive(event);
       } catch (error) {
-        if (!stopped) onError(error);
+        if (active()) onError(error);
       } finally {
         inFlight = false;
       }
-    }, interval);
+    };
+    const timer = setInterval(() => void tick(), interval);
     return () => {
       stopped = true;
       clearInterval(timer);
+      socket?.close();
     };
   }
+
   stale(result: { semantic_hash: string }, current: ProjectRevision) {
     return result.semantic_hash !== current.semantic_hash;
   }

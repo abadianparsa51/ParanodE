@@ -138,6 +138,26 @@ def snapshot_info(path):
     return {"name": path.name, "bytes": stat.st_size, "created_ms": stat.st_mtime_ns // 1_000_000}
 
 
+def export_backup(root, name, destination):
+    archive = snapshot_path(root, name)
+    if not isinstance(destination, str):
+        raise ValueError("Choose a local ZIP destination.")
+    target = Path(destination)
+    if not target.is_absolute() or target.suffix.lower() != ".zip":
+        raise ValueError("Choose an absolute path for the exported ZIP.")
+    if target.resolve() == archive.resolve():
+        raise ValueError("Choose a different destination for the backup.")
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".paos-export-") as work:
+        temporary = Path(work) / "backup.zip"
+        with archive.open("rb") as source, temporary.open("xb") as output:
+            shutil.copyfileobj(source, output, BUFFER_SIZE)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, target)
+        sync_directory(target.parent)
+    return target
+
+
 def verify_database(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}

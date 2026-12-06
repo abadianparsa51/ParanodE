@@ -45,7 +45,7 @@ from .project import (
     write_firmware,
 )
 from .sbom import build_inventory
-from . import system_status, system_settings, project_core, pee, ngspice_adapter
+from . import system_status, system_settings, project_core, pee, ngspice_adapter, gateway_events
 
 BASE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PAOS_DATA", BASE / ".work")).resolve()
@@ -1042,12 +1042,14 @@ def create_workspace_backup():
 
 
 class Api(BaseHTTPRequestHandler):
-    def send_bytes(self, status, payload, mime, filename=None):
+    def send_bytes(self, status, payload, mime, filename=None, headers=()):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
+        for name, value in headers:
+            self.send_header(name, value)
         if filename:
             self.send_header(
                 "Content-Disposition", f'attachment; filename="{filename}"'
@@ -1107,10 +1109,61 @@ class Api(BaseHTTPRequestHandler):
         except (OSError, sqlite3.Error) as error:
             return self.json({"error": str(error)}, 503)
 
+    def gateway_authorized(self):
+        secret = gateway_events.operator_secret()
+        if not secret or gateway_events.authorized(self.headers.get("Authorization", ""), secret):
+            return True
+        self.send_bytes(
+            401, b'{"error":"Authenticate as the workspace operator."}', "application/json",
+            headers=(("WWW-Authenticate", 'Basic realm="ParanodE"'),),
+        )
+        return False
+
+    def project_events(self, project_id, mode):
+        secret = gateway_events.operator_secret()
+        if mode == "event-ticket":
+            if not secret:
+                return self.json({"ticket": None})
+            with database() as db:
+                project_core.ProjectRepository(db).get(project_id)
+            return self.json({"ticket": gateway_events.issue_ticket(project_id, secret)})
+        if mode == "event-stream":
+            origin = self.headers.get("Origin")
+            host = self.headers.get("Host")
+            if (
+                origin != f"http://{host}"
+                or not gateway_events.valid_ticket(
+                    project_id, secret, self.headers.get("Sec-WebSocket-Protocol", "")
+                )
+            ):
+                return self.json({"error": "Invalid project event stream authorization."}, 403)
+        parameters = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        raw_after = parameters.get("after", ["0"])
+        if (
+            set(parameters) - {"after"}
+            or len(raw_after) != 1
+            or not re.fullmatch(r"[0-9]{1,18}", raw_after[0])
+        ):
+            return self.json({"error": "Choose a nonnegative event cursor."}, 400)
+        batch = gateway_events.event_batch(database, project_id, int(raw_after[0]))
+        if mode == "event-stream":
+            return gateway_events.stream(self, database, project_id, batch)
+        return self.json(batch)
+
     def do_GET(self):
         if not self.local():
             return self.json({"error": "PA-OS runs on localhost."}, 403)
         path = urlparse(self.path).path
+        event_route = re.fullmatch(
+            r"/api/engineering/projects/([a-f0-9]{32})/(events|event-ticket|event-stream)", path
+        )
+        if not (event_route and event_route[2] == "event-stream") and not self.gateway_authorized():
+            return
+        if event_route:
+            try:
+                return self.project_events(*event_route.groups())
+            except FileNotFoundError as error:
+                return self.json({"error": str(error)}, 404)
         if match := re.fullmatch(DRAFT_ROUTE, path):
             return self.source_draft(match[1])
         if match := re.fullmatch(DRAFT_REVISION_ROUTE, path):
@@ -1176,36 +1229,13 @@ class Api(BaseHTTPRequestHandler):
         if path == "/api/projects":
             return self.json(list_projects())
         if match := re.fullmatch(
-            r"/api/engineering/projects/([a-f0-9]{32})(/events)?", path
+            r"/api/engineering/projects/([a-f0-9]{32})", path
         ):
             try:
                 with database() as db:
                     db.execute("BEGIN")
                     repository = project_core.ProjectRepository(db)
                     snapshot = repository.get(match[1])
-                    if match[2]:
-                        parameters = parse_qs(
-                            urlparse(self.path).query, keep_blank_values=True
-                        )
-                        raw_after = parameters.get("after", ["0"])
-                        if (
-                            set(parameters) - {"after"}
-                            or len(raw_after) != 1
-                            or not re.fullmatch(r"[0-9]{1,18}", raw_after[0])
-                        ):
-                            return self.json(
-                                {"error": "Choose a nonnegative event cursor."}, 400
-                            )
-                        after = int(raw_after[0])
-                        events = repository.events(snapshot.id, after)
-                        return self.json(
-                            {
-                                "project_id": snapshot.id,
-                                "revision": snapshot.revision,
-                                "events": events,
-                                "cursor": events[-1]["sequence"] if events else after,
-                            }
-                        )
                     return self.json(
                         {
                             "id": snapshot.id,
@@ -1324,6 +1354,8 @@ class Api(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local():
             return self.json({"error": "PA-OS runs on localhost."}, 403)
+        if not self.gateway_authorized():
+            return
         try:
             path = urlparse(self.path).path
             draft_route = re.fullmatch(DRAFT_ROUTE, path)

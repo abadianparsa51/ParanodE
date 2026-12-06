@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 Window {
  id: desktop;width:1440;height:900;visible:true;color:Design.background;title:"ParanodE OS — ICSCO · PEE"
@@ -397,6 +398,30 @@ Window {
      bridge.workspaceRecovery(action,archive)
     }
     onOpened:if (!busy) run("workspaceBackups")
+    FileDialog {
+     id:importWorkspaceDialog
+     objectName:"workspaceImportDestination"
+     title:"Import workspace backup"
+     nameFilters:["Workspace backup (*.zip)"]
+     onAccepted:{
+      recoveryDialog.busy=true
+      recoveryDialog.status=""
+      bridge.importWorkspaceBackup(selectedFile)
+     }
+    }
+    FileDialog {
+     id:exportWorkspaceDialog
+     objectName:"workspaceExportDestination"
+     title:"Export workspace backup"
+     fileMode:FileDialog.SaveFile
+     defaultSuffix:"zip"
+     nameFilters:["Workspace backup (*.zip)"]
+     onAccepted:{
+      recoveryDialog.busy=true
+      recoveryDialog.status=""
+      bridge.exportWorkspaceBackup(backupList.currentText,selectedFile)
+     }
+    }
     Connections {
      target:bridge
      function onWorkspaceRecoveryFinished(result,error) {
@@ -416,6 +441,7 @@ Window {
        copyList.currentIndex=index>=0 ? index : recoveryDialog.copies.length ? 0 : -1
       }
       recoveryDialog.status=result.restored ? "Restored copy: "+result.restored
+                              : result.exported ? "Exported "+result.exported
                               : result.backup ? "Saved "+result.backup.name : ""
      }
     }
@@ -439,6 +465,16 @@ Window {
        text:"Restore as copy"
        enabled:!recoveryDialog.busy && backupList.currentIndex >= 0
        onClicked:recoveryDialog.run("restoreWorkspaceBackup",backupList.currentText)
+      }
+      StudioButton {
+       text:"Import backup"
+       enabled:!recoveryDialog.busy
+       onClicked:importWorkspaceDialog.open()
+      }
+      StudioButton {
+       text:"Export backup"
+       enabled:!recoveryDialog.busy && backupList.currentIndex >= 0
+       onClicked:exportWorkspaceDialog.open()
       }
      }
      RowLayout {

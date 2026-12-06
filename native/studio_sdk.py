@@ -142,7 +142,16 @@ class StudioBridge(QObject):
         if action not in ('workspaceBackups', 'createWorkspaceBackup', 'restoreWorkspaceBackup', 'openWorkspaceCopy'):
             return
         params = {'name': archive} if action in ('restoreWorkspaceBackup', 'openWorkspaceCopy') else {}
+        self._request_workspace_recovery(action, params)
 
+    @Slot(QUrl)
+    def importWorkspaceBackup(self, url):
+        if not url.isLocalFile():
+            self.workspaceRecoveryFinished.emit({}, {'code': 'invalid_path', 'message': 'Choose a local workspace backup file.'})
+            return
+        self._request_workspace_recovery('importWorkspaceBackup', {'path': url.toLocalFile()})
+
+    def _request_workspace_recovery(self, action, params):
         def finished(result):
             self.workspaceRecoveryFinished.emit(result, {})
             if 'opened' in result:
@@ -151,6 +160,13 @@ class StudioBridge(QObject):
         self._request(action, params, finished,
                       lambda error: self.workspaceRecoveryFinished.emit({}, error),
                       scoped=False)
+
+    @Slot(str, QUrl)
+    def exportWorkspaceBackup(self, name, url):
+        if not url.isLocalFile():
+            self.workspaceRecoveryFinished.emit({}, {'code': 'invalid_path', 'message': 'Choose a local ZIP destination.'})
+            return
+        self._request_workspace_recovery('exportWorkspaceBackup', {'name': name, 'path': url.toLocalFile()})
 
     @Slot(str, int, bool)
     def readProjectHistory(self, project_id, revision, detail):

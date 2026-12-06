@@ -58,6 +58,7 @@ type Result = {
 export class CircuitStudio implements OnDestroy {
   readonly Math = Math;
   readonly projectId = input.required<string>();
+  readonly analysisOnly = input(false);
   readonly changed = output<string>();
   readonly snapshot = signal<Snapshot | null>(null);
   readonly registry = signal<Record<string, Profile>>({});

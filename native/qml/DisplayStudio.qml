@@ -186,7 +186,7 @@ RowLayout {
                                                                 height: Math.min(panel.height, (modelData.height || Math.max(8, label.implicitHeight / studio.zoom)) * studio.zoom)
                                                                 color: modelData.type === "button" || modelData.type === "rect" && modelData.filled
                                                                 ? modelData.color || Design.accent : "transparent"
-                                                                border.color: mouse.containsMouse || index === studio.selected ? Design.accent: (modelData.color || Design.border))
+                                                                border.color: mouse.containsMouse || index === studio.selected ? Design.accent: (modelData.color || Design.border)
                                                                 border.width: ["text", "metric", "bitmap"].includes(modelData.type) && !mouse.containsMouse ? 0 : 1
                                                                 radius: modelData.type === "ellipse" ? Math.min(width, height) / 2 : 0
                                                                 clip: true

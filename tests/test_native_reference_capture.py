@@ -10,7 +10,7 @@ from engine.project import new_project
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "design/reference/screenshots/scenario-studio.jpg"
-CAPTURE = ROOT / ".work/native-qt/scenario-studio.png"
+CAPTURE = Path(os.environ.get("PARANODE_QT_REFERENCE_CAPTURE", ROOT / ".work/native-qt/scenario-studio.png"))
 
 
 class NativeReferenceCaptureTests(unittest.TestCase):
@@ -131,6 +131,8 @@ class NativeReferenceCaptureTests(unittest.TestCase):
             try:
                 # The launcher opens the same Scenario window as the taskbar and rail.
                 click(window, "workspaceLauncher")
+                item(window, "studioLauncherSearch").setProperty("text", "Scenario Studio")
+                QTest.qWait(50)
                 click(window, "launchScenario")
                 scenario = item(window, "scenarioWindow")
                 editor = item(window, "scenarioEditor")
