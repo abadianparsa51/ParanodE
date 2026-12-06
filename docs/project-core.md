@@ -32,3 +32,17 @@ Window open/close, minimize/restore, maximize, cascade and drag positions are pe
 Pending Circuit parameter edits block closing that window; pending existing-Studio edits block destructive window changes. Existing views remain available through the navigation and native taskbar. Unsupported engineering operations retain their existing explicit failures. This batch does not certify target memory use, Linux installation or physical acceptance.
 
 Functional acceptance: `python -m unittest discover -s tests -p test_workspace_native.py` after `npm run build`. The test uses an isolated temporary database and real HTTP service and Chromium, requires Playwright (`PAOS_PLAYWRIGHT` may point to an existing installation) and a browser (`PAOS_BROWSER` may specify its executable), and never skips missing prerequisites. Evidence is recorded in the implementation checkpoint.
+
+### Local authenticated project events
+
+The loopback gateway uses the existing PEE outbox for both HTTP polling and WebSocket subscriptions. Set `PAOS_GATEWAY_TOKEN` before starting the gateway to enable the local single-operator profile. The browser authenticates as `operator` through HTTP Basic and requests a short-lived WebSocket ticket scoped to an existing project. The event stream checks the exact loopback origin and project ticket. The operator profile can access the projects in that workspace. The browser uses the last delivered cursor when reconnecting. Configurations without operator authentication use loopback HTTP polling.
+
+### Managed KiCad working copies
+
+`POST /api/engineering/projects/{id}/pcb-schematic` generates native KiCad project documents and runs ERC at the requested project revision. The existing `pcb-drc`, `pcb-export` and `pcb-fabrication` operations use the same adapter and revision checks. Fabrication requires linked routing and clear electrical, ERC and DRC checks.
+
+With operator authentication, `POST /api/engineering/projects/{id}/native-working-copies` accepts `expected_revision` and the schematic `result_id`. The gateway verifies the source revision and hashes before publishing the private working directory. The manifest records the PEE result, project, source revision, semantic hash, tool identity and native file hashes.
+
+`POST /api/engineering/projects/{id}/native-working-copies/{copy}/commit` accepts `expected_revision` and passes supported PCB track edits to the existing PEE synchronization command. The working copy must still target the current project revision. Edits to the schematic, project settings or additional managed documents fail explicitly. A successful commit retains the exact accepted PCB bytes in the UPM artifact, and the KiCad adapter serves those bytes for export and rule checks. `POST /api/engineering/projects/{id}/native-working-copies/{copy}/discard` with an empty JSON object removes the private copy. Previously accepted revisions retain their artifacts.
+
+This checkpoint exposes the managed artifact workflow. The Linux display process and browser streaming provider are pending.

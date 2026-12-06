@@ -44,22 +44,41 @@
   <div class="actions">
     <button (click)="save()" [disabled]="busy() || outdated() || !layout.placements.length">
       Save PCB mapping</button
-    ><button (click)="run(false)" [disabled]="busy() || outdated() || pending">
+    ><button (click)="run('pcb-export')" [disabled]="busy() || outdated() || pending">
       Generate KiCad board</button
-    ><button (click)="run(true)" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button
+    ><button (click)="run('pcb-drc')" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button
+    ><button (click)="run('pcb-schematic')" [disabled]="busy() || outdated() || pending">
+      Generate schematic and run ERC</button
+    ><button (click)="run('pcb-fabrication')" [disabled]="busy() || outdated() || pending">
+      Generate fabrication files</button
     ><button (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
   </div>
   @if (result(); as result) {
     <section aria-label="PCB engineering result">
       <h3>PCB result · revision {{ result.revision }}</h3>
       <p>
-        {{ stale ? 'Stale engineering result' : 'Current engineering inputs' }} · Unrouted ·
+        {{ stale ? 'Stale engineering result' : 'Current engineering inputs' }} ·
+        {{ result.evidence.routing === 'LINKED_TRACKS' ? 'Linked routing' : 'Unrouted' }} ·
         Manufacturing not verified
       </p>
       <p>
         SHA256 <code>{{ result.evidence.artifact.sha256 }}</code>
       </p>
-      <button (click)="download()">Download KiCad board</button>
+      <button (click)="download(result.evidence.artifact)">Download KiCad board</button>
+      @if (result.evidence.erc; as erc) {
+        <h3>ERC: {{ erc.state }}</h3>
+        @for (sheet of erc.report.sheets; track $index) {
+          @for (issue of sheet.violations; track $index) {
+            <p>{{ issue.severity }} · {{ issue.type }} · {{ issue.description }}</p>
+          }
+        }
+      }
+      @for (file of result.evidence.schematic_artifacts ?? []; track file.name) {
+        <button (click)="download(file)">Download {{ file.name }}</button>
+      }
+      @for (file of result.evidence.fabrication_artifacts ?? []; track file.name) {
+        <button (click)="download(file)">Download {{ file.name }}</button>
+      }
       @if (result.evidence.drc; as drc) {
         <h3>DRC: {{ drc.state }}</h3>
         @for (issue of issues; track $index) {

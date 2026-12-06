@@ -31,12 +31,12 @@ class EngineeringHttpTests(unittest.TestCase):
         self.project = server.save_project(new_project("proximity-led"))
         self.path = "/api/engineering/projects/" + self.project["id"]
 
-    def call(self, path, data=None):
+    def call(self, path, data=None, headers=None):
         self.client.request(
             "GET" if data is None else "POST",
             path,
             None if data is None else json.dumps(data),
-            {} if data is None else {"Content-Type": "application/json"},
+            {**({} if data is None else {"Content-Type": "application/json"}), **(headers or {})},
         )
         response = self.client.getresponse()
         return response.status, json.loads(response.read())
@@ -346,6 +346,20 @@ class EngineeringHttpTests(unittest.TestCase):
         self.assertEqual(drc["evidence"]["drc"]["state"], "violations")
         self.assertEqual(len(drc["evidence"]["drc"]["report"]["unconnected_items"]), 1)
         self.assertFalse(drc["evidence"]["manufacturing_ready"])
+        status, schematic = self.call(
+            self.path + "/pcb-schematic", {"expected_revision": 5, "arguments": {}}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(schematic["revision"], 5)
+        self.assertIn("erc", schematic["evidence"])
+        self.assertIn("project.kicad_sch", {
+            artifact["name"] for artifact in schematic["evidence"]["schematic_artifacts"]
+        })
+        status, failure = self.call(
+            self.path + "/pcb-fabrication", {"expected_revision": 5, "arguments": {}}
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("requires linked routing", failure["error"])
         mapped = result["evidence"]["verified_pad_nets"]
         self.assertEqual(mapped["r1:2"], mapped["r2:1"])
         self.assertFalse(result["evidence"]["manufacturing_ready"])
@@ -363,6 +377,78 @@ class EngineeringHttpTests(unittest.TestCase):
             6,
         )
         self.assertTrue(self.call(self.path + "/results/" + result["id"])[1]["stale"])
+
+        status, source = self.call(
+            self.path + "/pcb-schematic", {"expected_revision": 7, "arguments": {}}
+        )
+        self.assertEqual(status, 200)
+        route = self.path + "/native-working-copies"
+        request = {"expected_revision": 7, "result_id": source["id"]}
+        self.assertEqual(self.call(route, request)[0], 403)
+        import base64
+        import hashlib
+
+        credentials = base64.b64encode(b"operator:integration-test").decode()
+        headers = {"Authorization": "Basic " + credentials}
+        with patch.dict(os.environ, {"PAOS_GATEWAY_TOKEN": "integration-test"}):
+            self.assertEqual(self.call(route, request)[0], 401)
+            self.assertEqual(self.call(route, {**request, "expected_revision": 4}, headers)[0], 409)
+            status, session = self.call(route, request, headers)
+            self.assertEqual(status, 201)
+            self.assertEqual(session["source_revision"], 7)
+            self.assertEqual(session["source_result_id"], source["id"])
+            names = {item["name"] for item in session["files"]}
+            self.assertTrue({"project.kicad_pcb", "project.kicad_sch", "project.kicad_pro"} <= names)
+            folder = server.DATA / "native-app-sessions" / session["id"]
+            for item in session["files"]:
+                data = (folder / item["name"]).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), item["sha256"])
+            import subprocess
+            from engine.kicad_adapter import installed
+
+            board = folder / "project.kicad_pcb"
+            commit = route + "/" + session["id"] + "/commit"
+            schematic_file = folder / "project.kicad_sch"
+            initial = schematic_file.read_bytes()
+            schematic_file.write_bytes(initial + b"\n")
+            self.assertEqual(self.call(commit, {"expected_revision": 7}, headers)[0], 400)
+            schematic_file.write_bytes(initial)
+            _, python, _ = installed()
+            # SaveBoard also writes project preferences beside its target.
+            edited = server.DATA / "edited.kicad_pcb"
+            edited.write_bytes(board.read_bytes())
+            subprocess.run(
+                [str(python), "-I", "-c", """
+import pcbnew as pcb, sys
+board = pcb.LoadBoard(sys.argv[1])
+pads = {p.GetReference(): {pad.GetNumber(): pad for pad in p.Pads()} for p in board.GetFootprints()}
+start, end = pads['r1']['2'], pads['r2']['1']
+track = pcb.PCB_TRACK(board)
+track.SetStart(start.GetPosition())
+track.SetEnd(end.GetPosition())
+track.SetWidth(pcb.FromMM(0.25))
+track.SetLayer(pcb.F_Cu)
+track.SetNet(start.GetNet())
+board.Add(track)
+assert pcb.SaveBoard(sys.argv[1], board)
+""", str(edited)],
+                check=True, timeout=30,
+            )
+            board.write_bytes(edited.read_bytes())
+            status, imported = self.call(commit, {"expected_revision": 7}, headers)
+            self.assertEqual(status, 200, imported)
+            self.assertEqual(imported["revision"], 8)
+            linked = imported["model"]["artifacts"]["kicad_routing"]
+            self.assertEqual(len(linked["tracks"]), 1)
+            self.assertEqual(base64.b64decode(linked["native_board"]["content"]), board.read_bytes())
+            status, exported = self.call(
+                self.path + "/pcb-export", {"expected_revision": 8, "arguments": {}}, headers
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(base64.b64decode(exported["evidence"]["artifact"]["content"]), board.read_bytes())
+            self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 409)
+            self.assertEqual(self.call(route + "/" + session["id"] + "/discard", {}, headers)[0], 200)
+            self.assertFalse(folder.exists())
 
     def test_multiple_ideal_components_preserve_parameters_through_legacy_save(self):
         first = {

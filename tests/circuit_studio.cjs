@@ -15,6 +15,9 @@ async function waitFor(check) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().startsWith('ERROR ')) errors.push(message.text());
+    });
     const project = await (
       await page.request.post(base + '/api/projects/new', { data: {} })
     ).json();
@@ -137,15 +140,21 @@ async function waitFor(check) {
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     );
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(base + '/#simulation');
-    await page.getByRole('heading', { name: 'Electrical analysis', exact: true }).waitFor();
-    await page.getByLabel('Reference terminal', { exact: true }).selectOption(end('supply', 'negative'));
-    await page.getByRole('button', { name: 'Run ngspice analysis', exact: true }).click();
-    await page.getByText('Result · electrical-simulation', { exact: true }).waitFor();
-    assert.equal(await page.getByRole('img', { name: 'Computed electrical waveform' }).count(), 1);
+    await page.reload();
+    const tools = page.getByRole('region', { name: 'Engineering tools window' });
+    await tools.getByRole('heading', { name: 'Electrical analysis', exact: true }).waitFor();
+    await tools.getByLabel('Reference terminal', { exact: true }).selectOption(end('supply', 'negative'));
+    await tools.getByRole('button', { name: 'Run ngspice analysis', exact: true }).click();
+    await tools.getByText('Result · electrical-simulation', { exact: true }).waitFor();
+    assert.equal(await tools.getByRole('img', { name: 'Computed electrical waveform' }).count(), 1);
+    if (process.env.PAOS_BROWSER_EVIDENCE) {
+      await page.screenshot({ path: process.env.PAOS_BROWSER_EVIDENCE + '/simulation-studio.png' });
+    }
     assert.deepEqual(errors, []);
     console.log(
-      'Circuit Studio: real component/net commands, ngspice result/provenance/export, parameter invalidation, persistence and mobile layout passed',
+      'Circuit Studio: real component/net commands, ngspice result/provenance/export, parameter invalidation, persistence, Simulation Studio and mobile layout passed',
     );
   } finally {
     await browser.close();

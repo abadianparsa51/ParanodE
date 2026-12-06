@@ -278,10 +278,16 @@ def synchronize(model, registry, baseline, edited_content):
             validate_tracks(prepared, result["tracks"])
     finally:
         SLOT.release()
+    digest = hashlib.sha256(data).hexdigest()
     return {
         "mapping_sha256": mapping_hash(prepared),
         "base_board_sha256": baseline["artifact"]["sha256"],
-        "external_board_sha256": hashlib.sha256(data).hexdigest(),
+        "external_board_sha256": digest,
+        "native_board": {
+            "name": "project.kicad_pcb", "encoding": "base64",
+            "sha256": digest, "bytes": len(data),
+            "content": base64.b64encode(data).decode("ascii"),
+        },
         "tracks": result["tracks"],
     }
 
@@ -448,6 +454,15 @@ def execute(model, registry, run_drc=False, *, operation=None):
                 board,
                 {**prepared, "libraries": str(libraries), "tracks": tracks},
             )
+            if linked and (accepted := linked.get("native_board")):
+                data = base64.b64decode(accepted["content"], validate=True)
+                if (
+                    len(data) != accepted["bytes"]
+                    or len(data) > MAX_ARTIFACT
+                    or hashlib.sha256(data).hexdigest() != accepted["sha256"]
+                ):
+                    raise ValueError("Accepted KiCad board failed integrity verification.")
+                board.write_bytes(data)
             evidence = {
                 "scope": "kicad-native-connectivity-export",
                 "physical_verified": False,

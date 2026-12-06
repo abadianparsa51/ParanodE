@@ -46,6 +46,7 @@ from .project import (
 )
 from .sbom import build_inventory
 from . import system_status, system_settings, project_core, pee, ngspice_adapter, gateway_events
+from . import native_app_sessions
 
 BASE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PAOS_DATA", BASE / ".work")).resolve()
@@ -1355,6 +1356,56 @@ class Api(BaseHTTPRequestHandler):
             404,
         )
 
+    def native_working_copy(self, project_id, identifier, action, payload):
+        if not gateway_events.operator_secret():
+            return self.json({"error": "Configure workspace operator authentication."}, 403)
+        folder = DATA / "native-app-sessions"
+        if action == "discard":
+            if payload:
+                raise ValueError("Discard takes no options.")
+            native_app_sessions.discard(folder, project_id, identifier)
+            return self.json({"discarded": True})
+        if action == "commit":
+            if set(payload) != {"expected_revision"} or type(payload["expected_revision"]) is not int:
+                raise ValueError("Choose the current project revision before importing KiCad changes.")
+            with database() as db:
+                db.execute("BEGIN IMMEDIATE")
+                engine = engineering_engine(db)
+                snapshot = engine.projects.get(project_id)
+                if snapshot.revision != payload["expected_revision"]:
+                    raise project_core.Conflict("Project revision changed; reconcile the KiCad working copy.")
+                result_id, content = native_app_sessions.kicad_board_for_import(
+                    folder, snapshot, identifier
+                )
+                result = engine.command(project_id, {
+                    "command": "SynchronizeKiCadTracks",
+                    "expected_revision": snapshot.revision,
+                    "arguments": {"base_result_id": result_id, "board_content": content},
+                })
+            return self.json(result)
+        if (
+            set(payload) != {"expected_revision", "result_id"}
+            or type(payload["expected_revision"]) is not int
+            or not isinstance(payload["result_id"], str)
+            or not re.fullmatch(r"[a-f0-9]{32}", payload["result_id"])
+        ):
+            raise ValueError("Choose the project revision and KiCad schematic result.")
+        with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            engine = engineering_engine(db)
+            snapshot = engine.projects.get(project_id)
+            if snapshot.revision != payload["expected_revision"]:
+                raise project_core.Conflict("Project revision changed; generate new KiCad documents.")
+            result = engine.result(project_id, payload["result_id"])
+            evidence = result["evidence"]
+            if result["kind"] != "pcb" or evidence.get("scope") != "kicad-schematic-erc":
+                raise ValueError("Generate the KiCad project and schematic before preparing a copy.")
+            session = native_app_sessions.prepare(
+                folder, snapshot, result, "kicad",
+                [evidence["artifact"], *evidence["schematic_artifacts"]],
+            )
+        return self.json(session, 201)
+
     def do_POST(self):
         if not self.local():
             return self.json({"error": "PA-OS runs on localhost."}, 403)
@@ -1374,6 +1425,11 @@ class Api(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object.")
             if match := re.fullmatch(
+                r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies(?:/([a-f0-9]{32})/(commit|discard))?",
+                path,
+            ):
+                return self.native_working_copy(*match.groups(), payload)
+            if match := re.fullmatch(
                 r"/api/engineering/projects/([a-f0-9]{32})/commands", path
             ):
                 with database() as db:
@@ -1381,7 +1437,7 @@ class Api(BaseHTTPRequestHandler):
                     result = engineering_engine(db).command(match[1], payload)
                 return self.json(result)
             if match := re.fullmatch(
-                r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc)",
+                r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc|pcb-schematic|pcb-fabrication)",
                 path,
             ):
                 if set(payload) != {"expected_revision", "arguments"} or not isinstance(
@@ -1404,6 +1460,8 @@ class Api(BaseHTTPRequestHandler):
                     "spice-netlist",
                     "pcb-export",
                     "pcb-drc",
+                    "pcb-schematic",
+                    "pcb-fabrication",
                     "circuit",
                 ):
                     kind, evidence = engine.tool_evidence(

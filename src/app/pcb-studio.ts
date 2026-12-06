@@ -14,13 +14,19 @@ type Snapshot = ProjectRevision & {
   model: { hardware: { components: { id: string; profile: string }[] }; pcb: Partial<Layout> };
 };
 type Issue = { type: string; description: string; severity: string };
+type Artifact = { content: string; sha256: string; name: string };
+type PcbOperation = 'pcb-export' | 'pcb-drc' | 'pcb-schematic' | 'pcb-fabrication';
 type PcbResult = {
   revision: number;
   semantic_hash: string;
   evidence: {
     scope: string;
     manufacturing_ready: boolean;
-    artifact: { content: string; sha256: string; name: string };
+    artifact: Artifact;
+    routing: string;
+    erc?: { state: string; report: { sheets: { violations: Issue[] }[] } };
+    schematic_artifacts?: Artifact[];
+    fabrication_artifacts?: Artifact[];
     drc?: {
       state: string;
       report: { violations: Issue[]; unconnected_items: Issue[]; schematic_parity: Issue[] };
@@ -172,18 +178,18 @@ export class PcbStudio implements OnDestroy {
       if (this.projectId() === current.id) this.busy.set(false);
     }
   }
-  async run(drc: boolean) {
+  async run(operation: PcbOperation) {
     const current = this.snapshot();
     if (!current || this.busy() || this.outdated()) return;
     if (this.pending) {
-      this.error.set('Save PCB mappings before export or DRC.');
+      this.error.set('Save PCB mappings before running KiCad.');
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
       const result = await this.client.request<PcbResult>(
-        'engineering/projects/' + current.id + (drc ? '/pcb-drc' : '/pcb-export'),
+        'engineering/projects/' + current.id + '/' + operation,
         { expected_revision: current.revision, arguments: {} },
       );
       if (this.projectId() === current.id) this.result.set(result);
@@ -193,9 +199,7 @@ export class PcbStudio implements OnDestroy {
       if (this.projectId() === current.id) this.busy.set(false);
     }
   }
-  download() {
-    const artifact = this.result()?.evidence.artifact;
-    if (!artifact) return;
+  download(artifact: Artifact) {
     const data = Uint8Array.from(atob(artifact.content), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([data]));
     const link = document.createElement('a');

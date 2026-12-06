@@ -1327,9 +1327,7 @@
 
         @if (page() === 'simulation' && ready()) {
           @if (project().id && !dirty()) {
-            @defer (when page() === 'simulation') {
-              <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
-            }
+            <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
           } @else {
             <p class="inline-note">Save the project before running electrical analysis.</p>
           }

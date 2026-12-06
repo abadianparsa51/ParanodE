@@ -74,6 +74,13 @@ async function waitFor(check) {
     assert.ok(content.includes(Buffer.from('(kicad_pcb')));
     const hash = require('node:crypto').createHash('sha256').update(content).digest('hex');
     await pcb.getByText('SHA256 ' + hash, { exact: true }).waitFor();
+    await pcb.getByRole('button', { name: 'Generate schematic and run ERC', exact: true }).click();
+    await pcb.getByRole('heading', { name: /^ERC: / }).waitFor();
+    const nativeSchematic = page.waitForEvent('download');
+    await pcb.getByRole('button', { name: 'Download project.kicad_sch', exact: true }).click();
+    const schematic = await require('node:fs/promises').readFile(await (await nativeSchematic).path());
+    assert.ok(schematic.includes(Buffer.from('(kicad_sch')));
+
     await pcb.getByLabel('X mm for r1', { exact: true }).fill('12');
     const window = workspace.getByRole('region', { name: 'PCB Studio window', exact: true });
     await window.getByRole('button', { name: 'Close window', exact: true }).click();

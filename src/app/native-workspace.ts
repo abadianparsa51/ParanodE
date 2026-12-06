@@ -105,16 +105,13 @@ export class NativeWorkspace implements OnDestroy {
       if (generation !== this.generation) return;
       const defaults = this.defaults();
       defaults.circuit.closed = this.activeStudio() !== 'workspace';
+      defaults.tools.closed = this.activeStudio() === 'workspace';
       this.windows.set(defaults);
       this.accept(next, true);
     } catch (error) {
       if (generation === this.generation) this.error.set(this.message(error));
     } finally {
-      if (generation === this.generation) {
-        this.busy.set(false);
-        if (this.activeStudio() !== 'workspace' && !this.snapshot()?.workspace['nativeWindows'])
-          void this.update('tools', { closed: false, minimized: false });
-      }
+      if (generation === this.generation) this.busy.set(false);
     }
   }
   private accept(next: Snapshot, layout = false) {

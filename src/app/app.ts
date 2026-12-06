@@ -714,8 +714,9 @@ export class App implements OnInit, OnDestroy {
     return this.navigation.find((item) => item.id === this.page())!;
   }
   get installed() {
+    const modules = this.catalog().modules;
     return this.project()
-      .modules.map((id) => this.hardware(id))
+      .modules.map((id) => modules.find((item) => item.id === id))
       .filter((item) => !!item);
   }
   get sensors() {

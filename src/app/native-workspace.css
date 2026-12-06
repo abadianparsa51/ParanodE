@@ -4,7 +4,10 @@
 .native-shell {
   --lime: #b5ff00;
   --workspace-line: #2b3028;
-  background: #080808;
+  --workspace-bg: #080808;
+  --workspace-panel: #111310;
+  --workspace-muted: #8c9586;
+  background: var(--workspace-bg);
   color: #fff;
   font:
     12px 'Segoe UI',
@@ -27,14 +30,14 @@ em {
 }
 .revision {
   margin-left: auto;
-  color: #8c9586;
+  color: var(--workspace-muted);
 }
 nav,
 footer {
   display: flex;
   gap: 8px;
   padding: 8px;
-  background: #111310;
+  background: var(--workspace-panel);
 }
 button,
 input {
@@ -59,7 +62,7 @@ button:hover {
 }
 .wallpaper {
   padding: 90px 40px;
-  color: #8c9586;
+  color: var(--workspace-muted);
 }
 .wallpaper h2 {
   font-size: 38px;
@@ -70,7 +73,7 @@ button:hover {
   position: absolute;
   width: min(920px, calc(100% - 24px));
   height: 650px;
-  background: #111310;
+  background: var(--workspace-panel);
   border: 1px solid #363e2e;
   border-radius: 8px;
   box-shadow: 0 12px 40px #000b;
@@ -111,7 +114,7 @@ button:hover {
 footer span {
   margin-left: auto;
   padding: 8px;
-  color: #8c9586;
+  color: var(--workspace-muted);
 }
 [role='alert'] {
   color: #ffb4a5;
@@ -147,7 +150,7 @@ nav {
   box-sizing: border-box;
 }
 .window-content {
-  background: #111310;
+  background: var(--workspace-panel);
 }
 .studio-window:focus-within {
   border-color: var(--lime);
