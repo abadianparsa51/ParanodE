@@ -119,6 +119,16 @@ class EngineeringHttpTests(unittest.TestCase):
         self.assertEqual(current["board"], "esp32-s3-mini")
         self.assertEqual(current["expected_revision"], 3)
 
+    def test_existing_project_requires_revision_on_compatibility_save(self):
+        status, changed = self.command("RenameProject", {"name": "New name"}, 1)
+        self.assertEqual(status, 200)
+        unpinned = dict(self.project)
+        del unpinned["expected_revision"]
+        self.assertEqual(self.call("/api/projects/save", unpinned)[0], 409)
+        saved = self.call(self.path)[1]
+        self.assertEqual(saved["revision"], changed["revision"])
+        self.assertEqual(saved["model"]["metadata"]["name"], "New name")
+
     def test_invalid_operation_cannot_mutate_or_execute_arbitrary_tools(self):
         self.assertEqual(self.command("RunShell", {"command": "arbitrary"}, 1)[0], 400)
         self.assertEqual(self.command("ReplaceBoard", {"board": "unknown"}, 1)[0], 400)

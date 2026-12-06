@@ -16,7 +16,7 @@ POST `/commands` accepts exactly `expected_revision`, `command`, `arguments`. Su
 
 POST `/validate` accepts expected_revision and empty arguments. POST `/simulate` accepts expected_revision and arguments containing duration/inputs, using the existing deterministic behavioral simulator. Results are recorded against a real originating revision, and rejected with HTTP 409 if semantic inputs change during execution. Workspace-only changes preserve validity, while semantic changes mark earlier results stale. No electrical/MCU emulation result is fabricated by the behavioral endpoint.
 
-Legacy GET `/api/projects` reads the canonical projection and includes expected_revision; save responses return its new revision. The Angular client preserves that token even when edits arrive during autosave. Stale token writes return HTTP 409, keeping local edits rather than overwriting another Studio's work. Older clients without a token remain compatible; full enforced optimistic writes for all adapters and the new Workspace are pending.
+Legacy GET `/api/projects` reads the canonical projection and includes expected_revision; save responses return its new revision. The Angular client preserves that token even when edits arrive during autosave. Stale token writes return HTTP 409, keeping local edits rather than overwriting another Studio's work. Existing projects require the token on compatibility saves. A missing token returns HTTP 409. New project imports can omit the token when creating a new identity. A Workspace-only update can advance the browser draft token when the draft is based on the revision preceding that update.
 
 ## Evidence
 

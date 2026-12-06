@@ -599,24 +599,37 @@ export class App implements OnInit, OnDestroy {
     clearTimeout(this.autosaveTimer);
   }
 
-  syncWorkspaceRevision(next: { id: string; revision: number }) {
-    if (this.project().id === next.id && next.revision > (this.project().expected_revision ?? 0))
-      this.project.update((project) => ({ ...project, expected_revision: next.revision }));
+  syncWorkspaceRevision(next: { id: string; fromRevision: number; revision: number }) {
+    const current = this.project();
+    if (current.id !== next.id || (current.expected_revision ?? 0) >= next.revision) return;
+    if (current.expected_revision === next.fromRevision) {
+      this.project.set({ ...current, expected_revision: next.revision });
+    } else {
+      void this.syncCircuitProject(next.id);
+    }
   }
 
   async syncCircuitProject(identifier: string) {
-    const projects = await this.get<Project[]>('projects');
-    this.recent.set(projects);
-    if (this.dirty()) {
-      this.banner.set(
-        'Engineering changes are saved. Preserve your local edits and reload the project before saving.',
-      );
-      return;
-    }
-    const saved = projects.find((project) => project.id === identifier);
-    if (saved) {
+    try {
+      const projects = await this.get<Project[]>('projects');
+      this.recent.set(projects);
+      const current = this.project();
+      const saved = projects.find((project) => project.id === identifier);
+      if (
+        current.id !== identifier ||
+        !saved ||
+        (saved.expected_revision ?? 0) <= (current.expected_revision ?? 0)
+      ) return;
+      if (this.dirty() || this.saving()) {
+        this.banner.set(
+          'Engineering changes are saved. Preserve your local edits and reload the project before saving.',
+        );
+        return;
+      }
       this.replaceProject(saved);
       void this.check();
+    } catch (error) {
+      if (this.project().id === identifier) this.error(error);
     }
   }
 
@@ -1536,6 +1549,7 @@ export class App implements OnInit, OnDestroy {
         ...document,
         id: undefined,
         updated: undefined,
+        expected_revision: undefined,
         confirmations: [],
       };
       const result = await this.post<Validation>('validate', imported);
@@ -1598,7 +1612,11 @@ export class App implements OnInit, OnDestroy {
   async restore(item: ProjectRevision) {
     if (item.project.id !== this.project().id || this.saving()) return;
     if (this.dirty() && !(await this.save(false))) return;
-    this.replaceProject({ ...item.project, confirmations: [] });
+    this.replaceProject({
+      ...item.project,
+      confirmations: [],
+      expected_revision: this.project().expected_revision,
+    });
     this.stimuli.set([]);
     this.simulation.set(null);
     this.dirty.set(true);

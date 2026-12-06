@@ -149,8 +149,8 @@ def save_project(project):
             current = repository.get(identifier)
         except FileNotFoundError:
             current = None
-        if "expected_revision" in project:
-            expected = project["expected_revision"]
+        if current or "expected_revision" in project:
+            expected = project.get("expected_revision")
             if type(expected) is not int or expected != (
                 current.revision if current else 0
             ):
@@ -1180,6 +1180,7 @@ class Api(BaseHTTPRequestHandler):
         ):
             try:
                 with database() as db:
+                    db.execute("BEGIN")
                     repository = project_core.ProjectRepository(db)
                     snapshot = repository.get(match[1])
                     if match[2]:

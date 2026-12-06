@@ -129,21 +129,46 @@ async function waitFor(check) {
     const tools = workspace.getByRole('region', { name: 'Engineering tools window' });
     await tools.waitFor();
     await tools.getByRole('heading', { name: 'Available boards', exact: true }).waitFor();
+    const localName = tools.getByLabel('Project name', { exact: true });
+    await localName.fill('Unsaved local draft');
+    current = await core();
+    const rename = await page.request.post(
+      base + '/api/engineering/projects/' + saved.id + '/commands',
+      {
+        data: {
+          expected_revision: current.revision,
+          command: 'RenameProject',
+          arguments: { name: 'Saved from another workspace' },
+        },
+      },
+    );
+    assert.equal(rename.status(), 200);
+    await page.getByText(/Engineering changes are saved/).waitFor();
+    const rejected = page.waitForResponse(
+      (reply) => reply.url().endsWith('/api/projects/save') && reply.status() === 409,
+    );
+    await tools.getByRole('button', { name: 'Save project', exact: true }).click();
+    await rejected;
+    assert.equal(await localName.inputValue(), 'Unsaved local draft');
+    assert.equal((await core()).model.metadata.name, 'Saved from another workspace');
+    await page.reload();
+    await tools.getByRole('heading', { name: 'Available boards', exact: true }).waitFor();
+    assert.equal(await localName.inputValue(), 'Saved from another workspace');
     await tools.getByRole('button', { name: 'Scan ports', exact: true }).click();
     await page.goto(base + '/#scenario');
     await tools.getByRole('heading', { name: 'Scenario Studio', exact: true }).waitFor();
     await page.goto(base + '/#deploy');
     await tools.getByRole('heading', { name: 'Deploy Center', exact: true }).waitFor();
-    await page.screenshot({ path: '.work/native-workspace-desktop.png', fullPage: true });
+    await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-desktop.png`, fullPage: true });
     // Window lifecycle remains valid on narrow displays.
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await tools.isVisible());
     assert.ok(await tools.evaluate((el) => el.getBoundingClientRect().width <= 390));
-    await page.screenshot({ path: '.work/native-workspace-mobile.png', fullPage: true });
+    await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-mobile.png`, fullPage: true });
     assert.equal(await page.locator('iframe').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, lifecycle/reload persistence, existing board/scenario/deploy controls and mobile layout passed',
+      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, existing board/scenario/deploy controls and mobile layout passed',
     );
   } finally {
     await browser.close();

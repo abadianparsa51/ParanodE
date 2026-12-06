@@ -41,7 +41,7 @@ type Snapshot = ProjectRevision & {
 export class NativeWorkspace implements OnDestroy {
   readonly projectId = input.required<string>();
   readonly changed = output<string>();
-  readonly layoutChanged = output<{ id: string; revision: number }>();
+  readonly layoutChanged = output<{ id: string; fromRevision: number; revision: number }>();
   readonly studioTemplate = input<TemplateRef<unknown>>();
   readonly studioTitle = input('Engineering tools');
   readonly activeStudio = input('workspace');
@@ -157,10 +157,14 @@ export class NativeWorkspace implements OnDestroy {
         !this.busy() &&
         next.revision > (this.snapshot()?.revision ?? -1)
       ) {
-        const semantic = this.snapshot()?.semantic_hash;
+        const previous = this.snapshot();
         this.accept(next);
-        if (semantic === next.semantic_hash)
-          this.layoutChanged.emit({ id: next.id, revision: next.revision });
+        if (previous?.semantic_hash === next.semantic_hash)
+          this.layoutChanged.emit({
+            id: next.id,
+            fromRevision: previous.revision,
+            revision: next.revision,
+          });
         else this.changed.emit(next.id);
       }
     } catch (error) {
@@ -197,7 +201,13 @@ export class NativeWorkspace implements OnDestroy {
       if (command !== 'SetWorkspace') {
         await this.circuit()?.load(next.id);
         this.changed.emit(next.id);
-      } else this.layoutChanged.emit({ id: next.id, revision: next.revision });
+      } else {
+        this.layoutChanged.emit({
+          id: next.id,
+          fromRevision: current.revision,
+          revision: next.revision,
+        });
+      }
       return true;
     } catch (error) {
       this.error.set(this.message(error));

@@ -1,5 +1,7 @@
 # ParanodE implementation
 
+On `architecture/web-first`, [the Web-first Master Engineering Directive](docs/PARANODE_WEB_FIRST_DIRECTIVE.md) supersedes conflicting native desktop and initial hardware-baseline requirements below. Keep the native implementation and its acceptance evidence as a recoverable baseline until the corresponding web workflows pass integrated acceptance. Preserve the remaining approved engineering scope and evidence requirements.
+
 - Preserve the complete scope in docs/PARANODE_MASTER_DIRECTIVE.md and docs/PARANODE_AUTONOMOUS_DIRECTIVE.md. Track progress in MASTER_IMPLEMENTATION_CHECKLIST.md; old TASKS.md retains legacy evidence.
 - Read the latest checkpoint and only relevant files. Query .work/development/source-index.json for relevant paths/symbols; never dump the complete index or lockfiles. Reuse working engines/UPM/PEE; one authoritative model and semantic mutation path.
 - Preserve data, stable identities, migrations, electrical guards, explicit flash verification, unsupported-operation failures and source-revision provenance. Physical tests are NOT_VERIFIED until actual hardware evidence exists.
