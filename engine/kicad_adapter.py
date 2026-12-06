@@ -4,10 +4,11 @@ from copy import deepcopy
 import base64, hashlib, json, math, os, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 from . import circuit, kicad_schematic, project_core
+from .native_app_sessions import MAX_FILE_BYTES
 
 SLOT = threading.BoundedSemaphore(1)
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,100}")
-MAX_ARTIFACT = 2 * 1024 * 1024
+MAX_ARTIFACT = MAX_FILE_BYTES
 MAX_TRACKS = 1024
 
 
@@ -138,7 +139,7 @@ def contents(path):
         or not 0 < path.stat().st_size <= MAX_ARTIFACT
     ):
         raise RuntimeError(
-            "KiCad artifact missing or exceeds the 2 MiB limit: " + path.name
+            "KiCad artifact missing or exceeds the configured size: " + path.name
         )
     return path.read_bytes()
 
@@ -253,7 +254,7 @@ def synchronize(model, registry, baseline, edited_content):
         raise ValueError("Submit a bounded base64 KiCad board.")
     data = base64.b64decode(edited_content, validate=True)
     if not data.lstrip().startswith(b"(kicad_pcb") or len(data) > MAX_ARTIFACT:
-        raise ValueError("Submit a native KiCad board up to 2 MiB.")
+        raise ValueError("Submit a native KiCad board within the configured size limit.")
     if not SLOT.acquire(False):
         raise RuntimeError("Another PCB operation is running.")
     try:
@@ -290,6 +291,44 @@ def synchronize(model, registry, baseline, edited_content):
         },
         "tracks": result["tracks"],
     }
+
+
+def read_artifact(item):
+    data = base64.b64decode(item["content"], validate=True)
+    if len(data) != item["bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+        raise ValueError("KiCad native artifact failed integrity verification.")
+    return data
+
+
+def accept_native_document(model, registry, baseline, edited_content):
+    prepared = validate(model, registry, model["pcb"])
+    if baseline["mapping_sha256"] != mapping_hash(prepared):
+        raise project_core.Conflict("KiCad document is based on a different shared circuit.")
+    cli, python, _ = installed()
+    if not isinstance(edited_content, str) or len(edited_content) > 4 * ((MAX_ARTIFACT + 2) // 3):
+        raise ValueError("KiCad board exceeds the configured artifact size limit.")
+    data = base64.b64decode(edited_content, validate=True)
+    if len(data) > MAX_ARTIFACT:
+        raise ValueError("KiCad board exceeds the configured artifact size limit.")
+    with tempfile.TemporaryDirectory(prefix="paranode-kicad-document-") as directory:
+        folder = Path(directory)
+        board = folder / "project.kicad_pcb"
+        board.write_bytes(data)
+        for item in baseline["schematic_artifacts"]:
+            (folder / item["name"]).write_bytes(read_artifact(item))
+        original = folder / "baseline.kicad_pcb"
+        original.write_bytes(read_artifact(baseline["artifact"]))
+        contract = worker(python, folder, original, {"native_document": None})["connectivity"]
+        details = worker(python, folder, board, {"native_document": contract})
+        return {
+            "mapping_sha256": mapping_hash(prepared),
+            "board": artifact(board),
+            "documents": baseline["schematic_artifacts"],
+            "connectivity": contract,
+            "drc": report(cli, folder, "drc", board),
+            "tool": {"name": "KiCad pcbnew", "version": details["version"],
+                     "executable_sha256": hashlib.sha256(cli.read_bytes()).hexdigest()},
+        }
 
 
 def report(cli, folder, kind, source):
@@ -439,6 +478,7 @@ def execute(model, registry, run_drc=False, *, operation=None):
             folder = Path(directory)
             board = folder / "project.kicad_pcb"
             digest = mapping_hash(prepared)
+            composite = model["artifacts"].get("kicad_project")
             linked = model["artifacts"].get("kicad_routing")
             tracks = []
             if linked:
@@ -448,12 +488,18 @@ def execute(model, registry, run_drc=False, *, operation=None):
                     )
                 tracks = linked["tracks"]
                 validate_tracks(prepared, tracks)
-            details = worker(
-                python,
-                folder,
-                board,
-                {**prepared, "libraries": str(libraries), "tracks": tracks},
-            )
+            if composite:
+                if composite["mapping_sha256"] != digest:
+                    raise project_core.Conflict("The native KiCad document requires reconciliation with the shared layout and nets.")
+                board.write_bytes(read_artifact(composite["board"]))
+                for item in composite["documents"]:
+                    (folder / item["name"]).write_bytes(read_artifact(item))
+                details = worker(python, folder, board, {"native_document": composite["connectivity"]})
+            else:
+                details = worker(
+                    python, folder, board,
+                    {**prepared, "libraries": str(libraries), "tracks": tracks},
+                )
             if linked and (accepted := linked.get("native_board")):
                 data = base64.b64decode(accepted["content"], validate=True)
                 if (
@@ -467,7 +513,7 @@ def execute(model, registry, run_drc=False, *, operation=None):
                 "scope": "kicad-native-connectivity-export",
                 "physical_verified": False,
                 "manufacturing_ready": False,
-                "routing": "LINKED_TRACKS" if tracks else "NOT_ROUTED",
+                "routing": "NATIVE_GEOMETRY" if composite else "LINKED_TRACKS" if tracks else "NOT_ROUTED",
                 "verified_tracks": tracks,
                 "copper_pads": details["copper_pads"],
                 "tool": {
@@ -480,27 +526,31 @@ def execute(model, registry, run_drc=False, *, operation=None):
                 "artifact": artifact(board),
                 "verified_pad_nets": details["pad_nets"],
             }
-            if operation or run_drc:
+            if (operation or run_drc) and not composite:
                 project_files(folder, prepared, details["version"])
             if operation:
-                schematic, expected = kicad_schematic.write(folder, model, prepared)
-                netlist = folder / "netlist.xml"
-                run(
-                    [
-                        cli,
-                        "sch",
-                        "export",
-                        "netlist",
-                        "--format",
-                        "kicadxml",
-                        "-o",
-                        netlist,
-                        schematic,
-                    ],
-                    folder,
-                )
-                contents(netlist)
-                kicad_schematic.verify(netlist, expected)
+                if composite:
+                    schematic = folder / "project.kicad_sch"
+                else:
+                    schematic, expected = kicad_schematic.write(folder, model, prepared)
+                if not composite:
+                    netlist = folder / "netlist.xml"
+                    run(
+                        [
+                            cli,
+                            "sch",
+                            "export",
+                            "netlist",
+                            "--format",
+                            "kicadxml",
+                            "-o",
+                            netlist,
+                            schematic,
+                        ],
+                        folder,
+                    )
+                    contents(netlist)
+                    kicad_schematic.verify(netlist, expected)
                 evidence.update(
                     scope="kicad-schematic-erc",
                     erc=report(cli, folder, "erc", schematic),
@@ -521,7 +571,7 @@ def execute(model, registry, run_drc=False, *, operation=None):
                 evidence["scope"] = "kicad-design-rule-check"
             if operation == "fabrication":
                 if (
-                    not tracks
+                    not (details.get("has_copper") if composite else tracks)
                     or prepared["electrical_errors"]
                     or any(
                         evidence[rule]["state"] != "passed" for rule in ("erc", "drc")

@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 import re
 import shutil
 import threading
@@ -10,9 +11,17 @@ import uuid
 
 from . import project_core
 
-MAX_SESSIONS = 12
-MAX_FILE_BYTES = 2 * 1024 * 1024
-MAX_FILES = 32
+def policy_limit(name, default):
+    value = int(os.environ.get(name, default))
+    if value < 1:
+        raise ValueError(f"{name} must be a positive integer.")
+    return value
+
+
+MAX_SESSIONS = policy_limit("PAOS_NATIVE_MAX_COPIES", 32)
+MAX_FILE_BYTES = policy_limit("PAOS_NATIVE_MAX_FILE_BYTES", 64 * 1024**2)
+MAX_FILES = policy_limit("PAOS_NATIVE_MAX_FILES", 256)
+MAX_COPY_BYTES = policy_limit("PAOS_NATIVE_MAX_COPY_BYTES", 256 * 1024**2)
 LOCK = threading.Lock()
 
 
@@ -27,6 +36,7 @@ def prepare(root, snapshot, result, application, artifacts):
     if not 1 <= len(artifacts) <= MAX_FILES:
         raise ValueError("Native working copy has an unsupported file count.")
 
+    total = 0
     files = {}
     descriptors = []
     for artifact in artifacts:
@@ -40,6 +50,9 @@ def prepare(root, snapshot, result, application, artifacts):
         size = artifact["bytes"]
         if type(size) is not int or not 0 < size <= MAX_FILE_BYTES:
             raise ValueError("Native artifact exceeds the working-copy size limit.")
+        total += size
+        if total > MAX_COPY_BYTES:
+            raise ValueError("Native working copy exceeds the configured total size.")
         encoded = artifact["content"]
         if artifact["encoding"] != "base64" or len(encoded) != 4 * ((size + 2) // 3):
             raise ValueError("Native artifact has an invalid encoding.")
@@ -107,7 +120,7 @@ def kicad_board_for_import(root, snapshot, identifier):
             if item["name"] != "project.kicad_pcb" and hashlib.sha256(
                 contents(directory / item["name"])
             ).hexdigest() != item["sha256"]:
-                raise ValueError("KiCad import supports routing edits only. Other saved files changed.")
+                raise ValueError("KiCad board import cannot accept changes to the other saved documents.")
         if any(
             path.name not in names
             and (

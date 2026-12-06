@@ -1,12 +1,14 @@
 <section aria-label="PCB Studio">
   <h2>PCB Studio</h2>
-  <p>
-    Assign installed footprints and pad numbers explicitly. Exported connectivity has no routed
-    tracks.
-  </p>
+  @if (snapshot()?.model?.artifacts?.kicad_project) {
+    <p>The accepted KiCad document stores the physical board geometry.</p>
+  } @else {
+    <p>Assign installed footprints and pad numbers explicitly to generate a KiCad board.</p>
+  }
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
+  @if (!snapshot()?.model?.artifacts?.kicad_project) {
   <div class="dimensions">
     <label
       >Board width mm<input
@@ -41,10 +43,14 @@
   } @empty {
     <p>Add engineering components in Circuit Studio before assigning footprints.</p>
   }
+  }
   <div class="actions">
+    @if (!snapshot()?.model?.artifacts?.kicad_project) {
     <button (click)="save()" [disabled]="busy() || outdated() || !layout.placements.length">
       Save PCB mapping</button
-    ><button (click)="run('pcb-export')" [disabled]="busy() || outdated() || pending">
+    >
+    }
+    <button (click)="run('pcb-export')" [disabled]="busy() || outdated() || pending">
       Generate KiCad board</button
     ><button (click)="run('pcb-drc')" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button
     ><button (click)="run('pcb-schematic')" [disabled]="busy() || outdated() || pending">
@@ -58,7 +64,7 @@
       <h3>PCB result · revision {{ result.revision }}</h3>
       <p>
         {{ stale ? 'Stale engineering result' : 'Current engineering inputs' }} ·
-        {{ result.evidence.routing === 'LINKED_TRACKS' ? 'Linked routing' : 'Unrouted' }} ·
+        {{ result.evidence.routing === 'NATIVE_GEOMETRY' ? 'Native geometry' : result.evidence.routing === 'LINKED_TRACKS' ? 'Linked routing' : 'Unrouted' }} ·
         Manufacturing not verified
       </p>
       <p>

@@ -449,6 +449,63 @@ assert pcb.SaveBoard(sys.argv[1], board)
             self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 409)
             self.assertEqual(self.call(route + "/" + session["id"] + "/discard", {}, headers)[0], 200)
             self.assertFalse(folder.exists())
+            status, source = self.call(
+                self.path + "/pcb-schematic", {"expected_revision": 8, "arguments": {}}, headers
+            )
+            self.assertEqual(status, 200)
+            status, copy = self.call(
+                route, {"expected_revision": 8, "result_id": source["id"]}, headers
+            )
+            self.assertEqual(status, 201)
+            managed = server.DATA / "native-app-sessions" / copy["id"] / "project.kicad_pcb"
+            edited.write_bytes(managed.read_bytes())
+            subprocess.run(
+                [str(python), "-I", "-c", """
+import pcbnew as pcb, sys
+board = pcb.LoadBoard(sys.argv[1])
+footprint = next(p for p in board.GetFootprints() if p.GetReference() == 'r1')
+footprint.SetPosition(footprint.GetPosition() + pcb.VECTOR2I(pcb.FromMM(1), 0))
+track = next(iter(board.GetTracks()))
+via = pcb.PCB_VIA(board)
+via.SetPosition(track.GetEnd())
+via.SetLayerPair(pcb.F_Cu, pcb.B_Cu)
+via.SetWidth(pcb.FromMM(0.6))
+via.SetDrill(pcb.FromMM(0.3))
+via.SetNet(track.GetNet())
+board.Add(via)
+zone = pcb.ZONE(board)
+zone.SetLayer(pcb.B_Cu)
+zone.SetNet(track.GetNet())
+outline = zone.Outline()
+outline.NewOutline()
+for x, y in [(2, 2), (20, 2), (20, 20), (2, 20)]:
+    outline.Append(pcb.FromMM(x), pcb.FromMM(y))
+board.Add(zone)
+assert pcb.SaveBoard(sys.argv[1], board)
+footprint.SetReference('unmapped')
+assert pcb.SaveBoard(sys.argv[2], board)
+""", str(edited), str(edited.with_name("unmapped.kicad_pcb"))],
+                check=True, timeout=30,
+            )
+            commit = route + "/" + copy["id"] + "/commit-documents"
+            managed.write_bytes(edited.with_name("unmapped.kicad_pcb").read_bytes())
+            self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 400)
+            managed.write_bytes(edited.read_bytes())
+            status, imported = self.call(commit, {"expected_revision": 8}, headers)
+            self.assertEqual(status, 200, imported)
+            self.assertEqual(imported["revision"], 9)
+            self.assertIn(b"(via", edited.read_bytes())
+            self.assertIn(b"(zone", edited.read_bytes())
+            native = imported["model"]["artifacts"]["kicad_project"]
+            self.assertEqual(native["base_revision"], 8)
+            self.assertEqual(base64.b64decode(native["board"]["content"]), edited.read_bytes())
+            status, exported = self.call(
+                self.path + "/pcb-export", {"expected_revision": 9, "arguments": {}}, headers
+            )
+            self.assertEqual(status, 200, exported)
+            self.assertEqual(exported["evidence"]["routing"], "NATIVE_GEOMETRY")
+            self.assertEqual(base64.b64decode(exported["evidence"]["artifact"]["content"]), edited.read_bytes())
+
 
     def test_multiple_ideal_components_preserve_parameters_through_legacy_save(self):
         first = {

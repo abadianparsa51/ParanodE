@@ -11,7 +11,11 @@ type Placement = {
 };
 type Layout = { width_mm: number; height_mm: number; placements: Placement[] };
 type Snapshot = ProjectRevision & {
-  model: { hardware: { components: { id: string; profile: string }[] }; pcb: Partial<Layout> };
+  model: {
+    hardware: { components: { id: string; profile: string }[] };
+    pcb: Partial<Layout>;
+    artifacts?: { kicad_project?: { base_revision: number } };
+  };
 };
 type Issue = { type: string; description: string; severity: string };
 type Artifact = { content: string; sha256: string; name: string };

@@ -135,11 +135,31 @@ class EngineeringEngine:
                 model["communication"] = deepcopy(args["configuration"])
             elif name == "ReplacePCBLayout":
                 self.fields(args, {"layout"})
+                if "kicad_project" in model["artifacts"] and model["pcb"] != args["layout"]:
+                    raise core.Conflict("Reconcile the accepted KiCad document before replacing its shared mapping.")
                 from . import kicad_adapter
 
                 kicad_adapter.validate(model, self.registry, args["layout"])
                 model["pcb"] = deepcopy(args["layout"])
+            elif name == "CommitKiCadDocument":
+                from . import kicad_adapter
+
+                self.fields(args, {"base_result_id", "board_content"})
+                base = self.result(identifier, args["base_result_id"])
+                if base["stale"] or base["revision"] != before.revision:
+                    raise core.Conflict("Generate KiCad documents at the current project revision.")
+                if base["kind"] != "pcb" or base["evidence"].get("scope") != "kicad-schematic-erc":
+                    raise ValueError("Choose a revision-bound KiCad project export.")
+                accepted = kicad_adapter.accept_native_document(
+                    model, self.registry, base["evidence"], args["board_content"]
+                )
+                model["artifacts"]["kicad_project"] = {
+                    **accepted, "base_result_id": base["id"], "base_revision": base["revision"],
+                }
+                model["artifacts"].pop("kicad_routing", None)
             elif name in ("SynchronizeKiCadTracks", "AddKiCadTrack"):
+                if "kicad_project" in model["artifacts"]:
+                    raise ValueError("Use the native KiCad working copy to edit this board.")
                 self.fields(
                     args,
                     {
@@ -178,6 +198,8 @@ class EngineeringEngine:
                     "base_revision": base["revision"],
                 }
             elif name == "ClearKiCadTracks":
+                if "kicad_project" in model["artifacts"]:
+                    raise ValueError("Use the native KiCad working copy to edit this board.")
                 self.fields(args, set())
                 model["artifacts"].pop("kicad_routing", None)
             elif name == "AddCircuitComponent":

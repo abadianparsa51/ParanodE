@@ -1365,7 +1365,7 @@ class Api(BaseHTTPRequestHandler):
                 raise ValueError("Discard takes no options.")
             native_app_sessions.discard(folder, project_id, identifier)
             return self.json({"discarded": True})
-        if action == "commit":
+        if action in ("commit", "commit-documents"):
             if set(payload) != {"expected_revision"} or type(payload["expected_revision"]) is not int:
                 raise ValueError("Choose the current project revision before importing KiCad changes.")
             with database() as db:
@@ -1378,7 +1378,7 @@ class Api(BaseHTTPRequestHandler):
                     folder, snapshot, identifier
                 )
                 result = engine.command(project_id, {
-                    "command": "SynchronizeKiCadTracks",
+                    "command": "CommitKiCadDocument" if action == "commit-documents" else "SynchronizeKiCadTracks",
                     "expected_revision": snapshot.revision,
                     "arguments": {"base_result_id": result_id, "board_content": content},
                 })
@@ -1425,7 +1425,7 @@ class Api(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object.")
             if match := re.fullmatch(
-                r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies(?:/([a-f0-9]{32})/(commit|discard))?",
+                r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies(?:/([a-f0-9]{32})/(commit-documents|commit|discard))?",
                 path,
             ):
                 return self.native_working_copy(*match.groups(), payload)

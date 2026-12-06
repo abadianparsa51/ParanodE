@@ -7,6 +7,24 @@ import pcbnew as pcb
 
 def main():
     data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    if "native_document" in data:
+        native = data["native_document"]
+        board = pcb.LoadBoard(sys.argv[2])
+        current = native_connectivity(board)
+        if native is not None and native != current:
+            raise ValueError("KiCad document changes the shared footprint, pad or net mapping.")
+        print(json.dumps({
+            "version": pcb.GetBuildVersion(),
+            "pad_nets": {
+                ref + ":" + pad: net
+                for ref, footprint in current["footprints"].items()
+                for pad, net in footprint["pads"].items()
+            },
+            "copper_pads": copper_pads(board),
+            "has_copper": bool(list(board.GetTracks()) or list(board.Zones())),
+            "connectivity": current,
+        }))
+        return
     layout = data["layout"]
     board = pcb.BOARD()
     nets = {}
@@ -99,6 +117,35 @@ def main():
             }
         )
     )
+
+
+def native_connectivity(board):
+    footprints = {}
+    for footprint in board.GetFootprints():
+        ref = footprint.GetReference()
+        if ref in footprints:
+            raise ValueError("KiCad contains a duplicate engineering component reference.")
+        pads = {}
+        for pad in footprint.Pads():
+            number, net = pad.GetNumber(), pad.GetNetname()
+            if not number:
+                if net:
+                    raise ValueError("An unmapped KiCad pad is connected to a net.")
+                continue
+            if number in pads and pads[number] != net:
+                raise ValueError("Duplicate KiCad pad numbers have inconsistent nets.")
+            pads[number] = net
+        item = footprint.GetFPID()
+        footprints[ref] = {"library": f"{item.GetLibNickname()}:{item.GetLibItemName()}", "pads": pads}
+    nets = sorted(str(name) for name in board.GetNetsByName().keys() if name)
+    copper = [
+        *board.GetTracks(),
+        *(zone for zone in board.Zones()
+          if zone.IsOnCopperLayer() and not zone.GetIsRuleArea()),
+    ]
+    if any(item.GetNetname() not in nets for item in copper):
+        raise ValueError("KiCad copper must use a declared project net.")
+    return {"footprints": footprints, "nets": nets}
 
 
 def copper_pads(board):
