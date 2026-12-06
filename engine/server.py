@@ -1151,13 +1151,17 @@ class Api(BaseHTTPRequestHandler):
         return self.json(batch)
 
     def do_GET(self):
-        if not self.local():
-            return self.json({"error": "PA-OS runs on localhost."}, 403)
         path = urlparse(self.path).path
         event_route = re.fullmatch(
             r"/api/engineering/projects/([a-f0-9]{32})/(events|event-ticket|event-stream)", path
         )
-        if not (event_route and event_route[2] == "event-stream") and not self.gateway_authorized():
+        streaming = bool(event_route and event_route[2] == "event-stream")
+        if streaming:
+            self.protocol_version = "HTTP/1.1"
+            self.close_connection = True
+        if not self.local():
+            return self.json({"error": "PA-OS runs on localhost."}, 403)
+        if not streaming and not self.gateway_authorized():
             return
         if event_route:
             try:

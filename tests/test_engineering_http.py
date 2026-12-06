@@ -129,6 +129,54 @@ class EngineeringHttpTests(unittest.TestCase):
         self.assertEqual(saved["revision"], changed["revision"])
         self.assertEqual(saved["model"]["metadata"]["name"], "New name")
 
+    def test_authenticated_event_stream_replays_and_scopes_the_outbox(self):
+        import base64
+        from websockets.exceptions import InvalidStatus
+        from websockets.sync.client import connect
+
+        base = f"127.0.0.1:{self.client.port}"
+        with patch.dict(os.environ, {"PAOS_GATEWAY_TOKEN": "integration-test"}):
+            self.assertEqual(self.call(self.path + "/event-ticket")[0], 401)
+            credentials = base64.b64encode(b"operator:integration-test").decode()
+            self.client.request(
+                "GET", self.path + "/event-ticket",
+                headers={"Authorization": "Basic " + credentials},
+            )
+            response = self.client.getresponse()
+            self.assertEqual(response.status, 200)
+            ticket = json.loads(response.read())["ticket"]
+
+            def subscribe(path, origin):
+                return connect(
+                    "ws://" + base + path + "/event-stream?after=0",
+                    origin=origin, subprotocols=[ticket], proxy=None,
+                )
+
+            other = "/api/engineering/projects/" + "0" * 32
+            for path, origin in [(other, "http://" + base), (self.path, "http://foreign.invalid")]:
+                with self.assertRaises(InvalidStatus) as rejected:
+                    subscribe(path, origin)
+                self.assertEqual(rejected.exception.response.status_code, 403)
+
+            with subscribe(self.path, "http://" + base) as stream:
+                initial = json.loads(stream.recv(timeout=3))
+                self.assertEqual(initial["project_id"], self.project["id"])
+                self.assertEqual(initial["revision"], 1)
+                self.client.request(
+                    "POST", self.path + "/commands",
+                    json.dumps({"expected_revision": 1, "command": "RenameProject",
+                                "arguments": {"name": "Events test"}}),
+                    headers={"Authorization": "Basic " + credentials,
+                             "Content-Type": "application/json"},
+                )
+                result = self.client.getresponse()
+                self.assertEqual(result.status, 200)
+                result.read()
+                batch = json.loads(stream.recv(timeout=3))
+                self.assertGreater(batch["cursor"], initial["cursor"])
+                self.assertEqual(batch["revision"], 2)
+                self.assertEqual(batch["events"][0]["command"], "RenameProject")
+
     def test_invalid_operation_cannot_mutate_or_execute_arbitrary_tools(self):
         self.assertEqual(self.command("RunShell", {"command": "arbitrary"}, 1)[0], 400)
         self.assertEqual(self.command("ReplaceBoard", {"board": "unknown"}, 1)[0], 400)

@@ -11,7 +11,17 @@ async function waitFor(check) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PAOS_BROWSER });
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1200 } });
+    const token = process.env.PAOS_GATEWAY_TOKEN;
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1200 },
+      httpCredentials: token ? { username: 'operator', password: token } : undefined,
+    });
+    const streamed = [];
+    page.on('websocket', (socket) => {
+      if (socket.url().includes('/event-stream?')) {
+        socket.on('framereceived', ({ payload }) => streamed.push(JSON.parse(payload)));
+      }
+    });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const project = await (
@@ -144,6 +154,11 @@ async function waitFor(check) {
     );
     assert.equal(rename.status(), 200);
     await page.getByText(/Engineering changes are saved/).waitFor();
+    if (token) {
+      await waitFor(async () =>
+        streamed.some((batch) => batch.project_id === saved.id && batch.revision === current.revision + 1),
+      );
+    }
     const rejected = page.waitForResponse(
       (reply) => reply.url().endsWith('/api/projects/save') && reply.status() === 409,
     );

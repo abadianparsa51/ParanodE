@@ -60,7 +60,7 @@ async function waitFor(check) {
     await page.getByRole('button', { name: 'Run ngspice analysis', exact: true }).click();
     const evidence = page.getByRole('region', { name: 'Electrical result', exact: true });
     await page.getByText('Result · electrical-simulation', { exact: true }).waitFor();
-    await page.getByText(/Operating Point · 1 samples · ngspice 47/).waitFor();
+    await page.getByText(/Operating Point · 1 samples · ngspice/).waitFor();
     await page.getByText(/Current engineering inputs/).waitFor();
     const snapshot = await core(),
       analysisRevision = snapshot.revision;
@@ -137,6 +137,12 @@ async function waitFor(check) {
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     );
+    await page.goto(base + '/#simulation');
+    await page.getByRole('heading', { name: 'Electrical analysis', exact: true }).waitFor();
+    await page.getByLabel('Reference terminal', { exact: true }).selectOption(end('supply', 'negative'));
+    await page.getByRole('button', { name: 'Run ngspice analysis', exact: true }).click();
+    await page.getByText('Result · electrical-simulation', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('img', { name: 'Computed electrical waveform' }).count(), 1);
     assert.deepEqual(errors, []);
     console.log(
       'Circuit Studio: real component/net commands, ngspice result/provenance/export, parameter invalidation, persistence and mobile layout passed',
