@@ -397,6 +397,13 @@ class EngineeringHttpTests(unittest.TestCase):
             self.assertEqual(status, 201)
             self.assertEqual(session["source_revision"], 7)
             self.assertEqual(session["source_result_id"], source["id"])
+            viewer_route = route + "/" + session["id"] + "/display-"
+            self.assertEqual(self.call(viewer_route + "status")[0], 401)
+            status, info = self.call(viewer_route + "status", headers=headers)
+            self.assertEqual(status, 200)
+            self.assertFalse(info["running"])
+            self.assertEqual(self.call(viewer_route + "ticket", headers=headers)[0], 409)
+            self.assertEqual(self.call(viewer_route + "stream", headers=headers)[0], 403)
             names = {item["name"] for item in session["files"]}
             self.assertTrue({"project.kicad_pcb", "project.kicad_sch", "project.kicad_pro"} <= names)
             folder = server.DATA / "native-app-sessions" / session["id"]

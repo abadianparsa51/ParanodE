@@ -51,3 +51,9 @@ code {
 [role='alert'] {
   color: #ffb4a5;
 }
+.native-viewport {
+  height: min(64vh, 780px);
+  min-height: 280px;
+  background: #080808;
+  border: 1px solid #2b3028;
+}

@@ -59,6 +59,29 @@
       Generate fabrication files</button
     ><button (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
   </div>
+  <section aria-label="Native KiCad editor">
+    @if (nativeCopy(); as copy) {
+      <p>KiCad working copy · source revision {{ copy.source_revision }}</p>
+      <div class="actions">
+        @if (copy.running) {
+          <button (click)="updateCopy('display-start')" [disabled]="busy() || connection() === 'KiCad connected'">Reconnect viewer</button>
+          <button (click)="updateCopy('display-stop')" [disabled]="busy()">Stop editor after saving</button>
+        } @else {
+          <button (click)="updateCopy('display-start')" [disabled]="busy()">Start KiCad editor</button>
+          <button (click)="updateCopy('commit-documents')" [disabled]="busy() || snapshot()?.revision !== copy.source_revision">Commit saved board</button>
+          <button (click)="updateCopy('discard')" [disabled]="busy()">Discard working copy</button>
+        }
+      </div>
+      @if (copy.running) {
+        <p role="status">{{ connection() }}</p>
+        <div #nativeViewport class="native-viewport" aria-label="KiCad display"></div>
+      }
+    } @else {
+      <button (click)="createCopy()" [disabled]="busy() || outdated() || pending || !snapshot()">
+        Open KiCad editor
+      </button>
+    }
+  </section>
   @if (result(); as result) {
     <section aria-label="PCB engineering result">
       <h3>PCB result · revision {{ result.revision }}</h3>

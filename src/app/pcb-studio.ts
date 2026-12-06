@@ -1,4 +1,4 @@
-import { Component, OnDestroy, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, OnDestroy, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ProjectRevision, StudioClient } from './studio-sdk';
 type Placement = {
@@ -20,7 +20,13 @@ type Snapshot = ProjectRevision & {
 type Issue = { type: string; description: string; severity: string };
 type Artifact = { content: string; sha256: string; name: string };
 type PcbOperation = 'pcb-export' | 'pcb-drc' | 'pcb-schematic' | 'pcb-fabrication';
+type NativeCopy = { id: string; project_id: string; source_revision: number; running?: boolean };
+type Viewer = EventTarget & { scaleViewport: boolean; resizeSession: boolean; disconnect(): void };
+type ViewerConstructor = new (
+  element: HTMLElement, endpoint: string, options: { wsProtocols: string[] },
+) => Viewer;
 type PcbResult = {
+  id: string;
   revision: number;
   semantic_hash: string;
   evidence: {
@@ -52,6 +58,11 @@ export class PcbStudio implements OnDestroy {
   readonly error = signal('');
   readonly outdated = signal(false);
   readonly result = signal<PcbResult | null>(null);
+  readonly nativeCopy = signal<NativeCopy | null>(null);
+  readonly viewport = viewChild<ElementRef<HTMLElement>>('nativeViewport');
+  readonly connection = signal('');
+  private viewer?: Viewer;
+  private destroyed = false;
   layout: Layout = { width_mm: 40, height_mm: 30, placements: [] };
   private saved = '';
   private generation = 0;
@@ -60,7 +71,23 @@ export class PcbStudio implements OnDestroy {
   constructor() {
     effect(() => {
       const id = this.projectId();
-      untracked(() => void this.load(id));
+      untracked(() => {
+        this.nativeCopy.set(null);
+        void this.load(id);
+        void this.restoreCopy(id);
+      });
+    });
+    effect((cleanup) => {
+      const copy = this.nativeCopy();
+      const element = this.viewport()?.nativeElement;
+      if (!copy?.running || !element) return;
+      let cancelled = false;
+      untracked(() => void this.attachViewer(copy, element, () => cancelled));
+      cleanup(() => {
+        cancelled = true;
+        this.viewer?.disconnect();
+        this.viewer = undefined;
+      });
     });
     this.stop = this.client.watch(
       () => this.snapshot(),
@@ -69,6 +96,7 @@ export class PcbStudio implements OnDestroy {
     );
   }
   ngOnDestroy() {
+    this.destroyed = true;
     this.generation++;
     this.stop?.();
   }
@@ -201,6 +229,100 @@ export class PcbStudio implements OnDestroy {
       this.error.set(this.message(error));
     } finally {
       if (this.projectId() === current.id) this.busy.set(false);
+    }
+  }
+  private copyRoute(project: string, copy?: string) {
+    const root = 'engineering/projects/' + project + '/native-working-copies';
+    return copy ? root + '/' + copy : root;
+  }
+  private remember(copy: NativeCopy) {
+    sessionStorage.setItem('paos-kicad-' + copy.project_id, copy.id);
+    if (!this.destroyed && this.projectId() === copy.project_id) this.nativeCopy.set(copy);
+  }
+  private async restoreCopy(project: string) {
+    const key = 'paos-kicad-' + project;
+    const id = sessionStorage.getItem(key);
+    if (!id) return;
+    try {
+      const copy = await this.client.request<NativeCopy>(this.copyRoute(project, id) + '/display-status');
+      if (this.projectId() === project) this.remember(copy);
+    } catch (error) {
+      if (this.projectId() === project) this.error.set(this.message(error));
+    }
+  }
+  async createCopy() {
+    const current = this.snapshot();
+    if (!current || this.busy() || this.pending) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const result = await this.client.request<PcbResult>(
+        'engineering/projects/' + current.id + '/pcb-schematic',
+        { expected_revision: current.revision, arguments: {} },
+      );
+      const copy = await this.client.request<NativeCopy>(
+        this.copyRoute(current.id), { expected_revision: current.revision, result_id: result.id },
+      );
+      this.remember(copy);
+      if (!this.destroyed && this.projectId() === current.id) await this.updateCopy('display-start');
+    } catch (error) {
+      if (this.projectId() === current.id) this.error.set(this.message(error));
+    } finally {
+      if (this.projectId() === current.id) this.busy.set(false);
+    }
+  }
+  async updateCopy(action: 'display-start' | 'display-stop' | 'commit-documents' | 'discard') {
+    const copy = this.nativeCopy();
+    if (!copy) return;
+    const project = copy.project_id;
+    const route = this.copyRoute(project, copy.id) + '/' + action;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      if (action === 'commit-documents') {
+        await this.client.request(route, { expected_revision: this.snapshot()?.revision });
+        if (this.projectId() === project) {
+          this.changed.emit(project);
+          await this.load(project);
+        }
+      } else if (action === 'discard') {
+        await this.client.request(route, {});
+        sessionStorage.removeItem('paos-kicad-' + project);
+        if (this.projectId() === project) this.nativeCopy.set(null);
+      } else {
+        this.remember(await this.client.request<NativeCopy>(route, {}));
+      }
+    } catch (error) {
+      if (this.projectId() === project) this.error.set(this.message(error));
+    } finally {
+      if (this.projectId() === project) this.busy.set(false);
+    }
+  }
+  private async attachViewer(copy: NativeCopy, element: HTMLElement, cancelled: () => boolean) {
+    this.connection.set('Connecting to KiCad');
+    try {
+      const route = this.copyRoute(copy.project_id, copy.id);
+      const { ticket } = await this.client.request<{ ticket: string }>(route + '/display-ticket');
+      const moduleUrl = '/native-viewer/core/rfb.js';
+      const { default: RFB } : { default: ViewerConstructor } = await import(moduleUrl);
+      if (cancelled()) return;
+      const url = new URL('/api/' + route + '/display-stream', location.href);
+      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const viewer = new RFB(element, url.href, { wsProtocols: [ticket] });
+      this.viewer = viewer;
+      viewer.scaleViewport = true;
+      viewer.resizeSession = true;
+      viewer.addEventListener('connect', () => {
+        if (!cancelled()) this.connection.set('KiCad connected');
+      });
+      viewer.addEventListener('disconnect', () => {
+        if (!cancelled()) {
+          this.connection.set('KiCad disconnected');
+          this.viewer = undefined;
+        }
+      });
+    } catch (error) {
+      if (!cancelled()) this.connection.set(this.message(error));
     }
   }
   download(artifact: Artifact) {

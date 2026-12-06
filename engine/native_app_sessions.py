@@ -22,7 +22,7 @@ MAX_SESSIONS = policy_limit("PAOS_NATIVE_MAX_COPIES", 32)
 MAX_FILE_BYTES = policy_limit("PAOS_NATIVE_MAX_FILE_BYTES", 64 * 1024**2)
 MAX_FILES = policy_limit("PAOS_NATIVE_MAX_FILES", 256)
 MAX_COPY_BYTES = policy_limit("PAOS_NATIVE_MAX_COPY_BYTES", 256 * 1024**2)
-LOCK = threading.Lock()
+LOCK = threading.RLock()
 
 
 def prepare(root, snapshot, result, application, artifacts):

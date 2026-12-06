@@ -46,7 +46,7 @@ from .project import (
 )
 from .sbom import build_inventory
 from . import system_status, system_settings, project_core, pee, ngspice_adapter, gateway_events
-from . import native_app_sessions
+from . import kicad_display, native_app_sessions
 
 BASE = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PAOS_DATA", BASE / ".work")).resolve()
@@ -1151,12 +1151,40 @@ class Api(BaseHTTPRequestHandler):
             return gateway_events.stream(self, database, project_id, batch)
         return self.json(batch)
 
+    def kicad_viewer(self, project, identifier, mode):
+        secret = gateway_events.operator_secret()
+        scope = f"kicad-display:{project}:{identifier}"
+        ticket = self.headers.get("Sec-WebSocket-Protocol", "")
+        if not secret:
+            return self.json({"error": "Configure workspace operator authentication."}, 403)
+        if mode == "display-stream" and (
+            self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+            or not gateway_events.valid_ticket(scope, secret, ticket)
+        ):
+            return self.json({"error": "Invalid KiCad display authorization."}, 403)
+        directory, info = native_app_sessions.session_record(
+            DATA / "native-app-sessions", project, identifier
+        )
+        if mode == "display-status":
+            return self.json({**info, "running": kicad_display.running(directory)})
+        if mode == "display-ticket":
+            if not kicad_display.running(directory):
+                raise RuntimeError("The KiCad display is stopped.")
+            return self.json({"ticket": gateway_events.issue_ticket(scope, secret)})
+        with kicad_display.connect(directory) as transport:
+            return kicad_display.relay(self, transport, ticket)
+
     def do_GET(self):
         path = urlparse(self.path).path
         event_route = re.fullmatch(
             r"/api/engineering/projects/([a-f0-9]{32})/(events|event-ticket|event-stream)", path
         )
-        streaming = bool(event_route and event_route[2] == "event-stream")
+        viewer_route = re.fullmatch(
+            r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies/([a-f0-9]{32})/display-(status|ticket|stream)",
+            path,
+        )
+        viewer_stream = bool(viewer_route and viewer_route[3] == "stream")
+        streaming = viewer_stream or bool(event_route and event_route[2] == "event-stream")
         if streaming:
             self.protocol_version = "HTTP/1.1"
             self.close_connection = True
@@ -1164,6 +1192,26 @@ class Api(BaseHTTPRequestHandler):
             return self.json({"error": "PA-OS runs on localhost."}, 403)
         if not streaming and not self.gateway_authorized():
             return
+        if viewer_route:
+            try:
+                return self.kicad_viewer(viewer_route[1], viewer_route[2], "display-" + viewer_route[3])
+            except FileNotFoundError as error:
+                return self.json({"error": str(error)}, 404)
+            except (RuntimeError, OSError) as error:
+                return self.json({"error": str(error)}, 409)
+        if path.startswith("/native-viewer/"):
+            try:
+                root = kicad_display.viewer_root()
+                candidate = (root / unquote(path.removeprefix("/native-viewer/"))).resolve()
+                if (
+                    candidate.suffix == ".js"
+                    and any(candidate.is_relative_to(root / directory) for directory in ("core", "vendor"))
+                    and candidate.is_file()
+                ):
+                    return self.send_bytes(200, candidate.read_bytes(), "text/javascript")
+            except FileNotFoundError:
+                pass
+            return self.json({"error": "noVNC module not found."}, 404)
         if event_route:
             try:
                 return self.project_events(*event_route.groups())
@@ -1360,6 +1408,19 @@ class Api(BaseHTTPRequestHandler):
         if not gateway_events.operator_secret():
             return self.json({"error": "Configure workspace operator authentication."}, 403)
         folder = DATA / "native-app-sessions"
+        if action in ("display-start", "display-stop"):
+            if payload:
+                raise ValueError("Display lifecycle requests take no options.")
+            directory, info = native_app_sessions.session_record(folder, project_id, identifier)
+            if action == "display-start":
+                kicad_display.start(directory)
+            else:
+                kicad_display.stop(directory)
+            return self.json({**info, "running": kicad_display.running(directory)})
+        if identifier:
+            directory, _ = native_app_sessions.session_record(folder, project_id, identifier)
+            if kicad_display.running(directory):
+                raise project_core.Conflict("Save in KiCad and stop the editor before committing or discarding.")
         if action == "discard":
             if payload:
                 raise ValueError("Discard takes no options.")
@@ -1425,10 +1486,11 @@ class Api(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object.")
             if match := re.fullmatch(
-                r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies(?:/([a-f0-9]{32})/(commit-documents|commit|discard))?",
+                r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies(?:/([a-f0-9]{32})/(commit-documents|commit|discard|display-start|display-stop))?",
                 path,
             ):
-                return self.native_working_copy(*match.groups(), payload)
+                with native_app_sessions.LOCK:
+                    return self.native_working_copy(*match.groups(), payload)
             if match := re.fullmatch(
                 r"/api/engineering/projects/([a-f0-9]{32})/commands", path
             ):

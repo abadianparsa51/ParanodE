@@ -11,7 +11,11 @@ async function waitFor(check) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PAOS_BROWSER });
   try {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+    const token = process.env.PAOS_GATEWAY_TOKEN;
+    const page = await browser.newPage({
+      viewport: { width: 1600, height: 1200 },
+      httpCredentials: token ? { username: 'operator', password: token } : undefined,
+    });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const fresh = await (await page.request.post(base + '/api/projects/new', { data: {} })).json();
@@ -95,6 +99,20 @@ async function waitFor(check) {
     await pcb.getByRole('button', { name: 'Reload PCB mapping', exact: true }).click();
     await pcb.getByText(/Stale engineering result/).waitFor();
     assert.equal(await pcb.getByLabel('X mm for r1', { exact: true }).inputValue(), '10');
+    if (process.env.PAOS_TEST_KICAD_DISPLAY === '1') {
+      const editor = pcb.getByRole('region', { name: 'Native KiCad editor', exact: true });
+      await editor.getByRole('button', { name: 'Open KiCad editor' }).click();
+      await editor.getByText('KiCad connected', { exact: true }).waitFor({ timeout: 45000 });
+      const canvas = editor.locator('canvas');
+      await waitFor(() => canvas.evaluate((element) => element.width > 0 && element.height > 0));
+      await page.reload();
+      await editor.getByText('KiCad connected', { exact: true }).waitFor({ timeout: 45000 });
+      await editor.getByRole('button', { name: 'Stop editor after saving' }).click();
+      await editor.getByRole('button', { name: 'Start KiCad editor' }).waitFor();
+      await editor.getByRole('button', { name: 'Discard working copy' }).click();
+      await editor.getByRole('button', { name: 'Open KiCad editor' }).waitFor();
+      console.log('KiCad display: noVNC framebuffer, same-copy reconnect, stop and discard PASS');
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await pcb.evaluate((el) => el.getBoundingClientRect().width <= 390));
     assert.deepEqual(errors, []);
