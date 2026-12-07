@@ -9,8 +9,8 @@ On `architecture/web-first`, [the Web-first Master Engineering Directive](docs/P
 - Controller: tools/dev_controller.py; one startup command: .\Develop-ParanodE.ps1. Do not start nested controllers when PARANODE_CONTROLLER_CHILD=1. Never bypass approvals/security/usage limits. Do not modify task acceptance checks merely to make them pass.
 - Keep source/code changes reviewable and checkpoints current. No broad repeat scans, unnecessary frameworks or verbose progress. Never claim unmeasured token/resource savings.
 
-- Mandatory: docs/NATIVE_ARCHITECTURE_AUDIT.md. Preserve design/reference; final desktop is native Qt/QML on Linux ARM64, no browser/localhost desktop dependency. Angular/Chromium/HTTP are migration/test infrastructure only. All 11 native release gates require actual evidence; existing web SDK is not the native Studio SDK.
+- Mandatory: docs/NATIVE_ARCHITECTURE_AUDIT.md. Preserve design/reference and the native Qt/QML and ARM64 baseline as historical implementation evidence. On the Web-first branch, Angular owns the ParanodE workspace and native tools remain native. Preserve the engineering scope and require actual evidence for acceptance.
 
-- Current execution policy: docs/PARANODE_EXECUTION_V2.md; Raspberry Pi 3 Model B+, ARM64/1 GB/32 GB. Preserve Master scope. Native IPC is engine/native_ipc.py; reuse PEE rather than HTTP in native clients. Persisted waiting/running is not proof of a live controller; check process identity.
+- Current execution policy: docs/PARANODE_EXECUTION_V2.md; The historical Raspberry Pi 3 Model B+ release baseline does not constrain initial Web-first functional development. Preserve Master scope. Native IPC is engine/native_ipc.py; reuse PEE rather than HTTP in native clients. Persisted waiting/running is not proof of a live controller; check process identity.
 
-- Authoritative unified execution policy: docs/PARANODE_UNIFIED_EXECUTION.md (supersedes conflicting execution text; preserves all Master scope). Continue native implementation and existing dependency graph; no duplicate controller.
+- Authoritative unified execution policy: docs/PARANODE_UNIFIED_EXECUTION.md (supersedes conflicting execution text; preserves all Master scope). Keep the existing dependency graph and controller while migrating custom UI to the Web workspace.

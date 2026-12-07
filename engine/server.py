@@ -1049,6 +1049,8 @@ class Api(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
+        if self.close_connection and self.protocol_version == "HTTP/1.1":
+            self.send_header("Connection", "close")
         for name, value in headers:
             self.send_header(name, value)
         if filename:
@@ -1418,7 +1420,7 @@ class Api(BaseHTTPRequestHandler):
                 kicad_display.stop(directory)
             return self.json({**info, "running": kicad_display.running(directory)})
         if identifier:
-            directory, _ = native_app_sessions.session_record(folder, project_id, identifier)
+            directory, info = native_app_sessions.session_record(folder, project_id, identifier)
             if kicad_display.running(directory):
                 raise project_core.Conflict("Save in KiCad and stop the editor before committing or discarding.")
         if action == "discard":
@@ -1435,8 +1437,13 @@ class Api(BaseHTTPRequestHandler):
                 snapshot = engine.projects.get(project_id)
                 if snapshot.revision != payload["expected_revision"]:
                     raise project_core.Conflict("Project revision changed; reconcile the KiCad working copy.")
+                source = snapshot
+                if action == "commit-documents" and engine.projects.workspace_only_since(
+                    snapshot, info["source_revision"]
+                ):
+                    source = engine.projects.get_revision(project_id, info["source_revision"])
                 result_id, content = native_app_sessions.kicad_board_for_import(
-                    folder, snapshot, identifier
+                    folder, source, identifier
                 )
                 result = engine.command(project_id, {
                     "command": "CommitKiCadDocument" if action == "commit-documents" else "SynchronizeKiCadTracks",
@@ -1499,7 +1506,7 @@ class Api(BaseHTTPRequestHandler):
                     result = engineering_engine(db).command(match[1], payload)
                 return self.json(result)
             if match := re.fullmatch(
-                r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|spice|spice-netlist|pcb-export|pcb-drc|pcb-schematic|pcb-fabrication)",
+                r"/api/engineering/projects/([a-f0-9]{32})/(validate|simulate|circuit|guided-build|spice|spice-netlist|pcb-export|pcb-drc|pcb-schematic|pcb-fabrication)",
                 path,
             ):
                 if set(payload) != {"expected_revision", "arguments"} or not isinstance(
@@ -1525,6 +1532,7 @@ class Api(BaseHTTPRequestHandler):
                     "pcb-schematic",
                     "pcb-fabrication",
                     "circuit",
+                    "guided-build",
                 ):
                     kind, evidence = engine.tool_evidence(
                         snapshot, match[2], payload["arguments"]

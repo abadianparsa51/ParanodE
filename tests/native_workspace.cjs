@@ -36,6 +36,8 @@ async function waitFor(check) {
     await page.goto(base + '/#workspace');
     const workspace = page.getByRole('region', { name: 'ParanodE native Workspace' });
     await workspace.waitFor();
+    assert.equal(await page.locator('app-root > pa-native-workspace').count(), 1);
+    assert.equal(await page.locator('.sidebar, .breadcrumbs, .workspace > .content').count(), 0);
     await workspace.getByRole('heading', { name: 'Circuit Studio', exact: true }).waitFor();
     const hash = (await core()).semantic_hash;
     await workspace
@@ -46,7 +48,7 @@ async function waitFor(check) {
     await waitFor(async () => !(await core()).workspace.nativeWindows.project.closed);
     assert.equal((await core()).semantic_hash, hash);
     await workspace.getByLabel('Project name', { exact: true }).fill('Renamed through native PEE');
-    await workspace.getByRole('button', { name: 'Rename project', exact: true }).click();
+    await workspace.getByRole('region', { name: 'Project model window' }).getByRole('button', { name: 'Rename project', exact: true }).click();
     await waitFor(async () => (await core()).model.metadata.name === 'Renamed through native PEE');
     const inspector = workspace.getByRole('region', { name: 'Project model window' });
     await inspector.getByRole('button', { name: 'Minimize window', exact: true }).click();
@@ -106,6 +108,13 @@ async function waitFor(check) {
     await page.mouse.move(box.x + 120, box.y + 42, { steps: 10 });
     await page.mouse.up();
     await waitFor(async () => (await core()).workspace.nativeWindows.circuit.x > old.x);
+    const corner = await circuit.locator('.resize-handle').boundingBox();
+    assert.ok(corner);
+    await page.mouse.move(corner.x + 7, corner.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(corner.x - 75, corner.y - 44, { steps: 10 });
+    await page.mouse.up();
+    await waitFor(async () => (await core()).workspace.nativeWindows.circuit.width > 0);
     // External Workspace updates synchronize without changing semantic inputs.
     let current = await core();
     const semantic = current.semantic_hash;
@@ -135,8 +144,13 @@ async function waitFor(check) {
       .getByRole('button', { name: 'Circuit Studio', exact: true })
       .click();
     await circuit.waitFor();
-    await page.goto(base + '/#boards');
-    const tools = workspace.getByRole('region', { name: 'Engineering tools window' });
+    await workspace.getByRole('button', { name: 'Board Manager', exact: true }).click();
+    const tools = workspace.getByRole('region', { name: 'Board Manager window' });
+    await circuit.waitFor();
+    await waitFor(async () => (await core()).workspace.nativeWindows.boards?.closed === false);
+    await workspace.getByLabel('Window management').selectOption('tile');
+    await waitFor(async () => !!(await core()).workspace.nativeWindows.boards?.tile);
+    assert.equal(await workspace.locator('.studio-window.tiled:visible').count(), 2);
     await tools.waitFor();
     await tools.getByRole('heading', { name: 'Available boards', exact: true }).waitFor();
     const localName = tools.getByLabel('Project name', { exact: true });
@@ -171,19 +185,46 @@ async function waitFor(check) {
     assert.equal(await localName.inputValue(), 'Saved from another workspace');
     await tools.getByRole('button', { name: 'Scan ports', exact: true }).click();
     await page.goto(base + '/#scenario');
-    await tools.getByRole('heading', { name: 'Scenario Studio', exact: true }).waitFor();
+    await workspace.getByRole('region', { name: 'Scenario Studio window' })
+      .getByRole('heading', { name: 'Scenario Studio', exact: true }).waitFor();
+    await page.goto(base + '/#breadboard');
+    const breadboard = workspace.getByRole('region', { name: 'Breadboard Studio window', exact: true });
+    await breadboard.getByRole('button', { name: 'Add breadboard' }).click();
+    await breadboard.getByRole('button', { name: 'Hole a1', exact: true }).click();
+    await breadboard.getByRole('combobox', { name: 'Component', exact: true })
+      .selectOption('workspace-resistor');
+    await breadboard.getByLabel('Component pin', { exact: true }).fill('1');
+    await breadboard.getByRole('button', { name: 'Place pin', exact: true }).click();
+    await breadboard.getByText('a1 · workspace-resistor:1', { exact: true }).waitFor();
+    assert.deepEqual((await core()).model.circuit.breadboards[0].placements, [
+      { hole: 'a1', terminal: { component: 'workspace-resistor', pin: '1' } },
+    ]);
+    await breadboard.getByRole('button', { name: 'Check circuit', exact: true }).click();
+    await breadboard.getByText(/Revision \d+ · \d+ errors/).waitFor();
+    if (process.env.PAOS_BROWSER_EVIDENCE) {
+      await page.setViewportSize({ width: 1912, height: 956 });
+      await page.screenshot({path: process.env.PAOS_BROWSER_EVIDENCE + '/breadboard-studio-1912x956.png'});
+    }
+    await page.goto(base + '/#guided');
+    const guide = workspace.getByRole('region', { name: 'Guided Build window', exact: true });
+    await guide.getByRole('button', { name: 'Check circuit and load steps' }).click();
+    await guide.getByText('Place workspace-resistor:1 → breadboard-1:a1', { exact: true }).waitFor();
+    if (process.env.PAOS_BROWSER_EVIDENCE) {
+      await page.screenshot({path: process.env.PAOS_BROWSER_EVIDENCE + '/guided-build-1912x956.png'});
+    }
     await page.goto(base + '/#deploy');
-    await tools.getByRole('heading', { name: 'Deploy Center', exact: true }).waitFor();
+    const deploy = workspace.getByRole('region', { name: 'Deploy Center window' });
+    await deploy.getByRole('heading', { name: 'Deploy Center', exact: true }).waitFor();
     await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-desktop.png`, fullPage: true });
     // Window lifecycle remains valid on narrow displays.
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.ok(await tools.isVisible());
-    assert.ok(await tools.evaluate((el) => el.getBoundingClientRect().width <= 390));
+    assert.ok(await deploy.isVisible());
+    assert.ok(await deploy.evaluate((el) => el.getBoundingClientRect().width <= 390));
     await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-mobile.png`, fullPage: true });
     assert.equal(await page.locator('iframe').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, existing board/scenario/deploy controls and mobile layout passed',
+      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, board/scenario/deploy controls, canonical breadboard placement and Guided Build and mobile layout passed',
     );
   } finally {
     await browser.close();

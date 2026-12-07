@@ -146,8 +146,11 @@ class EngineeringEngine:
 
                 self.fields(args, {"base_result_id", "board_content"})
                 base = self.result(identifier, args["base_result_id"])
-                if base["stale"] or base["revision"] != before.revision:
-                    raise core.Conflict("Generate KiCad documents at the current project revision.")
+                if base["stale"] or (
+                    base["revision"] != before.revision
+                    and not self.projects.workspace_only_since(before, base["revision"])
+                ):
+                    raise core.Conflict("Generate KiCad documents for the current engineering inputs.")
                 if base["kind"] != "pcb" or base["evidence"].get("scope") != "kicad-schematic-erc":
                     raise ValueError("Choose a revision-bound KiCad project export.")
                 accepted = kicad_adapter.accept_native_document(

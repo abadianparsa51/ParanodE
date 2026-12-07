@@ -498,16 +498,23 @@ assert pcb.SaveBoard(sys.argv[2], board)
             managed.write_bytes(edited.with_name("unmapped.kicad_pcb").read_bytes())
             self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 400)
             managed.write_bytes(edited.read_bytes())
-            status, imported = self.call(commit, {"expected_revision": 8}, headers)
+            status, _ = self.call(self.path + "/commands", {
+                "expected_revision": 8,
+                "command": "SetWorkspace",
+                "arguments": {"workspace": {"nativeWindows": {"pcb": {"minimized": True}}}},
+            }, headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 409)
+            status, imported = self.call(commit, {"expected_revision": 9}, headers)
             self.assertEqual(status, 200, imported)
-            self.assertEqual(imported["revision"], 9)
+            self.assertEqual(imported["revision"], 10)
             self.assertIn(b"(via", edited.read_bytes())
             self.assertIn(b"(zone", edited.read_bytes())
             native = imported["model"]["artifacts"]["kicad_project"]
             self.assertEqual(native["base_revision"], 8)
             self.assertEqual(base64.b64decode(native["board"]["content"]), edited.read_bytes())
             status, exported = self.call(
-                self.path + "/pcb-export", {"expected_revision": 9, "arguments": {}}, headers
+                self.path + "/pcb-export", {"expected_revision": 10, "arguments": {}}, headers
             )
             self.assertEqual(status, 200, exported)
             self.assertEqual(exported["evidence"]["routing"], "NATIVE_GEOMETRY")

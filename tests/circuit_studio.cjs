@@ -143,7 +143,7 @@ async function waitFor(check) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(base + '/#simulation');
     await page.reload();
-    const tools = page.getByRole('region', { name: 'Engineering tools window' });
+    const tools = page.getByRole('region', { name: 'Simulation Studio window' });
     await tools.getByRole('heading', { name: 'Electrical analysis', exact: true }).waitFor();
     await tools.getByLabel('Reference terminal', { exact: true }).selectOption(end('supply', 'negative'));
     await tools.getByRole('button', { name: 'Run ngspice analysis', exact: true }).click();

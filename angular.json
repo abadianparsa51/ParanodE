@@ -51,6 +51,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "paranode-master.png",
+                "input": "design/reference/ParanodE-UI-UX/assets",
+                "output": "assets"
               }
             ],
             "styles": [

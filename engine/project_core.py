@@ -272,6 +272,17 @@ class ProjectRepository:
             identifier, revision, json.loads(row[0]), json.loads(row[1]), row[2]
         )
 
+    def workspace_only_since(self, snapshot, source_revision):
+        if not 0 < source_revision < snapshot.revision:
+            return False
+        return self.db.execute(
+            """SELECT 1 FROM engineering_revisions
+               WHERE project_id=? AND revision>? AND revision<=?
+                 AND (command != 'SetWorkspace' OR semantic_hash != ?)
+               LIMIT 1""",
+            (snapshot.id, source_revision, snapshot.revision, snapshot.semantic_hash),
+        ).fetchone() is None
+
     def commit(self, identifier, expected_revision, model, workspace, command):
         validate(model)
         if (

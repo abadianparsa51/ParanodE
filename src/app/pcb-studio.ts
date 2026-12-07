@@ -20,7 +20,7 @@ type Snapshot = ProjectRevision & {
 type Issue = { type: string; description: string; severity: string };
 type Artifact = { content: string; sha256: string; name: string };
 type PcbOperation = 'pcb-export' | 'pcb-drc' | 'pcb-schematic' | 'pcb-fabrication';
-type NativeCopy = { id: string; project_id: string; source_revision: number; running?: boolean };
+type NativeCopy = { id: string; project_id: string; source_revision: number; source_semantic_hash: string; running?: boolean };
 type Viewer = EventTarget & { scaleViewport: boolean; resizeSession: boolean; disconnect(): void };
 type ViewerConstructor = new (
   element: HTMLElement, endpoint: string, options: { wsProtocols: string[] },

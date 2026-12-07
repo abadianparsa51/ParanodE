@@ -68,7 +68,7 @@
           <button (click)="updateCopy('display-stop')" [disabled]="busy()">Stop editor after saving</button>
         } @else {
           <button (click)="updateCopy('display-start')" [disabled]="busy()">Start KiCad editor</button>
-          <button (click)="updateCopy('commit-documents')" [disabled]="busy() || snapshot()?.revision !== copy.source_revision">Commit saved board</button>
+          <button (click)="updateCopy('commit-documents')" [disabled]="busy() || snapshot()?.semantic_hash !== copy.source_semantic_hash">Commit saved board</button>
           <button (click)="updateCopy('discard')" [disabled]="busy()">Discard working copy</button>
         }
       </div>

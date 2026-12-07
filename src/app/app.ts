@@ -14,7 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import {
@@ -290,6 +290,8 @@ type Page =
   | 'gps'
   | 'display'
   | 'circuit'
+  | 'breadboard'
+  | 'guided'
   | 'workspace';
 type Action = 'compile' | 'clean' | 'apply' | 'flash' | 'rollback' | 'reset';
 
@@ -307,7 +309,6 @@ const emptyProject: Project = {
 @Component({
   selector: 'app-root',
   imports: [
-    NgTemplateOutlet,
     NativeWorkspace,
     CircuitStudio,
     GpsReplay,
@@ -380,7 +381,7 @@ export class App implements OnInit, OnDestroy {
     zap: Zap,
   };
   readonly navigation: { id: Page; name: string; icon: typeof Cpu; description: string }[] = [
-    { id: 'overview', name: 'Overview', icon: LayoutGrid, description: '' },
+    { id: 'overview', name: 'Project Manager', icon: Folder, description: '' },
     {
       id: 'boards',
       name: 'Board Manager',
@@ -417,6 +418,8 @@ export class App implements OnInit, OnDestroy {
       icon: CircuitBoard,
       description: 'Shared electrical nets and real circuit analysis.',
     },
+    { id: 'breadboard', name: 'Breadboard Studio', icon: CircuitBoard, description: 'Place components on registered conductor strips.' },
+    { id: 'guided', name: 'Guided Build', icon: Check, description: 'Inspect assembly steps from the current circuit.' },
     {
       id: 'wiring',
       name: 'Wiring Studio',
@@ -546,14 +549,23 @@ export class App implements OnInit, OnDestroy {
   readonly dirty = signal(false);
   readonly loading = signal(false);
   readonly preferences = signal<WorkspacePreferences>(defaultPreferences);
-  readonly showAdvanced = signal(false);
-  readonly menuOpen = signal(false);
   readonly modal = signal<'new' | 'help' | null>(null);
   readonly banner = signal('');
   readonly toast = signal('');
   readonly pickedTemplate = signal<Template | null>(null);
-  readonly dark = signal(localStorage.getItem('paos-theme') === 'dark');
+  readonly dark = signal(localStorage.getItem('paos-theme') !== 'light');
   readonly graphView = signal(false);
+  readonly boardSearch = signal('');
+  readonly boardBack = signal(false);
+  readonly selectedBoardPin = signal<number | null>(null);
+  readonly visibleBoards = computed(() => {
+    const term = this.boardSearch().trim().toLowerCase();
+    return this.catalog().boards.filter((board) =>
+      [board.name, board.chip, board.tag].some((value) => value.toLowerCase().includes(term)),
+    );
+  });
+
+
   readonly draggingBlock = signal<Block | null>(null);
   readonly toolboxSearch = signal('');
   readonly commissioning = signal<WorkspaceStatus | null>(null);
@@ -661,22 +673,6 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  get visibleNavigation() {
-    if (this.preferences().experience !== 'guided' || this.showAdvanced()) return this.navigation;
-    const basic = [
-      'overview',
-      'boards',
-      'modules',
-      'wiring',
-      'scenario',
-      'simulation',
-      'commission',
-      'deploy',
-      'monitor',
-      'system',
-    ];
-    return this.navigation.filter((item) => basic.includes(item.id) || item.id === this.page());
-  }
   applyPreferences(preferences: WorkspacePreferences) {
     this.preferences.set(preferences);
     document.documentElement.lang = preferences.locale;
@@ -697,7 +693,6 @@ export class App implements OnInit, OnDestroy {
   keyboard(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       this.modal.set(null);
-      this.menuOpen.set(false);
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
@@ -711,7 +706,16 @@ export class App implements OnInit, OnDestroy {
   }
 
   get heading() {
-    return this.navigation.find((item) => item.id === this.page())!;
+    return this.studioLabel(this.page());
+  }
+
+  studioLabel(id: string) {
+    return this.navigation.find((item) => item.id === id) ?? this.navigation[0];
+  }
+
+  openStudio(id: string) {
+    const studio = this.navigation.find((item) => item.id === id);
+    if (studio && this.page() !== studio.id) this.go(studio.id);
   }
   get installed() {
     const modules = this.catalog().modules;
@@ -1037,7 +1041,6 @@ export class App implements OnInit, OnDestroy {
     this.page.set(page);
     this.title.setTitle(`${this.heading.name} · ParanodE OS`);
     if (location.hash !== `#${page}`) location.hash = page;
-    this.menuOpen.set(false);
     this.banner.set('');
     window.scrollTo({ top: 0 });
     if (page === 'boards' || page === 'deploy' || page === 'monitor' || page === 'commission')
@@ -1057,6 +1060,7 @@ export class App implements OnInit, OnDestroy {
       return { ...rule, uid };
     });
     this.project.set({ ...project, rules });
+    this.selectedBoardPin.set(null);
     this.undoStack.set([]);
     this.redoStack.set([]);
     this.wireSelection.set(null);

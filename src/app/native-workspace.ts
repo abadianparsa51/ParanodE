@@ -1,6 +1,9 @@
+import { AssemblySnapshot, AssemblyStudio } from './assembly-studio';
+import { CircuitBoard, Folder, LucideAngularModule, Cpu } from 'lucide-angular';
 import { PcbStudio } from './pcb-studio';
 import {
   Component,
+  computed,
   OnDestroy,
   TemplateRef,
   effect,
@@ -15,7 +18,9 @@ import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragHandle, CdkDragEnd } from '@angular/cdk/drag-drop';
 import { CircuitStudio } from './circuit-studio';
 import { ProjectRevision, StudioClient } from './studio-sdk';
-type WindowId = 'circuit' | 'project' | 'tools' | 'pcb';
+type Studio = { id: string; name: string; icon: typeof Cpu; description: string };
+type WindowMode = 'cascade' | 'minimize' | 'restore' | 'tile' | 'close';
+type Tile = { column: number; row: number; columns: number; rows: number };
 type WindowState = {
   x: number;
   y: number;
@@ -23,8 +28,11 @@ type WindowState = {
   maximized: boolean;
   closed: boolean;
   z: number;
+  width?: number;
+  height?: number;
+  tile?: Tile;
 };
-type Snapshot = ProjectRevision & {
+type Snapshot = AssemblySnapshot & {
   model: {
     metadata: { name?: string };
     hardware: { board: string; components: { id: string; profile: string }[] };
@@ -34,7 +42,7 @@ type Snapshot = ProjectRevision & {
 @Component({
   selector: 'pa-native-workspace',
   standalone: true,
-  imports: [PcbStudio, NgTemplateOutlet, FormsModule, CdkDrag, CdkDragHandle, CircuitStudio],
+  imports: [AssemblyStudio, PcbStudio, NgTemplateOutlet, FormsModule, CdkDrag, CdkDragHandle, CircuitStudio, LucideAngularModule],
   templateUrl: './native-workspace.html',
   styleUrl: './native-workspace.css',
 })
@@ -43,25 +51,49 @@ export class NativeWorkspace implements OnDestroy {
   readonly changed = output<string>();
   readonly layoutChanged = output<{ id: string; fromRevision: number; revision: number }>();
   readonly studioTemplate = input<TemplateRef<unknown>>();
-  readonly studioTitle = input('Engineering tools');
+  readonly actionsTemplate = input<TemplateRef<unknown>>();
+  readonly studios = input<Studio[]>([]);
+  readonly projectName = input('');
+  readonly connectionError = input('');
+  readonly studioOpened = output<string>();
+  readonly reconnect = output<void>();
+  readonly launcherOpen = signal(false);
+  readonly definitions = computed<Studio[]>(() => [
+    ...this.studios().filter((studio) => studio.id !== 'workspace'),
+    { id: 'pcb', name: 'PCB Studio', icon: CircuitBoard, description: 'Edit the native KiCad board.' },
+    { id: 'project', name: 'Project model', icon: Folder, description: 'Inspect the canonical UPM project.' },
+  ]);
+  readonly rail = computed(() =>
+    this.definitions().filter((studio) =>
+      ['boards', 'wiring', 'scenario', 'display', 'gps', 'modules', 'breadboard', 'circuit', 'pcb', 'project'].includes(studio.id),
+    ),
+  );
   readonly activeStudio = input('workspace');
   readonly localEdits = input(false);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
-  private defaults(): Record<WindowId, WindowState> {
-    return {
-      pcb: { x: 40, y: 40, minimized: false, maximized: false, closed: true, z: 4 },
-      circuit: { x: 12, y: 14, minimized: false, maximized: false, closed: false, z: 1 },
-      project: { x: 95, y: 80, minimized: false, maximized: false, closed: true, z: 2 },
-      tools: { x: 0, y: 0, minimized: false, maximized: true, closed: true, z: 3 },
-    };
-  }
-  readonly windows = signal<Record<WindowId, WindowState>>(this.defaults());
+  readonly windows = signal<Record<string, WindowState>>({});
   readonly pcb = viewChild(PcbStudio);
   readonly circuit = viewChild(CircuitStudio);
-  readonly ids: WindowId[] = ['circuit', 'project', 'tools', 'pcb'];
+
+  private defaultWindow(id: string): WindowState {
+    return {
+      x: id === 'project' ? 95 : 12,
+      y: id === 'project' ? 80 : 14,
+      minimized: false,
+      maximized: false,
+      closed: true,
+      z: 0,
+    };
+  }
   name = '';
+  private resizing?: {
+    id: string;
+    start: { x: number; y: number; width: number; height: number };
+    bounds: { width: number; height: number };
+    previous: Record<string, WindowState>;
+  };
   private lastStudio = '';
   private readonly client = new StudioClient();
   private generation = 0;
@@ -73,16 +105,12 @@ export class NativeWorkspace implements OnDestroy {
     });
     effect(() => {
       const studio = this.activeStudio();
-      const busy = this.busy();
       const snapshot = this.snapshot();
       untracked(() => {
-        if (!snapshot) {
-          this.lastStudio = studio;
-          return;
-        }
-        if (studio === this.lastStudio || busy) return;
+        if (!snapshot || snapshot.id !== this.projectId() || studio === this.lastStudio) return;
         this.lastStudio = studio;
-        if (studio !== 'workspace') void this.update('tools', { closed: false, minimized: false });
+        const id = studio === 'workspace' ? 'circuit' : studio;
+        if (!this.windows()[id] || studio !== 'workspace') this.showWindow(id);
       });
     });
     this.stop = this.client.watch(
@@ -98,15 +126,18 @@ export class NativeWorkspace implements OnDestroy {
   }
   async load(id: string) {
     const generation = ++this.generation;
-    this.busy.set(true);
+    if (this.snapshot()?.id !== id) {
+      this.lastStudio = '';
+      this.snapshot.set(null);
+      this.windows.set({});
+    }
+    this.busy.set(!!id);
     this.error.set('');
+    this.resizing = undefined;
+    if (!id) return;
     try {
       const next = await this.client.snapshot<Snapshot>(id);
       if (generation !== this.generation) return;
-      const defaults = this.defaults();
-      defaults.circuit.closed = this.activeStudio() !== 'workspace';
-      defaults.tools.closed = this.activeStudio() === 'workspace';
-      this.windows.set(defaults);
       this.accept(next, true);
     } catch (error) {
       if (generation === this.generation) this.error.set(this.message(error));
@@ -124,20 +155,24 @@ export class NativeWorkspace implements OnDestroy {
         | Record<string, Partial<WindowState>>
         | undefined;
       const windows = { ...this.windows() };
-      for (const id of this.ids) {
+      for (const { id } of this.definitions()) {
         const item = stored?.[id];
         if (!item) continue;
+        const initial = windows[id] ?? this.defaultWindow(id);
         windows[id] = {
-          ...item,
-          x: Number.isFinite(item.x) ? Math.max(0, Math.min(800, item.x!)) : windows[id].x,
-          y: Number.isFinite(item.y) ? Math.max(0, Math.min(600, item.y!)) : windows[id].y,
-          z: Number.isFinite(item.z) ? item.z! : windows[id].z,
+          ...initial,
+          tile: this.validTile(item.tile) ? item.tile : undefined,
+          width: Number.isSafeInteger(item.width) && item.width! > 0 ? item.width : undefined,
+          height: Number.isSafeInteger(item.height) && item.height! > 0 ? item.height : undefined,
+          x: Number.isFinite(item.x) ? Math.max(0, Math.min(800, item.x!)) : initial.x,
+          y: Number.isFinite(item.y) ? Math.max(0, Math.min(600, item.y!)) : initial.y,
+          z: Number.isFinite(item.z) ? item.z! : initial.z,
           minimized: item.minimized === true,
           maximized: item.maximized === true,
           closed:
             item.closed === true &&
             !(id === 'circuit' && this.circuit()?.pendingParameters) &&
-            !(id === 'tools' && this.localEdits()) &&
+            !(this.isAngularStudio(id) && this.localEdits()) &&
             !(id === 'pcb' && this.pcb()?.pending),
         };
       }
@@ -213,30 +248,97 @@ export class NativeWorkspace implements OnDestroy {
       if (this.projectId() === current.id) this.busy.set(false);
     }
   }
-  async update(id: WindowId, patch: Partial<WindowState>) {
+  private validTile(tile: Tile | undefined): tile is Tile {
+    return !!tile &&
+      [tile.columns, tile.rows, tile.column, tile.row].every(Number.isInteger) &&
+      tile.column >= 0 && tile.column < tile.columns && tile.row >= 0 && tile.row < tile.rows;
+  }
+
+  private isAngularStudio(id: string) {
+    return id !== 'pcb' && id !== 'circuit' && id !== 'project';
+  }
+
+  private showWindow(id: string) {
+    const current = this.windows();
+    const previous = current[id] ?? this.defaultWindow(id);
+    this.windows.set({
+      ...current,
+      [id]: { ...previous, closed: false, minimized: false, z: this.nextZ(current) },
+    });
+  }
+
+  async open(id: string) {
+    this.launcherOpen.set(false);
+    this.studioOpened.emit(id);
+    await this.update(id, { closed: false, minimized: false });
+    if (this.activeStudio() === id) this.lastStudio = id;
+  }
+
+  private nextZ(windows: Record<string, WindowState>) {
+    return Math.max(0, ...Object.values(windows).map((window) => window.z)) + 1;
+  }
+
+  focus(id: string) {
+    const windows = this.windows();
+    const z = this.nextZ(windows);
+    if (windows[id].z === z - 1) return;
+    this.windows.set({ ...windows, [id]: { ...windows[id], z } });
+  }
+
+  private closeError(id: string) {
+    if (id === 'pcb' && this.pcb()?.pending) return 'Save PCB mapping edits before closing.';
+    if (id === 'circuit' && this.circuit()?.pendingParameters)
+      return 'Apply Circuit Studio parameter edits before closing.';
+    if (this.isAngularStudio(id) && this.localEdits())
+      return 'Save pending Studio edits before closing.';
+    return '';
+  }
+
+  async update(id: string, patch: Partial<WindowState>) {
     if (this.busy()) return;
-    if (patch.closed && id === 'pcb' && this.pcb()?.pending) {
-      this.error.set('Save PCB mapping edits before closing.');
-      return;
-    }
-    if (patch.closed && id === 'tools' && this.localEdits()) {
-      this.error.set('Save pending Studio edits before closing.');
-      return;
-    }
-    if (patch.closed && id === 'circuit' && this.circuit()?.pendingParameters) {
-      this.error.set('Apply Circuit Studio parameter edits before closing.');
+    const error = patch.closed && this.closeError(id);
+    if (error) {
+      this.error.set(error);
       return;
     }
     const previous = this.windows();
     const next = {
       ...previous,
-      [id]: {
-        ...previous[id],
-        ...patch,
-        z: Math.max(...Object.values(previous).map((w) => w.z)) + 1,
-      },
+      [id]: { ...(previous[id] ?? this.defaultWindow(id)), ...patch, z: this.nextZ(previous) },
     };
+    await this.persistWindows(previous, next);
+  }
+
+  async arrange(mode: WindowMode) {
+    if (this.busy()) return;
+    const previous = this.windows();
+    const ids = Object.keys(previous).filter((id) => !previous[id].closed);
+    const error = mode === 'close' && ids.map((id) => this.closeError(id)).find(Boolean);
+    if (error) {
+      this.error.set(error);
+      return;
+    }
+    const next = { ...previous };
+    const visible = ids.filter((id) => !previous[id].minimized);
+    const arranged = mode === 'tile' || mode === 'cascade' ? visible : ids;
+    const columns = Math.ceil(Math.sqrt(visible.length));
+    const rows = Math.ceil(visible.length / columns);
+    arranged.forEach((id, index) => {
+      const state = previous[id];
+      if (mode === 'tile')
+        next[id] = { ...state, maximized: false, tile: { column: index % columns, row: Math.floor(index / columns), columns, rows } };
+      else if (mode === 'cascade')
+        next[id] = { ...state, x: 12 + index * 32, y: 14 + index * 32, maximized: false, tile: undefined, width: undefined, height: undefined };
+      else if (mode === 'close') next[id] = { ...state, closed: true };
+      else next[id] = { ...state, minimized: mode === 'minimize' };
+    });
+    if (arranged.length) await this.persistWindows(previous, next);
+  }
+
+  private async persistWindows(previous: Record<string, WindowState>, next: Record<string, WindowState>) {
+    this.error.set('');
     this.windows.set(next);
+    if (this.localEdits() || !this.snapshot()) return;
     const project = this.projectId();
     if (
       !(await this.mutate('SetWorkspace', {
@@ -253,35 +355,42 @@ export class NativeWorkspace implements OnDestroy {
       this.windows.set(previous);
   }
 
-  async arrange(mode: 'cascade' | 'minimize' | 'restore') {
-    if (this.busy()) return;
-    const previous = this.windows();
-    const next = { ...previous };
-    this.ids.forEach((id, index) => {
-      next[id] = {
-        ...previous[id],
-        ...(mode === 'cascade'
-          ? { x: 12 + index * 32, y: 14 + index * 32, maximized: false, minimized: false }
-          : { minimized: mode === 'minimize' }),
-      };
-    });
-    this.windows.set(next);
-    const project = this.projectId();
-    if (
-      !(await this.mutate('SetWorkspace', {
-        workspace: {
-          ...this.snapshot()?.workspace,
-          nativeWindows: {
-            ...((this.snapshot()?.workspace['nativeWindows'] as Record<string, unknown>) ?? {}),
-            ...next,
-          },
-        },
-      })) &&
-      project === this.projectId()
-    )
-      this.windows.set(previous);
+  startResize(event: PointerEvent, id: string) {
+    if (this.busy() || event.button !== 0 || !event.isPrimary) return;
+    const handle = event.currentTarget as HTMLElement;
+    const panel = handle.parentElement!;
+    const desktop = panel.parentElement!.getBoundingClientRect();
+    const viewport = panel.getBoundingClientRect();
+    handle.setPointerCapture(event.pointerId);
+    this.resizing = {
+      id,
+      start: { x: event.clientX, y: event.clientY, width: viewport.width, height: viewport.height },
+      bounds: { width: desktop.right - viewport.left, height: desktop.bottom - viewport.top },
+      previous: this.windows(),
+    };
   }
-  async move(event: CdkDragEnd, id: WindowId) {
+
+  resize(event: PointerEvent) {
+    const operation = this.resizing;
+    if (!operation || !event.isPrimary) return;
+    const { id, start, bounds } = operation;
+    const width = Math.round(Math.min(bounds.width, Math.max(320, start.width + event.clientX - start.x)));
+    const height = Math.round(Math.min(bounds.height, Math.max(190, start.height + event.clientY - start.y)));
+    this.windows.update((current) => ({ ...current, [id]: { ...current[id], width, height } }));
+  }
+
+  finishResize(event: PointerEvent) {
+    const operation = this.resizing;
+    if (!operation || !event.isPrimary) return;
+    this.resizing = undefined;
+    if (event.type !== 'pointerup') {
+      this.windows.set(operation.previous);
+    } else if (this.windows() !== operation.previous) {
+      void this.persistWindows(operation.previous, this.windows());
+    }
+  }
+
+  async move(event: CdkDragEnd, id: string) {
     const position = this.windows()[id];
     event.source.reset();
     await this.update(id, {
