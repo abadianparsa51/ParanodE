@@ -424,6 +424,76 @@ input[type='checkbox'] { margin: 2px 0 0; accent-color: #5d792d; width: 15px; he
   .breadboard-workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .breadboard-workbench .board-stage { grid-column: 1 / -1; grid-row: 1; }
 }
+.module-workbench, .gps-workbench {
+  display: grid;
+  grid-template-columns: minmax(150px, 16%) minmax(0, 1fr) minmax(160px, 18%);
+  min-height: 390px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.module-workbench .catalog-toolbar { display: block; margin: 0; }
+.catalog-toolbar .segmented, .wiring-catalog .toolbox-blocks, .gps-controls {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.module-workbench .search { margin-top: 12px; }
+.module-stage, .gps-stage {
+  min-width: 0;
+  padding: 14px;
+  background: var(--bg) radial-gradient(#48513b 1px, transparent 1px) 0 0 / 24px 24px;
+}
+.module-stage .card-grid { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 9px; }
+.module-stage .module-card { padding: 11px; }
+.module-stage .module-card p { margin: 7px 0; }
+.module-stage .module-card .button { margin: 6px 6px 0 0; min-height: 28px; padding: 4px 8px; }
+.module-properties dl, .gps-properties dl { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.module-properties dd, .gps-properties dd { margin: 0; }
+.gps-controls .button { text-align: start; white-space: normal; }
+.gps-stage:has(> p:only-child) { display: grid; place-items: center; }
+.wiring-layout {
+  grid-template-columns: minmax(145px, 16%) minmax(0, 1fr) minmax(190px, 20%);
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.wiring-layout .panel { border: 0; border-radius: 0; background: transparent; padding: 13px; }
+.wiring-layout .validation-panel, .wiring-layout .diagram-panel { border-inline-start: 1px solid var(--line); }
+.wiring-layout .diagram-container { min-height: 345px; }
+.wiring-catalog .toolbox-block { text-align: start; }
+[data-theme='dark'] .diagram-container .svg-board { fill: #172e25; stroke: #809b75; }
+[data-theme='dark'] .diagram-container .svg-adapter { fill: #382919; stroke: #b48653; }
+[data-theme='dark'] .diagram-container .svg-net { fill: #bdc9b3; }
+.scenario-graph { display: grid; gap: 16px; }
+.scenario-graph .graph-rule {
+  background: transparent;
+  border: 0;
+  grid-template-columns: minmax(105px, 1fr) auto minmax(105px, 1fr) auto minmax(105px, 1fr);
+}
+.scenario-graph .graph-node { background: #1a1e17; border-color: #69813b; min-height: 85px; }
+.scenario-graph .graph-node small, .scenario-graph .graph-edge { color: #b5ff00; }
+.scenario-graph .graph-order { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 950px) {
+  .wiring-layout, .module-workbench, .gps-workbench { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wiring-layout .diagram-panel, .module-stage, .gps-stage { grid-column: 1 / -1; grid-row: 1; }
+  .scenario-graph .graph-rule { grid-template-columns: minmax(0, 1fr); }
+  .scenario-graph .graph-edge { justify-self: center; transform: rotate(90deg); }
+}
+@media (max-width: 480px) {
+  .wiring-layout, .module-workbench, .gps-workbench { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  .print-wiring .wiring-catalog { display: none; }
+}
+.studio-page-head {
+  min-height: 38px;
+  margin-bottom: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.studio-page-head h1 { font-size: 16px; letter-spacing: 0; }
+.studio-page-head p { margin-top: 3px; font-size: 11px; }
 .workspace-action {
   flex: 0 0 auto;
   padding: 5px;

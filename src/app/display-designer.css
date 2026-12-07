@@ -1,9 +1,46 @@
+.display-workbench { margin-top: 12px; }
+.display-workbench > .panel-head { margin: 0 0 9px; }
+.display-workbench > .panel-head h2 { font-size: 15px; }
 .designer-layout {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(200px, 1fr);
-  gap: 22px;
-  margin-top: 18px;
+  grid-template-columns: minmax(155px, 17%) minmax(0, 1fr) minmax(185px, 19%);
+  min-height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
+.designer-library, .designer-fields { padding: 14px; min-width: 0; }
+.designer-layout h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1.25px;
+  text-transform: uppercase;
+}
+.designer-library { border-inline-end: 1px solid var(--line); }
+.designer-fields { border-inline-start: 1px solid var(--line); }
+.designer-library .designer-controls, .designer-layers {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.designer-library .button, .designer-layers .button {
+  min-height: 28px;
+  padding: 5px 8px;
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: start;
+}
+.designer-layers .layer-selected { border-color: #b5ff00; }
+.designer-library input[type='file'] { width: 100%; }
+.designer-canvas {
+  min-width: 0;
+  padding: 16px;
+  background: var(--bg) radial-gradient(#48513b 1px, transparent 1px) 0 0 / 24px 24px;
+}
+.designer-preview-options { min-height: 36px; }
+.designer-preview-options label { display: flex; align-items: baseline; gap: 6px; }
+.designer-canvas .inline-note { max-width: 440px; margin: 10px auto 0; }
 .designer-controls {
   display: flex;
   flex-wrap: wrap;
@@ -18,7 +55,8 @@
 }
 svg {
   width: 100%;
-  max-width: 384px;
+  max-width: min(330px, 90%);
+  margin: 12px auto;
   border: 8px solid #26352c;
   border-radius: 7px;
   display: block;
@@ -30,8 +68,10 @@ input[type='color'] {
   width: 100%;
   height: 34px;
 }
-@media (max-width: 700px) {
-  .designer-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 770px) {
+  .designer-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .designer-canvas { grid-column: 1 / -1; grid-row: 1; }
+}
+@media (max-width: 450px) {
+  .designer-layout { grid-template-columns: minmax(0, 1fr); }
 }

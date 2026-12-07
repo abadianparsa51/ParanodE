@@ -115,7 +115,9 @@
             />
           }
         } @else if (studio !== 'ide') {
-          <div class="page-head">
+          <div class="page-head" [class.studio-page-head]="
+            ['wiring', 'boards', 'scenario', 'display', 'gps', 'modules'].includes(studio)
+          ">
             <div>
               <h1>{{ studioLabel(studio).name }}</h1>
               <p>{{ studioLabel(studio).description }}</p>
@@ -335,7 +337,9 @@
         }
 
         @if (studio === 'modules' && ready()) {
-          <div class="section-head catalog-toolbar">
+          <div class="module-workbench">
+            <aside class="studio-dock catalog-toolbar" aria-label="Module catalog filters">
+              <h2>Module catalog</h2>
             <div class="segmented" aria-label="Filter modules">
               @for (item of ['All modules', 'Sensor', 'Actuator', 'Camera']; track item) {
                 <button
@@ -351,8 +355,9 @@
               ><lucide-icon [img]="icons.Search" [size]="17"></lucide-icon
               ><input aria-label="Search modules" placeholder="Search modules" [(ngModel)]="search"
             /></label>
-          </div>
-          <div class="card-grid">
+            </aside>
+            <section class="module-stage" aria-label="Hardware catalog">
+              <div class="card-grid">
             @for (item of filteredModules; track item.id) {
               <article class="panel module-card" [class.selected]="installedModule(item.id)">
                 <div class="card-top">
@@ -387,16 +392,57 @@
                   ></lucide-icon
                   >{{ installedModule(item.id) ? 'Installed · Remove' : 'Add to project' }}
                 </button>
+                <button class="button neutral" type="button" (click)="inspectedModule.set(item.id)"
+                  [attr.aria-label]="'Properties for ' + item.name">Properties</button>
               </article>
             } @empty {
               <div class="panel empty">No modules match your search.</div>
             }
+              </div>
+            </section>
+            <aside class="studio-dock module-properties" aria-label="Module properties">
+              <h2>Module properties</h2>
+              @if (hardware(inspectedModule() ?? ''); as item) {
+                <h3>{{ item.name }}</h3>
+                <p>{{ item.notes || item.description }}</p>
+                <dl>
+                  <dt>Interface</dt><dd>{{ item.interface }}</dd>
+                  <dt>Voltage</dt><dd>{{ item.voltage }} V</dd>
+                  <dt>Version</dt><dd>{{ item.version }}</dd>
+                </dl>
+                <p>{{ installedModule(item.id) ? 'Installed in this project' : 'Not installed in this project' }}</p>
+              } @else {
+                <p>Select a module to inspect its registered specifications.</p>
+              }
+            </aside>
           </div>
         }
 
         @if (studio === 'wiring' && ready()) {
           @if (validation(); as result) {
             <div class="wiring-layout">
+              <aside class="studio-dock wiring-catalog" aria-label="Hardware catalog">
+                <h2>Hardware catalog</h2>
+                @if (availableWiringModules.length) {
+                  <details class="wiring-toolbox" open>
+                    <summary>Add hardware from catalog</summary>
+                    <div class="toolbox-blocks">
+                      @for (item of availableWiringModules; track item.id) {
+                        <button
+                          class="toolbox-block"
+                          draggable="true"
+                          (dragstart)="startModuleDrag($event, item.id)"
+                          (dragend)="draggedModule.set(null)"
+                          (click)="placeWiringModule(item.id)"
+                        >
+                          {{ item.name }}
+                        </button>
+                      }
+                    </div>
+                  </details>
+                }
+                <button type="button" class="button neutral" (click)="go('modules')">Open Module Store</button>
+              </aside>
               <section class="panel diagram-panel">
                 <div class="panel-head">
                   <div>
@@ -444,24 +490,6 @@
                     <button class="button neutral" (click)="rotateBoard()">Rotate board</button>
                   }
                 </div>
-                @if (availableWiringModules.length) {
-                  <details class="wiring-toolbox">
-                    <summary>Add hardware from catalog</summary>
-                    <div class="toolbox-blocks">
-                      @for (item of availableWiringModules; track item.id) {
-                        <button
-                          class="toolbox-block"
-                          draggable="true"
-                          (dragstart)="startModuleDrag($event, item.id)"
-                          (dragend)="draggedModule.set(null)"
-                          (click)="placeWiringModule(item.id)"
-                        >
-                          {{ item.name }}
-                        </button>
-                      }
-                    </div>
-                  </details>
-                }
                 <div
                   #wiringViewport
                   class="diagram-container"
@@ -750,10 +778,20 @@
               <section class="panel validation-panel">
                 <div class="panel-head">
                   <div>
-                    <h2>Validation</h2>
+                    <h2>Wiring inspector</h2>
                     <p>{{ result.current }} mA of {{ result.budget }} mA estimated rail budget</p>
                   </div>
                 </div>
+                @if (wireSelection(); as selected) {
+                  @for (wire of result.connections; track $index) {
+                    @if (wire.key === selected) {
+                      <p class="inline-note">{{ hardware(wire.module)?.name }} · {{ wire.name }} · {{ net(wire) }}</p>
+                    }
+                  }
+                }
+                <button type="button" class="button neutral" (click)="pinAssignments.scrollIntoView()">
+                  Pin assignments
+                </button>
                 <div class="progress-track">
                   <span
                     [style.width.%]="
@@ -790,7 +828,7 @@
                 </p>
               </section>
             </div>
-            <section class="panel settings-panel">
+            <section #pinAssignments class="panel settings-panel">
               <div class="panel-head">
                 <div>
                   <h2>Pin assignments</h2>
@@ -1089,7 +1127,7 @@
             <div class="scenario-stage" aria-label="Scenario canvas">
           @if (graphView() && project().rules.length) {
             <section
-              class="panel settings-panel"
+              class="scenario-graph"
               cdkDropList
               [cdkDropListData]="project().rules"
               (cdkDropListDropped)="dropRule($event)"
@@ -1116,7 +1154,12 @@
                       >{{ composerFor(rule).actions.length }} actions ·
                       {{ composerFor(rule).actionMode }}</strong
                     >
-                    <span>{{ composerFor(rule).release.mode }}</span>
+                    <span>{{ rule.enabled === false ? 'Disabled' : 'On condition match' }}</span>
+                  </button>
+                  <lucide-icon class="graph-edge" [img]="icons.ArrowRight" [size]="19" />
+                  <button class="graph-node" (click)="openRule(index)">
+                    <small>RELEASE</small>
+                    <strong>{{ composerFor(rule).release.mode }}</strong>
                   </button>
                   <div class="graph-order">
                     <button
@@ -1822,57 +1865,38 @@
           }
         }
         @if (studio === 'gps' && ready()) {
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>GPS Studio</h2>
-                <p role="status">{{ gps()['state'] }}</p>
-              </div>
-              <div class="heading-actions">
-                <button class="button neutral" (click)="go('modules')">Select receiver</button>
-                <button class="button neutral" (click)="go('wiring')">UART pins and baud</button>
-                <button class="button neutral" (click)="go('monitor')">Connect serial</button>
-                <button
-                  class="button neutral"
-                  [disabled]="!installedModule('neo-6m')"
-                  (click)="exportGpsHistory()"
-                >
-                  Export recorded GPS
-                </button>
-                <button
-                  class="button neutral"
-                  [disabled]="!installedModule('neo-6m')"
-                  (click)="loadGpsReplay()"
-                >
-                  Load recorded replay
-                </button>
-              </div>
-            </div>
-            <p class="inline-note">
-              NEO-6M / NEO-6MV2 requires a confirmed 3.3 V-compatible carrier. Measurements appear
-              after the matching runtime reports receiver data.
-            </p>
-            <div class="resource-grid">
-              @for (field of gpsFields; track field) {
-                <div class="stat">
-                  <span>{{ field }}</span
-                  ><strong>{{ gps()[field] ?? '—' }}</strong>
-                </div>
+          <section class="gps-workbench" aria-label="GPS workbench">
+            <aside class="studio-dock gps-controls" aria-label="Route controls">
+              <h2>Route controls</h2>
+              <button class="button neutral" (click)="go('modules')">Select receiver</button>
+              <button class="button neutral" (click)="go('wiring')">UART pins and baud</button>
+              <button class="button neutral" (click)="go('monitor')">Connect serial</button>
+              <button class="button neutral" [disabled]="!installedModule('neo-6m')" (click)="exportGpsHistory()">
+                Export recorded GPS
+              </button>
+              <button class="button neutral" [disabled]="!installedModule('neo-6m')" (click)="loadGpsReplay()">
+                Load recorded replay
+              </button>
+              <button class="button neutral" (click)="go('scenario')">GPS metric conditions</button>
+              <p class="inline-note">Use a confirmed 3.3 V-compatible receiver carrier.</p>
+            </aside>
+            <div class="gps-stage" aria-label="GPS route canvas">
+              @if (gpsReplay(); as recorded) {
+                <pa-gps-replay [data]="recorded" />
+              } @else {
+                <p class="inline-note">Load recorded replay to display a route from this project.</p>
               }
             </div>
-            <p class="inline-note">
-              Latitude and longitude in degrees · altitude in metres · speed in m/s · heading in
-              degrees · UTC receiver time.
-            </p>
-            <button class="button neutral" (click)="go('scenario')">GPS metric conditions</button>
-            @if (gpsReplay(); as recorded) {
-              <pa-gps-replay [data]="recorded" />
-            }
-            <p class="inline-note">
-              Serial GPS observations are retained locally for matching runtime topologies. Export
-              includes up to 1,000 recent records. Workspace history retains up to 10,000 GPS
-              observations.
-            </p>
+            <aside class="studio-dock gps-properties" aria-label="Receiver telemetry">
+              <h2>Receiver telemetry</h2>
+              <p role="status">{{ gps()['state'] }}</p>
+              <dl>
+                @for (field of gpsFields; track field) {
+                  <dt>{{ field }}</dt><dd>{{ gps()[field] ?? '—' }}</dd>
+                }
+              </dl>
+              <p class="inline-note">Coordinates in degrees. Speed in m/s. Altitude in metres.</p>
+            </aside>
           </section>
         }
         @if (studio === 'monitor' && ready()) {

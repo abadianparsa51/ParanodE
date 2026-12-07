@@ -265,10 +265,28 @@ async function waitFor(check) {
     await page.reload();
     await waitFor(() => workspace.locator('.project-context').evaluate((el) => el.textContent.includes('Second workspace project')));
     await workspace.getByRole('region', { name: 'Board Manager window', exact: true }).waitFor();
+    const rail = workspace.getByRole('navigation', { name: 'Studio launcher' });
+    await rail.getByRole('button', { name: 'Module Store', exact: true }).click();
+    const modules = workspace.getByRole('region', { name: 'Module Store window', exact: true });
+    const sensor = modules.locator('article').filter({ has: page.getByRole('heading', { name: 'BH1750 Light Sensor', exact: true }) });
+    await sensor.getByRole('button', { name: 'Properties for BH1750 Light Sensor', exact: true }).click();
+    await modules.getByRole('complementary', { name: 'Module properties' })
+      .getByRole('heading', { name: 'BH1750 Light Sensor' }).waitFor();
+    await sensor.getByRole('button', { name: 'Add to project', exact: true }).click();
+    await modules.getByRole('button', { name: 'Save project', exact: true }).click();
+    const activeProject = async () =>
+      await (await page.request.get(base + '/api/engineering/projects/' + secondSaved.id)).json();
+    await waitFor(async () =>
+      (await activeProject()).model.hardware.components.some((component) => component.profile === 'bh1750'),
+    );
+    await rail.getByRole('button', { name: 'Wiring Studio', exact: true }).click();
+    await workspace.getByRole('region', { name: 'Wiring Studio window', exact: true })
+      .getByRole('heading', { name: 'BH1750 Light Sensor', exact: true }).waitFor();
+    assert.equal((await activeProject()).id, secondSaved.id);
     assert.equal(await page.locator('iframe').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, board/scenario/deploy controls, canonical breadboard placement and Guided Build keyboard navigation, project restoration and mobile layout passed',
+      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, board/scenario/deploy controls, canonical breadboard placement and Guided Build, keyboard navigation, project restoration, module propagation and mobile layout passed',
     );
   } finally {
     await browser.close();

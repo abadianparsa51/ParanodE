@@ -1,41 +1,13 @@
-<section class="panel settings-panel">
+<section class="display-workbench" aria-label="Display workbench">
   <div class="panel-head">
     <div>
       <h2>Display Designer</h2>
       <p>{{ panelName }}</p>
     </div>
   </div>
-  <div class="designer-controls">
-    <label
-      >Screen<select [ngModel]="current.active" (ngModelChange)="activate($event)">
-        @for (screen of current.screens; track $index; let index = $index) {
-          <option [ngValue]="index">{{ screen.name }}</option>
-        }
-      </select></label
-    >
-    <button class="button neutral" (click)="addScreen()" [disabled]="current.screens.length >= 4">
-      Add screen
-    </button>
-    <button
-      class="button neutral"
-      (click)="removeScreen()"
-      [disabled]="current.screens.length <= 1"
-    >
-      Delete screen
-    </button>
-  </div>
-  <label
-    ><input type="checkbox" [ngModel]="live()" (ngModelChange)="live.set($event)" />Live
-    preview</label
-  >
-  @if (live()) {
-    <p role="status">
-      {{ liveMatched() ? 'Live runtime values' : 'Matching runtime unavailable' }}; missing or stale
-      readings show ?.
-    </p>
-  }
   <div class="designer-layout">
-    <div>
+    <aside class="designer-library" aria-label="Widget library">
+      <h3>Widget library</h3>
       <div class="designer-controls">
         <button
           class="button neutral"
@@ -92,6 +64,31 @@
       @if (importError()) {
         <p role="alert" class="message error">{{ importError() }}</p>
       }
+      <h3>Layers</h3>
+      <div class="designer-layers">
+        @for (layer of screen.widgets; track layer.id) {
+          <button type="button" class="button neutral" [class.layer-selected]="selected() === layer.id"
+            [attr.aria-pressed]="selected() === layer.id" (click)="selected.set(layer.id)">
+            {{ layer.text || layer.source || layer.type }}
+          </button>
+        } @empty {
+          <p class="inline-note">This screen has no widgets.</p>
+        }
+      </div>
+    </aside>
+    <div class="designer-canvas" aria-label="Device canvas">
+      <div class="designer-preview-options">
+      <label
+        ><input type="checkbox" [ngModel]="live()" (ngModelChange)="live.set($event)" />Live
+        preview</label
+      >
+      @if (live()) {
+        <p role="status">
+          {{ liveMatched() ? 'Live runtime values' : 'Matching runtime unavailable' }}; missing or stale
+          readings show ?.
+        </p>
+      }
+      </div>
       <svg
         #canvas
         [attr.viewBox]="'0 0 128 ' + panelHeight"
@@ -193,7 +190,27 @@
         renders on the device.
       </p>
     </div>
-    <div class="designer-fields">
+    <aside class="designer-fields" aria-label="Display properties">
+      <h3>Properties</h3>
+      <div class="designer-controls">
+        <label
+          >Screen<select aria-label="Screen" [ngModel]="current.active" (ngModelChange)="activate($event)">
+            @for (screen of current.screens; track $index; let index = $index) {
+              <option [ngValue]="index">{{ screen.name }}</option>
+            }
+          </select></label
+        >
+        <button class="button neutral" (click)="addScreen()" [disabled]="current.screens.length >= 4">
+          Add screen
+        </button>
+        <button
+          class="button neutral"
+          (click)="removeScreen()"
+          [disabled]="current.screens.length <= 1"
+        >
+          Delete screen
+        </button>
+      </div>
       <label
         >Screen name<input
           maxlength="40"
@@ -314,7 +331,7 @@
         }
         <button class="button neutral" (click)="removeWidget()">Delete widget</button>
       }
-    </div>
+    </aside>
   </div>
   <p class="inline-note">
     Images are resized to at most 64 × 64. Choose RGB565 color or monochrome. Transparency is

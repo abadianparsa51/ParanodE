@@ -9,7 +9,7 @@ const base = process.env.PAOS_TEST_URL || 'http://127.0.0.1:8820';
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(base + '/#gps');
-    await page.getByRole('heading', { name: 'GPS Studio', exact: true, level: 2 }).waitFor();
+    await page.getByRole('region', { name: 'GPS Studio window', exact: true }).waitFor();
     await page.getByRole('status').filter({ hasText: 'Module Missing' }).waitFor();
     await page.getByRole('button', { name: 'Select receiver' }).click();
     await page
@@ -17,9 +17,10 @@ const base = process.env.PAOS_TEST_URL || 'http://127.0.0.1:8820';
       .filter({ hasText: 'NEO-6M / NEO-6MV2 GPS' })
       .getByRole('button', { name: 'Add to project' })
       .click();
-    await page.getByRole('heading', { name: 'GPS Studio', exact: true, level: 2 }).waitFor();
+    await page.getByRole('region', { name: 'GPS Studio window', exact: true }).waitFor();
     await page.getByRole('status').filter({ hasText: 'Module Installed' }).waitFor();
-    assert.equal(await page.locator('.stat strong').filter({ hasText: '—' }).count(), 9);
+    const telemetry = page.getByRole('complementary', { name: 'Receiver telemetry' });
+    assert.equal(await telemetry.locator('dd').filter({ hasText: '—' }).count(), 9);
     const event = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export recorded GPS' }).click();
     const downloaded = await event;

@@ -111,9 +111,11 @@ export class NativeWorkspace implements OnDestroy {
   readonly circuit = viewChild(CircuitStudio);
 
   private defaultWindow(id: string): WindowState {
+    const visible = Object.values(this.windows()).filter((window) => !window.closed && !window.minimized);
+    const offset = (visible.length % 6) * 24;
     return {
-      x: id === 'project' ? 95 : 12,
-      y: id === 'project' ? 80 : 14,
+      x: id === 'project' ? 95 : 12 + offset,
+      y: id === 'project' ? 80 : 14 + offset,
       minimized: false,
       maximized: false,
       closed: true,
@@ -200,8 +202,8 @@ export class NativeWorkspace implements OnDestroy {
           tile: this.validTile(item.tile) ? item.tile : undefined,
           width: Number.isSafeInteger(item.width) && item.width! > 0 ? item.width : undefined,
           height: Number.isSafeInteger(item.height) && item.height! > 0 ? item.height : undefined,
-          x: Number.isFinite(item.x) ? Math.max(0, Math.min(800, item.x!)) : initial.x,
-          y: Number.isFinite(item.y) ? Math.max(0, Math.min(600, item.y!)) : initial.y,
+          x: Number.isFinite(item.x) ? Math.max(0, item.x!) : initial.x,
+          y: Number.isFinite(item.y) ? Math.max(0, item.y!) : initial.y,
           z: Number.isFinite(item.z) ? item.z! : initial.z,
           minimized: item.minimized === true,
           maximized: item.maximized === true,
@@ -515,11 +517,11 @@ export class NativeWorkspace implements OnDestroy {
   }
 
   async move(event: CdkDragEnd, id: string) {
-    const position = this.windows()[id];
+    const element = event.source.element.nativeElement;
     event.source.reset();
     await this.update(id, {
-      x: Math.max(0, position.x + event.distance.x),
-      y: Math.max(0, position.y + event.distance.y),
+      x: Math.max(0, element.offsetLeft + event.distance.x),
+      y: Math.max(0, element.offsetTop + event.distance.y),
     });
   }
   message(error: unknown) {

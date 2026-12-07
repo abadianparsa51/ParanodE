@@ -161,6 +161,14 @@ button:not(:disabled):hover, button.active {
   background: linear-gradient(135deg, transparent 56%, #48513b 56% 64%, transparent 64% 74%, #48513b 74% 82%, transparent 82%);
 }
 
+.studio-window:not(.max):not(.tiled) {
+  --visible-width: min(320px, 100%);
+  --visible-height: min(190px, 100%);
+  left: min(var(--window-x, 0px), calc(100% - var(--visible-width)));
+  top: min(var(--window-y, 0px), calc(100% - var(--visible-height)));
+  max-width: calc(100% - min(var(--window-x, 0px), calc(100% - var(--visible-width))));
+  max-height: calc(100% - min(var(--window-y, 0px), calc(100% - var(--visible-height))));
+}
 .studio-window[hidden] { display: none; }
 .studio-window.project-window:not(.tiled):not(.max) { width: min(560px, 90%); height: min(460px, 89%); }
 .studio-window.max, .studio-window.tiled { resize: none; border-radius: 0; min-width: 0; min-height: 0; }

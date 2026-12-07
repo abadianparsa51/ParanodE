@@ -595,6 +595,7 @@ export class App implements OnInit, OnDestroy {
   };
   search = '';
   category = 'All modules';
+  readonly inspectedModule = signal<string | null>(null);
   newName = '';
   private validationId = 0;
   private pollId?: ReturnType<typeof setInterval>;
