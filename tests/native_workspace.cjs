@@ -202,6 +202,16 @@ async function waitFor(check) {
     await tools.getByRole('heading', { name: 'Available boards', exact: true }).waitFor();
     assert.equal(await localName.inputValue(), 'Saved from another workspace');
     await tools.getByRole('button', { name: 'Scan ports', exact: true }).click();
+    await tools.getByRole('button', { name: 'Save project', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Project saved' }).waitFor();
+    const notices = workspace.getByRole('button', { name: /^Notifications/ });
+    await notices.click();
+    const notificationCenter = workspace.getByRole('region', { name: 'Notification Center', exact: true });
+    await notificationCenter.getByText('Project saved', { exact: true }).waitFor();
+    await notificationCenter.getByRole('button', { name: 'Clear notifications', exact: true }).click();
+    await notificationCenter.getByText('No notifications in this session.', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await notices.evaluate((el) => el === document.activeElement), true);
     await page.goto(base + '/#scenario');
     await workspace.getByRole('region', { name: 'Scenario Studio window' })
       .getByRole('heading', { name: 'Scenario Studio', exact: true }).waitFor();

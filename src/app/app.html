@@ -2050,6 +2050,8 @@
   [activeStudio]="page()"
   [localEdits]="dirty() || saving()"
   [connectionError]="ready() ? '' : banner()"
+  [operationError]="banner()"
+  [operationStatus]="toast()"
   (reconnect)="initialize()"
   (layoutChanged)="syncWorkspaceRevision($event)"
   (changed)="syncCircuitProject($event)"

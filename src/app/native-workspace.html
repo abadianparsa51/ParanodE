@@ -43,6 +43,9 @@
     </div>
     <div class="workspace-controls">
       <button type="button" (click)="toggleLauncher($any($event.currentTarget))" [attr.aria-expanded]="launcherOpen()">Applications</button>
+      <button #noticeButton type="button" (click)="toggleNotices()" [attr.aria-expanded]="noticesOpen()">
+        Notifications <span>{{ visibleNotices().length }}</span>
+      </button>
       <button type="button" (click)="load(projectId())"
         [disabled]="!snapshot() || busy() || localEdits() || !!circuit()?.pendingParameters || !!pcb()?.pending">
         Reload Workspace
@@ -159,6 +162,30 @@
           } @empty {
             <p role="status">No matching applications</p>
           }
+        </div>
+      </section>
+    }
+    @if (noticesOpen()) {
+      <section class="launch-menu notification-center" aria-label="Notification Center" (keydown.escape)="closeNotices()">
+        <div class="titlebar">
+          <h2>Notification Center</h2>
+          <span class="title-spacer"></span>
+          <button #noticeClose type="button" aria-label="Close notifications" (click)="closeNotices()">×</button>
+        </div>
+        <div class="notification-list">
+          <button type="button" (click)="clearNotices()" [disabled]="!visibleNotices().length">Clear notifications</button>
+          <ul>
+            @for (notice of visibleNotices(); track notice.id) {
+              <li>
+                <time>{{ notice.at | date: 'shortTime' }}</time>
+                <strong>{{ notice.kind }}</strong>
+                <span>{{ notice.message }}</span>
+                @if (notice.revision !== null) { <small>Revision {{ notice.revision }}</small> }
+              </li>
+            } @empty {
+              <li>No notifications in this session.</li>
+            }
+          </ul>
         </div>
       </section>
     }

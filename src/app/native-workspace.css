@@ -226,6 +226,17 @@ button:not(:disabled):hover, button.active {
 .workspace-tasks .inactive { color: var(--desktop-muted); }
 .session-status { font-size: 10px; }
 
+.notification-center { left: auto; right: 12px; top: 8px; bottom: auto; }
+.notification-list { overflow: auto; padding: 12px; }
+.notification-list ul { display: grid; gap: 8px; list-style: none; padding: 0; }
+.notification-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--desktop-line);
+}
+.notification-list time, .notification-list small { color: var(--desktop-muted); }
 .workspace-alert {
   position: absolute;
   z-index: 2147483646;

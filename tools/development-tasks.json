@@ -3,6 +3,48 @@
   "scope": "Complete approved Master Directive; these batches do not replace or reduce any Studio/phase/capability.",
   "tasks": [
     {
+      "id": "web-workspace-notifications",
+      "mode": "checks",
+      "depends": [
+        "web-desktop-interaction"
+      ],
+      "sections": [
+        3,
+        5,
+        6,
+        30
+      ],
+      "acceptance": "Verify actual project operation notifications, clearing history, and keyboard focus restoration in the Chromium workspace regression.",
+      "context": [
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "docs/PARANODE_WEB_FIRST_DIRECTIVE.md"
+      ],
+      "checks": [
+        {
+          "id": "web-build",
+          "command": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "timeout_seconds": 180
+        },
+        {
+          "id": "web-workspace-browser",
+          "command": [
+            "node",
+            "tests/native_workspace.cjs"
+          ],
+          "timeout_seconds": 120
+        }
+      ],
+      "allowed_paths": [
+        "src/*",
+        "tests/native_workspace.cjs",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md"
+      ]
+    },
+    {
       "id": "web-desktop-interaction",
       "mode": "checks",
       "depends": [

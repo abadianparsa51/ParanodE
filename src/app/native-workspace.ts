@@ -17,12 +17,20 @@ import {
   viewChild,
   untracked,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragHandle, CdkDragEnd } from '@angular/cdk/drag-drop';
 import { CircuitStudio } from './circuit-studio';
 import { ProjectRevision, StudioClient } from './studio-sdk';
 type Studio = { id: string; name: string; icon: typeof Cpu; description: string };
+type WorkspaceNotice = {
+  id: number;
+  projectId: string;
+  revision: number | null;
+  message: string;
+  kind: 'Error' | 'Status';
+  at: number;
+};
 type WindowMode = 'cascade' | 'minimize' | 'restore' | 'tile' | 'close';
 type Tile = { column: number; row: number; columns: number; rows: number };
 type WindowState = {
@@ -46,7 +54,7 @@ type Snapshot = AssemblySnapshot & {
 @Component({
   selector: 'pa-native-workspace',
   standalone: true,
-  imports: [AssemblyStudio, PcbStudio, NgTemplateOutlet, FormsModule, CdkDrag, CdkDragHandle, CircuitStudio, LucideAngularModule],
+  imports: [AssemblyStudio, PcbStudio, NgTemplateOutlet, DatePipe, FormsModule, CdkDrag, CdkDragHandle, CircuitStudio, LucideAngularModule],
   templateUrl: './native-workspace.html',
   styleUrl: './native-workspace.css',
 })
@@ -59,6 +67,17 @@ export class NativeWorkspace implements OnDestroy {
   readonly studios = input<Studio[]>([]);
   readonly projectName = input('');
   readonly connectionError = input('');
+  readonly operationError = input('');
+  readonly operationStatus = input('');
+  readonly noticesOpen = signal(false);
+  readonly noticeButton = viewChild<ElementRef<HTMLButtonElement>>('noticeButton');
+  readonly noticeClose = viewChild<ElementRef<HTMLButtonElement>>('noticeClose');
+  private readonly notices = signal<WorkspaceNotice[]>([]);
+  readonly visibleNotices = computed(() => {
+    const id = this.projectId();
+    return this.notices().filter((notice) => !notice.projectId || notice.projectId === id);
+  });
+  private noticeSequence = 0;
   readonly studioOpened = output<string>();
   readonly reconnect = output<void>();
   readonly launcherOpen = signal(false);
@@ -127,6 +146,9 @@ export class NativeWorkspace implements OnDestroy {
         if (!this.windows()[id] || studio !== 'workspace') this.showWindow(id);
       });
     });
+    effect(() => this.recordNotice(this.operationError(), 'Error'));
+    effect(() => this.recordNotice(this.operationStatus(), 'Status'));
+    effect(() => this.recordNotice(this.error(), 'Error'));
     this.stop = this.client.watch(
       () => this.snapshot(),
       () => this.busy(),
@@ -281,11 +303,46 @@ export class NativeWorkspace implements OnDestroy {
     });
   }
 
+  private recordNotice(message: string, kind: WorkspaceNotice['kind']) {
+    if (!message) return;
+    untracked(() => {
+      const projectId = this.projectId();
+      const last = this.notices()[0];
+      if (last?.projectId === projectId && last.kind === kind && last.message === message) return;
+      const snapshot = this.snapshot();
+      const revision = snapshot?.id === projectId ? snapshot.revision : null;
+      const notice = { id: ++this.noticeSequence, projectId, revision, message, kind, at: Date.now() };
+      this.notices.update((items) => [notice, ...items.slice(0, 99)]);
+    });
+  }
+
+  toggleNotices() {
+    if (this.noticesOpen()) {
+      this.closeNotices();
+      return;
+    }
+    this.closeLauncher();
+    this.noticesOpen.set(true);
+    afterNextRender(() => this.noticeClose()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  closeNotices() {
+    this.noticesOpen.set(false);
+    this.noticeButton()?.nativeElement.focus();
+  }
+
+  clearNotices() {
+    this.noticeClose()?.nativeElement.focus();
+    const id = this.projectId();
+    this.notices.update((items) => items.filter((notice) => notice.projectId && notice.projectId !== id));
+  }
+
   toggleLauncher(trigger?: HTMLElement) {
     if (this.launcherOpen()) {
       this.closeLauncher();
       return;
     }
+    this.noticesOpen.set(false);
     this.launcherTrigger = trigger ?? this.launcherButton()?.nativeElement;
     this.launcherSearch.set('');
     this.launcherOpen.set(true);
@@ -336,9 +393,8 @@ export class NativeWorkspace implements OnDestroy {
     this.launcherOpen.set(false);
     this.launcherTrigger = undefined;
     this.studioOpened.emit(id);
-    const update = this.update(id, { closed: false, minimized: false });
+    await this.update(id, { closed: false, minimized: false });
     if (focusTitle) this.focusTitle(id);
-    await update;
     if (this.activeStudio() === id) this.lastStudio = id;
   }
 
