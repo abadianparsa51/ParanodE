@@ -3,6 +3,10 @@ import { CircuitBoard, Folder, LucideAngularModule, Cpu } from 'lucide-angular';
 import { PcbStudio } from './pcb-studio';
 import {
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
   computed,
   OnDestroy,
   TemplateRef,
@@ -58,6 +62,16 @@ export class NativeWorkspace implements OnDestroy {
   readonly studioOpened = output<string>();
   readonly reconnect = output<void>();
   readonly launcherOpen = signal(false);
+  readonly launcherSearch = signal('');
+  readonly launcherInput = viewChild<ElementRef<HTMLInputElement>>('launcherInput');
+  readonly launcherButton = viewChild<ElementRef<HTMLButtonElement>>('launcherButton');
+  readonly matchingStudios = computed(() => {
+    const term = this.launcherSearch().trim().toLowerCase();
+    return this.definitions().filter((studio) => studio.name.toLowerCase().includes(term));
+  });
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private launcherTrigger?: HTMLElement;
   readonly definitions = computed<Studio[]>(() => [
     ...this.studios().filter((studio) => studio.id !== 'workspace'),
     { id: 'pcb', name: 'PCB Studio', icon: CircuitBoard, description: 'Edit the native KiCad board.' },
@@ -267,10 +281,64 @@ export class NativeWorkspace implements OnDestroy {
     });
   }
 
-  async open(id: string) {
+  toggleLauncher(trigger?: HTMLElement) {
+    if (this.launcherOpen()) {
+      this.closeLauncher();
+      return;
+    }
+    this.launcherTrigger = trigger ?? this.launcherButton()?.nativeElement;
+    this.launcherSearch.set('');
+    this.launcherOpen.set(true);
+    afterNextRender(() => this.launcherInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  closeLauncher() {
     this.launcherOpen.set(false);
+    this.launcherTrigger?.focus();
+    this.launcherTrigger = undefined;
+  }
+
+  launchFirst(event: Event) {
+    event.preventDefault();
+    const [studio] = this.matchingStudios();
+    if (studio && this.snapshot() && !this.busy()) void this.open(studio.id, true);
+  }
+
+  keyboard(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null;
+    if (event.defaultPrevented || target?.closest('[contenteditable], .native-viewport')) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.toggleLauncher(target ?? undefined);
+      return;
+    }
+    if (!event.altKey || !event.shiftKey || this.launcherOpen() || this.busy()) return;
+    if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+    const windows = this.windows();
+    const visible = this.definitions().filter(({ id }) => windows[id] && !windows[id].closed && !windows[id].minimized);
+    if (!visible.length) return;
+    const active = visible.reduce((top, studio) => windows[studio.id].z > windows[top.id].z ? studio : top);
+    const step = event.key === 'PageDown' ? 1 : -1;
+    const next = visible[(visible.indexOf(active) + step + visible.length) % visible.length];
+    event.preventDefault();
+    this.focus(next.id);
+    this.focusTitle(next.id);
+  }
+
+  private focusTitle(id: string) {
+    afterNextRender(() => {
+      const titles = this.host.nativeElement.querySelectorAll<HTMLElement>('[data-window-title]');
+      Array.from(titles).find((title) => title.dataset['windowTitle'] === id)?.focus();
+    }, { injector: this.injector });
+  }
+
+  async open(id: string, focusTitle = false) {
+    this.launcherOpen.set(false);
+    this.launcherTrigger = undefined;
     this.studioOpened.emit(id);
-    await this.update(id, { closed: false, minimized: false });
+    const update = this.update(id, { closed: false, minimized: false });
+    if (focusTitle) this.focusTitle(id);
+    await update;
     if (this.activeStudio() === id) this.lastStudio = id;
   }
 

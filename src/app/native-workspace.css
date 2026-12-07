@@ -203,6 +203,7 @@ button:not(:disabled):hover, button.active {
 }
 .launch-menu .titlebar { cursor: default; }
 .launch-menu h2 { font-size: 13px; }
+.launch-search { padding: 10px 12px 0; }
 .launch-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));

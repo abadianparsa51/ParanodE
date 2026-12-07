@@ -295,6 +295,8 @@ type Page =
   | 'workspace';
 type Action = 'compile' | 'clean' | 'apply' | 'flash' | 'rollback' | 'reset';
 
+const activeProjectKey = 'paos-active-project';
+
 const emptyProject: Project = {
   schema: 1,
   name: 'Untitled Project',
@@ -660,8 +662,11 @@ export class App implements OnInit, OnDestroy {
       }
       this.catalog.set(catalog);
       this.recent.set(recent);
+      const activeId = localStorage.getItem(activeProjectKey);
       const fresh =
-        recent[0] ?? (await this.post<Project>('projects/new', { template: 'proximity-led' }));
+        recent.find((project) => project.id === activeId) ??
+        recent[0] ??
+        (await this.post<Project>('projects/new', { template: 'proximity-led' }));
       this.replaceProject(fresh);
       this.ready.set(true);
       if (this.page() === 'simulation') this.exampleInputs();
@@ -1050,6 +1055,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   private replaceProject(project: Project) {
+    if (project.id) localStorage.setItem(activeProjectKey, project.id);
     this.gpsReplay.set(null);
     this.displayPreview.set({ matched: false, values: {} });
     const seen = new Set<string>();

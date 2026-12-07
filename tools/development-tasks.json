@@ -3,6 +3,48 @@
   "scope": "Complete approved Master Directive; these batches do not replace or reduce any Studio/phase/capability.",
   "tasks": [
     {
+      "id": "web-desktop-interaction",
+      "mode": "checks",
+      "depends": [
+        "recover-baseline"
+      ],
+      "sections": [
+        3,
+        5,
+        6,
+        30
+      ],
+      "acceptance": "Verify Web-first keyboard and project lifecycle in Chromium against the authenticated engineering gateway. P05 visual parity and release acceptance remain separate.",
+      "context": [
+        "MASTER_IMPLEMENTATION_CHECKLIST.md",
+        "docs/PARANODE_WEB_FIRST_DIRECTIVE.md"
+      ],
+      "checks": [
+        {
+          "id": "web-build",
+          "command": [
+            "npm",
+            "run",
+            "build"
+          ],
+          "timeout_seconds": 180
+        },
+        {
+          "id": "web-workspace-browser",
+          "command": [
+            "node",
+            "tests/native_workspace.cjs"
+          ],
+          "timeout_seconds": 120
+        }
+      ],
+      "allowed_paths": [
+        "src/*",
+        "tests/native_workspace.cjs",
+        "MASTER_IMPLEMENTATION_CHECKLIST.md"
+      ]
+    },
+    {
       "id": "recover-baseline",
       "mode": "checks",
       "depends": [],

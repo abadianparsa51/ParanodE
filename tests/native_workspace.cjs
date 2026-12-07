@@ -68,6 +68,24 @@ async function waitFor(check) {
     await inspector.getByRole('button', { name: 'Close window', exact: true }).click();
     await waitFor(async () => (await core()).workspace.nativeWindows.project.closed);
 
+    const launcher = workspace.getByRole('button', { name: /Launcher/ });
+    await launcher.focus();
+    await page.keyboard.press('Control+k');
+    const search = workspace.getByRole('searchbox', { name: 'Search applications' });
+    await waitFor(() => search.evaluate((el) => el === document.activeElement));
+    await search.fill('project model');
+    await page.keyboard.press('Escape');
+    assert.equal(await launcher.evaluate((el) => el === document.activeElement), true);
+    await page.keyboard.press('Control+k');
+    await search.fill('project model');
+    await page.keyboard.press('Enter');
+    await waitFor(() => inspector.locator('[data-window-title]').evaluate((el) => el === document.activeElement));
+    await page.keyboard.press('Alt+Shift+PageUp');
+    const circuitTitle = workspace.locator('[data-window-title="circuit"]');
+    await waitFor(() => circuitTitle.evaluate((el) => el === document.activeElement));
+    await inspector.getByRole('button', { name: 'Close window', exact: true }).click();
+    await waitFor(async () => (await core()).workspace.nativeWindows.project.closed);
+
     // Actual semantic operation from the embedded Circuit Studio.
     await workspace.getByLabel('Component identity', { exact: true }).fill('workspace-resistor');
     await workspace.getByLabel('Ideal model', { exact: true }).selectOption('ideal-resistor');
@@ -221,10 +239,26 @@ async function waitFor(check) {
     assert.ok(await deploy.isVisible());
     assert.ok(await deploy.evaluate((el) => el.getBoundingClientRect().width <= 390));
     await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-mobile.png`, fullPage: true });
+    const secondProject = await (await page.request.post(base + '/api/projects/new', {
+      data: { template: 'smart-gps-display' },
+    })).json();
+    const secondSaved = await (await page.request.post(base + '/api/projects/save', {
+      data: { ...secondProject, name: 'Second workspace project' },
+    })).json();
+    assert.ok(secondSaved.id);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(base + '/#overview');
+    await page.reload();
+    const projects = workspace.getByRole('region', { name: 'Project Manager window', exact: true });
+    await projects.getByRole('button', { name: /Second workspace project/ }).click();
+    await waitFor(() => workspace.locator('.project-context').evaluate((el) => el.textContent.includes('Second workspace project')));
+    await page.reload();
+    await waitFor(() => workspace.locator('.project-context').evaluate((el) => el.textContent.includes('Second workspace project')));
+    await workspace.getByRole('region', { name: 'Board Manager window', exact: true }).waitFor();
     assert.equal(await page.locator('iframe').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, board/scenario/deploy controls, canonical breadboard placement and Guided Build and mobile layout passed',
+      'Native Workspace: real circuit add/edit, pending-edit close guard, PEE rename, drag, external layout synchronization, stale draft rejection, lifecycle/reload persistence, board/scenario/deploy controls, canonical breadboard placement and Guided Build keyboard navigation, project restoration and mobile layout passed',
     );
   } finally {
     await browser.close();

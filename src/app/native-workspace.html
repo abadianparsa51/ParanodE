@@ -1,4 +1,4 @@
-<section class="native-shell" aria-label="ParanodE native Workspace">
+<section class="native-shell" aria-label="ParanodE native Workspace" (keydown)="keyboard($event)">
   <header class="system-header">
     <strong class="desktop-brand">
       <img src="assets/paranode-master.png" alt="" />
@@ -42,7 +42,7 @@
       <span class="save-status">{{ localEdits() ? 'Unsaved changes' : snapshot() ? 'Saved' : '' }}</span>
     </div>
     <div class="workspace-controls">
-      <button type="button" (click)="launcherOpen.set(!launcherOpen())" [attr.aria-expanded]="launcherOpen()">Applications</button>
+      <button type="button" (click)="toggleLauncher($any($event.currentTarget))" [attr.aria-expanded]="launcherOpen()">Applications</button>
       <button type="button" (click)="load(projectId())"
         [disabled]="!snapshot() || busy() || localEdits() || !!circuit()?.pendingParameters || !!pcb()?.pending">
         Reload Workspace
@@ -75,11 +75,12 @@
             [cdkDragDisabled]="state.maximized || !!state.tile || busy()"
             (cdkDragEnded)="move($event, studio.id)"
             (pointerdown)="focus(studio.id)"
+            (focusin)="focus(studio.id)"
             [attr.aria-label]="studio.name + ' window'"
           >
             <div class="titlebar" cdkDragHandle (dblclick)="update(studio.id, { maximized: !state.maximized })">
               <lucide-icon [img]="studio.icon" [size]="15" />
-              <strong>{{ studio.name }}</strong>
+              <strong tabindex="-1" [attr.data-window-title]="studio.id">{{ studio.name }}</strong>
               <small>Shared project</small>
               <span class="title-spacer"></span>
               <button type="button" [disabled]="busy()" (click)="update(studio.id, { minimized: true })"
@@ -139,18 +140,24 @@
       }
     }
     @if (launcherOpen()) {
-      <section class="launch-menu" aria-label="Applications" (keydown.escape)="launcherOpen.set(false)">
+      <section class="launch-menu" aria-label="Applications" (keydown.escape)="closeLauncher()">
         <div class="titlebar">
           <h2>Applications</h2>
           <span class="title-spacer"></span>
-          <button type="button" aria-label="Close applications" (click)="launcherOpen.set(false)">×</button>
+          <button type="button" aria-label="Close applications" (click)="closeLauncher()">×</button>
         </div>
+        <form class="launch-search" (submit)="launchFirst($event)">
+          <input #launcherInput type="search" aria-label="Search applications" placeholder="Search applications"
+            [value]="launcherSearch()" (input)="launcherSearch.set($any($event.target).value)" />
+        </form>
         <div class="launch-list">
-          @for (studio of definitions(); track studio.id) {
-            <button type="button" [disabled]="!snapshot() || busy()" (click)="open(studio.id)">
+          @for (studio of matchingStudios(); track studio.id) {
+            <button type="button" [disabled]="!snapshot() || busy()" (click)="open(studio.id, true)">
               <lucide-icon [img]="studio.icon" [size]="21" />
               <span><strong>{{ studio.name }}</strong><small>{{ studio.description }}</small></span>
             </button>
+          } @empty {
+            <p role="status">No matching applications</p>
           }
         </div>
       </section>
@@ -166,7 +173,7 @@
   </main>
 
   <footer class="taskbar">
-    <button type="button" (click)="launcherOpen.set(!launcherOpen())"
+    <button #launcherButton type="button" (click)="toggleLauncher($any($event.currentTarget))"
       [attr.aria-expanded]="launcherOpen()">◩ &nbsp; Launcher</button>
     <div class="workspace-tasks" aria-label="Open windows">
       @for (studio of definitions(); track studio.id) {

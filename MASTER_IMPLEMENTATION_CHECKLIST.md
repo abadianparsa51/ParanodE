@@ -594,3 +594,10 @@ Source: the immutable reference engineering contract lists 29 Studio entries. Th
 
 - This Windows host has no installed Linux distribution or Docker runtime. Real graphical KiCad interaction, save and reconnect through the Debian provider remain unverified. The current source uses Xvfb/x11vnc and an authenticated in-process relay with noVNC. The required TigerVNC/websockify workflow remains open.
 - Import and reconciliation of edited companion documents, complete approved Studio visual layouts and interactions, the Web-first OS image workflow, and physical deployment remain open. No mock tool results or physical acceptance claims were used.
+
+### P05 Keyboard navigation and project restoration
+
+- VERIFIED for the focused desktop interaction increment. Ctrl+K opens the searchable launcher, Enter opens the first match, Escape returns focus to the launcher trigger, and Alt+Shift+Page Up or Page Down cycles visible Studio windows. The browser remembers which saved UPM project is active and loads it through the gateway at startup.
+- Existing development controller batch 00049 ran the Angular build and authenticated Chromium workspace check. Both passed. Evidence is in `.work/development/runs/00049-web-desktop-interaction/` and browser captures are in `.work/web-first/keyboard-20261207/`. The initial bundle measured 607.70 kB against the still-active 500 kB budget. Complete reference visual parity and shared notifications remain pending.
+- P06 graphical KiCad, Linux provider acceptance, and applicable OS/image checks are BLOCKED_LOCAL_ENVIRONMENT. Both Windows optional features are enabled. WSL reports that the WSL2 kernel file is missing and lists no installed distribution. No local Docker or Podman executable was found. No host dependency was installed and the host was not restarted. The existing Linux streaming implementation is preserved.
+- Target Raspberry Pi, STM32, and other hardware-dependent acceptance checks remain BLOCKED_PHYSICAL. Continue independent local Studio, PEE, UPM, and KiCad import work.
