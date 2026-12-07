@@ -103,6 +103,42 @@ def session_record(root, project_id, identifier):
     return directory, info
 
 
+def additional_kicad_files(directory, names):
+    return sorted(
+        path.name
+        for path in directory.iterdir()
+        if path.name not in names
+        and (
+            (path.suffix.startswith(".kicad_") and path.suffix != ".kicad_prl")
+            or path.name.endswith((".pretty", "-lib-table"))
+        )
+    )
+
+
+def review_kicad_files(directory, info):
+    from .kicad_adapter import contents
+
+    files = []
+    for item in info["files"]:
+        path = directory / item["name"]
+        try:
+            digest = hashlib.sha256(contents(path)).hexdigest()
+        except (ValueError, OSError):
+            state = "unreadable" if path.is_symlink() or path.exists() else "missing"
+        else:
+            state = "unchanged" if digest == item["sha256"] else "modified"
+        files.append({
+            "name": item["name"],
+            "state": state,
+            "blocks_import": state != "unchanged" and (
+                item["name"] != "project.kicad_pcb" or state != "modified"
+            ),
+        })
+    for name in additional_kicad_files(directory, {item["name"] for item in info["files"]}):
+        files.append({"name": name, "state": "added", "blocks_import": True})
+    return files
+
+
 def kicad_board_for_import(root, snapshot, identifier):
     from .kicad_adapter import contents
 
@@ -121,14 +157,7 @@ def kicad_board_for_import(root, snapshot, identifier):
                 contents(directory / item["name"])
             ).hexdigest() != item["sha256"]:
                 raise ValueError("KiCad board import cannot accept changes to the other saved documents.")
-        if any(
-            path.name not in names
-            and (
-                (path.suffix.startswith(".kicad_") and path.suffix != ".kicad_prl")
-                or path.name.endswith((".pretty", "-lib-table"))
-            )
-            for path in directory.iterdir()
-        ):
+        if additional_kicad_files(directory, names):
             raise ValueError("The KiCad working copy contains unsupported additional project files.")
         data = contents(directory / "project.kicad_pcb")
         return info["source_result_id"], base64.b64encode(data).decode("ascii")

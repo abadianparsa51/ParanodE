@@ -85,6 +85,35 @@ async function waitFor(check) {
     const schematic = await require('node:fs/promises').readFile(await (await nativeSchematic).path());
     assert.ok(schematic.includes(Buffer.from('(kicad_sch')));
 
+    if (token) {
+      const editor = pcb.getByRole('region', { name: 'Native KiCad editor', exact: true });
+      const prepared = page.waitForResponse((response) =>
+        response.url().endsWith('/native-working-copies') && response.status() === 201,
+      );
+      await editor.getByRole('button', { name: 'Prepare working copy', exact: true }).click();
+      const copy = await (await prepared).json();
+      await editor.getByRole('button', { name: 'Review working copy', exact: true }).click();
+      const review = editor.getByRole('region', { name: 'Working copy review', exact: true });
+      await review.getByText('project.kicad_pcb · unchanged', { exact: true }).waitFor();
+      if (process.env.PAOS_DATA) {
+        const path = require('node:path').join(
+          process.env.PAOS_DATA, 'native-app-sessions', copy.id, 'project.kicad_sch',
+        );
+        await require('node:fs/promises').appendFile(path, '\n');
+        await editor.getByRole('button', { name: 'Review working copy', exact: true }).click();
+        await review.getByText('project.kicad_sch · modified · Blocks import', { exact: true }).waitFor();
+        const rejected = page.waitForResponse((response) =>
+          response.url().endsWith('/commit-documents') && response.status() === 400,
+        );
+        const revision = (await core()).revision;
+        await editor.getByRole('button', { name: 'Commit saved board', exact: true }).click();
+        await rejected;
+        assert.equal((await core()).revision, revision);
+      }
+      await editor.getByRole('button', { name: 'Discard working copy', exact: true }).click();
+      await editor.getByRole('button', { name: 'Prepare working copy', exact: true }).waitFor();
+    }
+
     await pcb.getByLabel('X mm for r1', { exact: true }).fill('12');
     const window = workspace.getByRole('region', { name: 'PCB Studio window', exact: true });
     await window.getByRole('button', { name: 'Close window', exact: true }).click();

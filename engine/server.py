@@ -1176,6 +1176,32 @@ class Api(BaseHTTPRequestHandler):
         with kicad_display.connect(directory) as transport:
             return kicad_display.relay(self, transport, ticket)
 
+    def review_kicad_copy(self, project_id, identifier):
+        if not gateway_events.operator_secret():
+            return self.json({"error": "Configure workspace operator authentication."}, 403)
+        with native_app_sessions.LOCK:
+            directory, info = native_app_sessions.session_record(
+                DATA / "native-app-sessions", project_id, identifier
+            )
+            if info["application"] != "kicad":
+                raise ValueError("Choose a KiCad working copy.")
+            if kicad_display.running(directory):
+                raise project_core.Conflict("Save in KiCad and stop the editor before reviewing.")
+            with database() as db:
+                db.execute("BEGIN")
+                projects = project_core.ProjectRepository(db)
+                current = projects.get(project_id)
+                compatible = info["source_semantic_hash"] == current.semantic_hash and (
+                    info["source_revision"] == current.revision
+                    or projects.workspace_only_since(current, info["source_revision"])
+                )
+            return self.json({
+                "source_revision": info["source_revision"],
+                "current_revision": current.revision,
+                "source_compatible": compatible,
+                "files": native_app_sessions.review_kicad_files(directory, info),
+            })
+
     def do_GET(self):
         path = urlparse(self.path).path
         event_route = re.fullmatch(
@@ -1201,6 +1227,18 @@ class Api(BaseHTTPRequestHandler):
                 return self.json({"error": str(error)}, 404)
             except (RuntimeError, OSError) as error:
                 return self.json({"error": str(error)}, 409)
+        if match := re.fullmatch(
+            r"/api/engineering/projects/([a-f0-9]{32})/native-working-copies/([a-f0-9]{32})/review",
+            path,
+        ):
+            try:
+                return self.review_kicad_copy(*match.groups())
+            except FileNotFoundError as error:
+                return self.json({"error": str(error)}, 404)
+            except project_core.Conflict as error:
+                return self.json({"error": str(error)}, 409)
+            except (ValueError, OSError) as error:
+                return self.json({"error": str(error)}, 400)
         if path.startswith("/native-viewer/"):
             try:
                 root = kicad_display.viewer_root()

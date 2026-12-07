@@ -68,10 +68,25 @@
           <button (click)="updateCopy('display-stop')" [disabled]="busy()">Stop editor after saving</button>
         } @else {
           <button (click)="updateCopy('display-start')" [disabled]="busy()">Start KiCad editor</button>
+          <button (click)="reviewCopy()" [disabled]="busy()">Review working copy</button>
           <button (click)="updateCopy('commit-documents')" [disabled]="busy() || snapshot()?.semantic_hash !== copy.source_semantic_hash">Commit saved board</button>
           <button (click)="updateCopy('discard')" [disabled]="busy()">Discard working copy</button>
         }
       </div>
+      @if (copyReview(); as review) {
+        <section aria-label="Working copy review">
+          <h3>Working copy review</h3>
+          <p>Source revision {{ review.source_revision }} · Reviewed against revision {{ review.current_revision }}</p>
+          @if (!review.source_compatible) {
+            <p role="alert">This copy conflicts with the canonical project. Its documents are preserved.</p>
+          }
+          <ul>
+            @for (file of review.files; track file.name) {
+              <li><code>{{ file.name }}</code> · {{ file.state }} @if (file.blocks_import) { · Blocks import }</li>
+            }
+          </ul>
+        </section>
+      }
       @if (copy.running) {
         <p role="status">{{ connection() }}</p>
         <div #nativeViewport class="native-viewport" aria-label="KiCad display"></div>
@@ -79,6 +94,9 @@
     } @else {
       <button (click)="createCopy()" [disabled]="busy() || outdated() || pending || !snapshot()">
         Open KiCad editor
+      </button>
+      <button (click)="createCopy(false)" [disabled]="busy() || outdated() || pending || !snapshot()">
+        Prepare working copy
       </button>
     }
   </section>

@@ -417,7 +417,19 @@ class EngineeringHttpTests(unittest.TestCase):
             commit = route + "/" + session["id"] + "/commit"
             schematic_file = folder / "project.kicad_sch"
             initial = schematic_file.read_bytes()
+            review = route + "/" + session["id"] + "/review"
+            self.assertEqual(self.call(review)[0], 401)
+            status, details = self.call(review, headers=headers)
+            self.assertEqual(status, 200)
+            self.assertTrue(details["source_compatible"])
+            self.assertEqual({item["state"] for item in details["files"]}, {"unchanged"})
             schematic_file.write_bytes(initial + b"\n")
+            status, details = self.call(review, headers=headers)
+            self.assertEqual(status, 200)
+            self.assertIn({
+                "name": "project.kicad_sch", "state": "modified", "blocks_import": True,
+            }, details["files"])
+            self.assertEqual(details["current_revision"], 7)
             self.assertEqual(self.call(commit, {"expected_revision": 7}, headers)[0], 400)
             schematic_file.write_bytes(initial)
             _, python, _ = installed()
@@ -453,6 +465,7 @@ assert pcb.SaveBoard(sys.argv[1], board)
             )
             self.assertEqual(status, 200)
             self.assertEqual(base64.b64decode(exported["evidence"]["artifact"]["content"]), board.read_bytes())
+            self.assertFalse(self.call(review, headers=headers)[1]["source_compatible"])
             self.assertEqual(self.call(commit, {"expected_revision": 8}, headers)[0], 409)
             self.assertEqual(self.call(route + "/" + session["id"] + "/discard", {}, headers)[0], 200)
             self.assertFalse(folder.exists())

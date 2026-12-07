@@ -21,6 +21,12 @@ type Issue = { type: string; description: string; severity: string };
 type Artifact = { content: string; sha256: string; name: string };
 type PcbOperation = 'pcb-export' | 'pcb-drc' | 'pcb-schematic' | 'pcb-fabrication';
 type NativeCopy = { id: string; project_id: string; source_revision: number; source_semantic_hash: string; running?: boolean };
+type CopyReview = {
+  source_revision: number;
+  current_revision: number;
+  source_compatible: boolean;
+  files: { name: string; state: 'unchanged' | 'modified' | 'missing' | 'unreadable' | 'added'; blocks_import: boolean }[];
+};
 type Viewer = EventTarget & { scaleViewport: boolean; resizeSession: boolean; disconnect(): void };
 type ViewerConstructor = new (
   element: HTMLElement, endpoint: string, options: { wsProtocols: string[] },
@@ -59,6 +65,7 @@ export class PcbStudio implements OnDestroy {
   readonly outdated = signal(false);
   readonly result = signal<PcbResult | null>(null);
   readonly nativeCopy = signal<NativeCopy | null>(null);
+  readonly copyReview = signal<CopyReview | null>(null);
   readonly viewport = viewChild<ElementRef<HTMLElement>>('nativeViewport');
   readonly connection = signal('');
   private viewer?: Viewer;
@@ -73,6 +80,7 @@ export class PcbStudio implements OnDestroy {
       const id = this.projectId();
       untracked(() => {
         this.nativeCopy.set(null);
+        this.copyReview.set(null);
         void this.load(id);
         void this.restoreCopy(id);
       });
@@ -250,7 +258,7 @@ export class PcbStudio implements OnDestroy {
       if (this.projectId() === project) this.error.set(this.message(error));
     }
   }
-  async createCopy() {
+  async createCopy(startEditor = true) {
     const current = this.snapshot();
     if (!current || this.busy() || this.pending) return;
     this.busy.set(true);
@@ -264,24 +272,44 @@ export class PcbStudio implements OnDestroy {
         this.copyRoute(current.id), { expected_revision: current.revision, result_id: result.id },
       );
       this.remember(copy);
-      if (!this.destroyed && this.projectId() === current.id) await this.updateCopy('display-start');
+      if (!this.destroyed && this.projectId() === current.id && startEditor) {
+        await this.updateCopy('display-start');
+      }
     } catch (error) {
       if (this.projectId() === current.id) this.error.set(this.message(error));
     } finally {
       if (this.projectId() === current.id) this.busy.set(false);
     }
   }
+  async reviewCopy() {
+    const copy = this.nativeCopy();
+    if (!copy || this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.copyReview.set(null);
+    try {
+      const review = await this.client.request<CopyReview>(this.copyRoute(copy.project_id, copy.id) + '/review');
+      if (this.nativeCopy() === copy) this.copyReview.set(review);
+    } catch (error) {
+      if (this.nativeCopy() === copy) this.error.set(this.message(error));
+    } finally {
+      if (this.nativeCopy() === copy) this.busy.set(false);
+    }
+  }
+
   async updateCopy(action: 'display-start' | 'display-stop' | 'commit-documents' | 'discard') {
     const copy = this.nativeCopy();
     if (!copy) return;
     const project = copy.project_id;
     const route = this.copyRoute(project, copy.id) + '/' + action;
+    if (action !== 'commit-documents') this.copyReview.set(null);
     this.busy.set(true);
     this.error.set('');
     try {
       if (action === 'commit-documents') {
         await this.client.request(route, { expected_revision: this.snapshot()?.revision });
         if (this.projectId() === project) {
+          this.copyReview.set(null);
           this.changed.emit(project);
           await this.load(project);
         }
