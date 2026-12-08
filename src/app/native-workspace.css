@@ -100,6 +100,7 @@ button:not(:disabled):hover, button.active {
 }
 
 .workspace-toolbar {
+  grid-area: 2 / 2;
   min-width: 0;
   flex-direction: column;
   align-items: stretch;
@@ -117,6 +118,7 @@ button:not(:disabled):hover, button.active {
 .save-status { margin-left: auto; white-space: nowrap; }
 
 .desktop {
+  grid-area: 3 / 2;
   position: relative;
   min-width: 0;
   overflow: hidden;
@@ -258,6 +260,24 @@ button:not(:disabled):hover, button.active {
   border-radius: 5px;
 }
 
+@media (min-width: 1700px) {
+  .native-shell { grid-template-rows: 56px 0 minmax(0, 1fr) 44px; }
+  .project-context { max-width: 190px; }
+  .workspace-toolbar {
+    position: absolute;
+    grid-area: auto;
+    top: 0;
+    inset-inline: 530px 225px;
+    height: 55px;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    background: transparent;
+    border-bottom: 0;
+  }
+}
 @media (max-width: 650px) {
   .native-shell { --rail-width: 48px; }
   .studio-rail button { width: 38px; flex-basis: 38px; }

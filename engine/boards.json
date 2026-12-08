@@ -19,152 +19,27 @@
       "4": "Strapping",
       "5": "Strapping",
       "12": "Strapping",
-      "13": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "14": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
+      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
       "15": "Strapping",
-      "16": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "17": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "18": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "19": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "21": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "22": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "23": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "25": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "26": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "27": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "32": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "33": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "34": [
-        "in"
-      ],
-      "35": [
-        "in"
-      ],
-      "36": [
-        "in"
-      ],
-      "39": [
-        "in"
-      ]
+      "16": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "17": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "19": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "22": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "23": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "25": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "26": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "27": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "32": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "33": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "34": ["in"],
+      "35": ["in"],
+      "36": ["in"],
+      "39": ["in"]
     },
-    "order": [
-      25,
-      26,
-      27,
-      32,
-      33,
-      34,
-      35,
-      21,
-      22,
-      18,
-      19,
-      23,
-      13,
-      14,
-      16,
-      17,
-      36,
-      39
-    ]
+    "order": [25, 26, 27, 32, 33, 34, 35, 21, 22, 18, 19, 23, 13, 14, 16, 17, 36, 39]
   },
   {
     "id": "esp32-cam",
@@ -185,29 +60,12 @@
       "3": "Serial RX",
       "4": "Flash LED / SD",
       "12": "Strapping / SD",
-      "13": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "14": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
+      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
       "15": "Strapping / SD",
       "16": "PSRAM"
     },
-    "order": [
-      13,
-      14
-    ],
+    "order": [13, 14],
     "camera": true,
     "manualPins": {
       "15": {
@@ -231,176 +89,31 @@
     "budget": 150,
     "pins": {
       "0": "Boot",
-      "1": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "2": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
+      "1": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "2": ["in", "out", "pwm", "i2c", "spi", "uart"],
       "3": "Strapping",
-      "4": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "5": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "6": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "7": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "8": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "9": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "10": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "11": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "12": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "13": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "14": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "15": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "16": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "17": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
-      "18": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
+      "4": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "5": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "6": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "7": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "8": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "9": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "10": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "11": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "12": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "15": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "16": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "17": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
       "19": "Native USB D−",
       "20": "Native USB D+",
-      "21": [
-        "in",
-        "out",
-        "pwm",
-        "i2c",
-        "spi",
-        "uart"
-      ],
+      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
       "43": "UART TX",
       "44": "UART RX"
     },
-    "order": [
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
-      17,
-      18,
-      21,
-      1,
-      2
-    ],
+    "order": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 1, 2],
     "native": true
   }
 ]

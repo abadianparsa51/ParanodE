@@ -146,6 +146,12 @@ async function capture(browser, width, height, board, referenceDirectory) {
       assert.equal(await page.locator('app-root > pa-native-workspace').count(), 1);
       assert.equal(await page.locator('.sidebar, .breadcrumbs, .workspace > .content').count(), 0);
       assert.deepEqual(await workspace.boundingBox(), { x: 0, y: 0, width, height });
+      const desktop = await workspace.getByRole('main', { name: 'Desktop', exact: true }).boundingBox();
+      assert.equal(desktop.y, width === 1912 ? 56 : 130);
+      const toolbar = await workspace.getByRole('toolbar', { name: 'Workspace controls', exact: true }).boundingBox();
+      assert.ok(toolbar.width > 0 && toolbar.height > 0);
+      assert.equal(toolbar.y, width === 1912 ? 0 : 56);
+      assert.ok(toolbar.y + toolbar.height <= desktop.y);
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       assert.ok(await workspace.locator('.studio-window:visible').count() > 1);
       const screenshot = studio.id + '-' + width + 'x' + height + '.png';

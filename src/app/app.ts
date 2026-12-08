@@ -545,6 +545,7 @@ export class App implements OnInit, OnDestroy {
   readonly job = signal<Job | null>(null);
   readonly monitor = signal<Monitor | null>(null);
   readonly deviceInventory = signal<DeviceInventory | null>(null);
+  private readonly workspaceDesk = viewChild(NativeWorkspace);
   readonly wiringSvg = viewChild<ElementRef<SVGSVGElement>>('wiringSvg');
   readonly ready = signal(false);
   readonly saving = signal(false);
@@ -664,11 +665,13 @@ export class App implements OnInit, OnDestroy {
       this.catalog.set(catalog);
       this.recent.set(recent);
       const activeId = localStorage.getItem(activeProjectKey);
-      const fresh =
-        recent.find((project) => project.id === activeId) ??
-        recent[0] ??
-        (await this.post<Project>('projects/new', { template: 'proximity-led' }));
-      this.replaceProject(fresh);
+      let active = recent.find((project) => project.id === activeId) ?? recent[0];
+      if (!active) {
+        const draft = await this.post<Project>('projects/new', { template: 'proximity-led' });
+        active = await this.post<Project>('projects/save', draft);
+        this.recent.set([active]);
+      }
+      this.replaceProject(active);
       this.ready.set(true);
       if (this.page() === 'simulation') this.exampleInputs();
       if (this.page() === 'devices') void this.refreshDevices();
@@ -1501,6 +1504,7 @@ export class App implements OnInit, OnDestroy {
       this.dirty.set(!unchanged);
       this.recent.update((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
       if (this.history()) void this.loadHistory();
+      if (saved.id && this.project().id === saved.id) await this.workspaceDesk()?.refresh();
       if (showToast) this.notify('Project saved');
       return true;
     } catch (error) {

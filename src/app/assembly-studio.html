@@ -1,106 +1,161 @@
-<section class="studio-content assembly-workbench" [attr.aria-label]="mode() === 'guided' ? 'Guided Build' : 'Breadboard Studio'">
-  @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
-  @if (mode() === 'breadboard') {
-    <div class="section-head">
-      <h2>Breadboard Studio</h2>
-      <button class="button neutral" type="button" [disabled]="busy()" (click)="addBoard()">Add breadboard</button>
-    </div>
-    @if (board(); as active) {
-      <div class="breadboard-workbench">
-        <aside class="studio-dock">
-          <h3>Breadboards</h3>
-          @for (item of boards(); track item.id) {
-            <button type="button" class="button neutral" [attr.aria-pressed]="item.id === active.id"
-              (click)="selectedBoard.set(item.id); hole.set('')">{{ item.id }}</button>
-          }
-          <button type="button" class="button neutral" [disabled]="busy()" (click)="check()">Check circuit</button>
-        </aside>
-        <div class="board-stage breadboard-stage">
-          <div class="breadboard-layout" role="group" aria-label="Breadboard holes">
-            @for (row of rows(); track $index) {
-              <div class="breadboard-row">
-                <span>{{ $index + 1 }}</span>
-                @for (strip of row; track $index) {
-                  <div class="breadboard-strip">
-                    @for (position of strip; track $index) {
-                      <button class="breadboard-hole" type="button" [attr.aria-label]="'Hole ' + position"
-                        [disabled]="!position" [title]="position + ' · ' + terminalText(occupied().get(position))"
-                        [class.occupied]="occupied().has(position)" [attr.aria-pressed]="hole() === position"
-                        (click)="selectHole(position)"></button>
-                    }
-                  </div>
-                }
-              </div>
+<section
+  class="studio-content assembly-workbench"
+  [attr.aria-label]="mode() === 'guided' ? 'Guided Build' : 'Breadboard Studio'"
+>
+  @if (error()) {
+  <p class="message error" role="alert">{{ error() }}</p>
+  } @if (mode() === 'breadboard') {
+  <div class="section-head">
+    <h2>Breadboard Studio</h2>
+    <button class="button neutral" type="button" [disabled]="busy()" (click)="addBoard()">
+      Add breadboard
+    </button>
+  </div>
+  @if (board(); as active) {
+  <div class="breadboard-workbench">
+    <aside class="studio-dock">
+      <h3>Breadboards</h3>
+      @for (item of boards(); track item.id) {
+      <button
+        type="button"
+        class="button neutral"
+        [attr.aria-pressed]="item.id === active.id"
+        (click)="selectedBoard.set(item.id); hole.set('')"
+      >
+        {{ item.id }}
+      </button>
+      }
+      <button type="button" class="button neutral" [disabled]="busy()" (click)="check()">
+        Check circuit
+      </button>
+    </aside>
+    <div class="board-stage breadboard-stage">
+      <div class="breadboard-layout" role="group" aria-label="Breadboard holes">
+        @for (row of rows(); track $index) {
+        <div class="breadboard-row">
+          <span>{{ $index + 1 }}</span>
+          @for (strip of row; track $index) {
+          <div class="breadboard-strip">
+            @for (position of strip; track $index) {
+            <button
+              class="breadboard-hole"
+              type="button"
+              [attr.aria-label]="'Hole ' + position"
+              [disabled]="!position"
+              [title]="position + ' · ' + terminalText(occupied().get(position))"
+              [class.occupied]="occupied().has(position)"
+              [attr.aria-pressed]="hole() === position"
+              (click)="selectHole(position)"
+            ></button>
             }
           </div>
-        </div>
-        <aside class="studio-dock" aria-label="Placement inspector">
-          <h3>Placement inspector</h3>
-          @if (hole()) {
-            <p>{{ hole() }} · {{ terminalText(occupied().get(hole())) }}</p>
-            <label>Component
-              <select aria-label="Component" [(ngModel)]="component">
-                <option value="">Select component</option>
-                @for (part of snapshot().model.hardware.components; track part.id) {
-                  <option [value]="part.id">{{ part.id }}</option>
-                }
-              </select>
-            </label>
-            <label>Component pin <input [(ngModel)]="pin" /></label>
-            <button class="button primary" type="button" [disabled]="busy() || !component || !pin.trim()"
-              (click)="place(false)">Place pin</button>
-            <button class="button neutral" type="button" [disabled]="busy() || !occupied().has(hole())"
-              (click)="place(true)">Remove pin</button>
-          } @else {
-            <p>Select a hole on the breadboard.</p>
           }
-        </aside>
+        </div>
+        }
       </div>
-    } @else {
-      <p class="inline-note">Add a breadboard to place component terminals.</p>
-    }
-  } @else {
-    <div class="section-head">
-      <h2>Guided Build</h2>
-      <button class="button neutral" type="button" [disabled]="busy()" (click)="check()">Check circuit and load steps</button>
     </div>
-    @if (currentResult(); as guide) {
-      @let steps = guide.evidence.steps ?? [];
-      <div class="breadboard-workbench">
-        <aside class="studio-dock">
-          <h3>Assembly steps</h3>
-          @for (item of steps; track $index) {
-            <button class="button neutral" type="button" [attr.aria-pressed]="step() === $index"
-              (click)="step.set($index)">{{ $index + 1 }} · {{ item.action === 'place' ? 'Place' : 'Connect' }}</button>
+    <aside class="studio-dock" aria-label="Placement inspector">
+      <h3>Placement inspector</h3>
+      @if (hole()) {
+      <p>{{ hole() }} · {{ terminalText(occupied().get(hole())) }}</p>
+      <label
+        >Component
+        <select aria-label="Component" [(ngModel)]="component">
+          <option value="">Select component</option>
+          @for (part of snapshot().model.hardware.components; track part.id) {
+          <option [value]="part.id">{{ part.id }}</option>
           }
-        </aside>
-        <div class="board-stage">
-          @if (steps[step()]; as item) {
-            <h3>Step {{ step() + 1 }} of {{ steps.length }}</h3>
-            <p>{{ item.action === 'place' ? 'Place' : 'Connect' }} {{ terminalText(item.start) }} → {{ terminalText(item.end) }}</p>
-          } @else {
-            <p>No placements or connections in this project.</p>
-          }
-        </div>
-        <aside class="studio-dock">
-          <h3>Assembly status</h3>
-          <p>Source revision {{ guide.revision }}</p>
-          <p>Keep physical power disconnected during assembly.</p>
-          <button class="button neutral" type="button" [disabled]="step() === 0" (click)="step.set(step() - 1)">Previous</button>
-          <button class="button neutral" type="button" [disabled]="step() + 1 >= steps.length" (click)="step.set(step() + 1)">Next</button>
-        </aside>
-      </div>
-    }
-  }
-  @if (currentResult(); as checked) {
-    <p class="inline-note">Revision {{ checked.revision }} · {{ checked.evidence.errors.length }} errors · {{ checked.evidence.warnings.length }} warnings</p>
-    @for (issue of checked.evidence.errors; track $index) {
-      <p class="message error">{{ issue.message }}</p>
-    }
-    @for (issue of checked.evidence.warnings; track $index) {
-      <p class="inline-note">{{ issue.message }}</p>
-    }
-  } @else if (result()) {
-    <p class="inline-note">Engineering inputs changed. Check the current circuit again.</p>
+        </select>
+      </label>
+      <label>Component pin <input [(ngModel)]="pin" /></label>
+      <button
+        class="button primary"
+        type="button"
+        [disabled]="busy() || !component || !pin.trim()"
+        (click)="place(false)"
+      >
+        Place pin
+      </button>
+      <button
+        class="button neutral"
+        type="button"
+        [disabled]="busy() || !occupied().has(hole())"
+        (click)="place(true)"
+      >
+        Remove pin
+      </button>
+      } @else {
+      <p>Select a hole on the breadboard.</p>
+      }
+    </aside>
+  </div>
+  } @else {
+  <p class="inline-note">Add a breadboard to place component terminals.</p>
+  } } @else {
+  <div class="section-head">
+    <h2>Guided Build</h2>
+    <button class="button neutral" type="button" [disabled]="busy()" (click)="check()">
+      Check circuit and load steps
+    </button>
+  </div>
+  @if (currentResult(); as guide) { @let steps = guide.evidence.steps ?? [];
+  <div class="breadboard-workbench">
+    <aside class="studio-dock">
+      <h3>Assembly steps</h3>
+      @for (item of steps; track $index) {
+      <button
+        class="button neutral"
+        type="button"
+        [attr.aria-pressed]="step() === $index"
+        (click)="step.set($index)"
+      >
+        {{ $index + 1 }} · {{ item.action === 'place' ? 'Place' : 'Connect' }}
+      </button>
+      }
+    </aside>
+    <div class="board-stage">
+      @if (steps[step()]; as item) {
+      <h3>Step {{ step() + 1 }} of {{ steps.length }}</h3>
+      <p>
+        {{ item.action === 'place' ? 'Place' : 'Connect' }} {{ terminalText(item.start) }} →
+        {{ terminalText(item.end) }}
+      </p>
+      } @else {
+      <p>No placements or connections in this project.</p>
+      }
+    </div>
+    <aside class="studio-dock">
+      <h3>Assembly status</h3>
+      <p>Source revision {{ guide.revision }}</p>
+      <p>Keep physical power disconnected during assembly.</p>
+      <button
+        class="button neutral"
+        type="button"
+        [disabled]="step() === 0"
+        (click)="step.set(step() - 1)"
+      >
+        Previous
+      </button>
+      <button
+        class="button neutral"
+        type="button"
+        [disabled]="step() + 1 >= steps.length"
+        (click)="step.set(step() + 1)"
+      >
+        Next
+      </button>
+    </aside>
+  </div>
+  } } @if (currentResult(); as checked) {
+  <p class="inline-note">
+    Revision {{ checked.revision }} · {{ checked.evidence.errors.length }} errors ·
+    {{ checked.evidence.warnings.length }} warnings
+  </p>
+  @for (issue of checked.evidence.errors; track $index) {
+  <p class="message error">{{ issue.message }}</p>
+  } @for (issue of checked.evidence.warnings; track $index) {
+  <p class="inline-note">{{ issue.message }}</p>
+  } } @else if (result()) {
+  <p class="inline-note">Engineering inputs changed. Check the current circuit again.</p>
   }
 </section>
