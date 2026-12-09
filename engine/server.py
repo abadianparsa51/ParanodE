@@ -160,6 +160,12 @@ def save_project(project):
                 )
         if not previous or json.loads(previous["document"]) != document:
             if current:
+                current_board = current.model["hardware"]["board"]
+                if document.get("board") != current_board:
+                    raise ValueError(
+                        "Board replacement requires the "
+                        "ReplaceBoard engineering command."
+                    )
                 for marker in ("engineeringCircuit", "engineeringComponents"):
                     preserved = project_core.to_legacy(
                         current.model, current.workspace

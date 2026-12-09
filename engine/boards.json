@@ -113,7 +113,47 @@
       "43": "UART TX",
       "44": "UART RX"
     },
-    "order": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 1, 2],
-    "native": true
+      "order": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 1, 2],
+      "native": true
+  },
+  {
+    "id": "esp32-c6-devkitc-1",
+    "name": "ESP32-C6 DevKitC-1",
+    "chip": "ESP32-C6",
+    "tag": "WI-FI 6 / BLE / 802.15.4",
+    "description": "32-bit RISC-V development board with Wi-Fi 6, BLE, Zigbee and Thread support.",
+    "usb": "USB-C",
+    "pio": "esp32-c6-devkitc-1",
+    "flash": "8 MB",
+    "psram": "Disabled",
+    "pwm": 6,
+    "budget": 150,
+    "pins": {
+      "0": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "1": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "2": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "3": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "4": "Strapping",
+      "5": "Strapping",
+      "6": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "7": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "8": "Strapping / Onboard RGB LED",
+      "9": "Boot / Strapping",
+      "10": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "11": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "12": "Native USB D-",
+      "13": "Native USB D+",
+      "15": "Strapping",
+      "16": "UART TX",
+      "17": "UART RX",
+      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "19": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "20": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "22": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "23": ["in", "out", "pwm", "i2c", "spi", "uart"]
+    },
+      "order": [0, 1, 2, 3, 6, 7, 10, 11, 18, 19, 20, 21, 22, 23],
+      "native": true
   }
 ]

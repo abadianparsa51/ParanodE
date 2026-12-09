@@ -1130,11 +1130,138 @@ export class App implements OnInit, OnDestroy {
     this.queueWorkspaceSave();
   }
 
-  setBoard(board: string) {
-    if (this.project().board === board) return;
-    this.edit({ board, wiring: {}, disconnected: [], confirmations: [] });
-  }
+  // setBoard(board: string) {
+  //   if (this.project().board === board) return;
+  //   this.edit({ board, wiring: {}, disconnected: [], confirmations: [] });
+  // }
+  // setBoard(board: string) {
+  //   console.log('Requested:', board);
+  //   console.log('Before:', this.project().board);
+  
+  //   if (this.project().board === board) return;
+  
+  //   this.edit({
+  //     board,
+  //     wiring: {},
+  //     disconnected: [],
+  //     confirmations: [],
+  //   });
+  
+  //   console.log('After:', this.project().board);
+  //   console.log('Resolved board:', this.board());
+  
+  //   setTimeout(() => {
+  //     console.log('After 1 second:', this.project().board);
+  //     console.log('Resolved board:', this.board());
+  //   }, 1000);
+  // }
+  async setBoard(board: string): Promise<void> {
 
+    if (
+        this.project().board === board ||
+        this.saving()
+    ) {
+        return;
+    }
+
+    clearTimeout(this.autosaveTimer);
+
+    try {
+
+        // Save pending local changes first.
+        if (this.dirty() || !this.project().id) {
+
+            const saved = await this.save(false);
+
+            if (!saved) {
+                return;
+            }
+        }
+
+        const current = this.project();
+
+        if (!current.id || !current.expected_revision) {
+            throw new Error(
+                'Project ID or revision is missing.'
+            );
+        }
+
+        this.saving.set(true);
+
+        // Execute authoritative PEE command.
+        const result = await this.post<{
+            id: string;
+            revision: number;
+            semantic_hash: string;
+            validation: Validation;
+        }>(
+            `engineering/projects/${current.id}/commands`,
+            {
+                expected_revision: current.expected_revision,
+                command: 'ReplaceBoard',
+                arguments: {
+                    board: board
+                }
+            }
+        );
+
+        // Reload authoritative project projection.
+        const projects = await this.get<Project[]>(
+            'projects'
+        );
+
+        this.recent.set(projects);
+
+        const updated = projects.find(
+            item => item.id === current.id
+        );
+
+        if (!updated) {
+            throw new Error(
+                'Updated project could not be loaded.'
+            );
+        }
+
+        // Do not overwrite another active project.
+        if (this.project().id !== current.id) {
+            return;
+        }
+
+        if (this.project() !== current) {
+            this.banner.set(
+                'Board changed on the server. ' +
+                'Reload the project to reconcile local changes.'
+            );
+            return;
+        }
+
+        this.replaceProject(updated);
+
+        this.dirty.set(false);
+        this.simulation.set(null);
+        this.stimuli.set([]);
+        this.wireSelection.set(null);
+        this.selectedBoardPin.set(null);
+        this.commissioning.set(null);
+
+        this.validation.set(result.validation);
+
+        await this.check();
+
+        await this.workspaceDesk()?.refresh();
+
+        this.notify('Board changed successfully');
+
+    } catch (error) {
+
+        this.error(error);
+
+    } finally {
+
+        this.saving.set(false);
+
+    }
+}
   toggleModule(item: Hardware) {
     const project = this.project();
     if (!this.installedModule(item.id)) {

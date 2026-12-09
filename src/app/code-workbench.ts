@@ -207,14 +207,93 @@ export class CodeWorkbench implements AfterViewInit, OnDestroy {
     return '/api/ide/draft/' + this.backendProjectId + '/export';
   }
 
+  // async refreshGenerated() {
+  //   const request = ++this.generatedRequest;
+  //   const project = this.project();
+  //   this.generatedProject = project;
+  //   this.loading.set(true);
+  //   this.generatedError.set('');
+  //   try {
+  //     const mode = this.sourceMode();
+  //     const source =
+  //       mode === 'no-code'
+  //         ? await this.request<Generated>('generated', project)
+  //         : await this.request<Generated>('source', {
+  //             project,
+  //             source_mode: mode,
+  //             source_revision: this.draft()?.revision,
+  //           });
+  //     if (request !== this.generatedRequest) return;
+  //     this.generated.set(source);
+  //     if (!this.current() && source.files.length)
+  //       this.openFile(
+  //         source.files.find((file) => file.path === firstSource)?.path ?? source.files[0].path,
+  //       );
+  //     else if (!this.writable) this.showCurrent();
+  //   } catch (error) {
+  //     if (request !== this.generatedRequest) return;
+  //     this.generated.set(null);
+  //     if (!this.writable) {
+  //       this.tabs.update((paths) => paths.filter((path) => path.startsWith('user/')));
+  //       this.current.set(this.tabs()[0] ?? '');
+  //       this.showCurrent();
+  //     }
+  //     this.generatedError.set(this.message(error));
+  //   } finally {
+  //     if (request === this.generatedRequest) this.loading.set(false);
+  //   }
+  // }
+
   async refreshGenerated() {
     const request = ++this.generatedRequest;
     const project = this.project();
+  
     this.generatedProject = project;
     this.loading.set(true);
     this.generatedError.set('');
+  
     try {
+      // Validate the current project before generating firmware.
+      const response = await fetch('/api/validate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(project),
+      });
+  
+      if (request !== this.generatedRequest) return;
+  
+      if (!response.ok) {
+        throw new Error('Project validation request failed.');
+      }
+  
+      const validation = await response.json();
+  
+      if (request !== this.generatedRequest) return;
+  
+      // An incomplete circuit is a valid editing state.
+      if (validation.errors.length > 0) {
+        this.generated.set(null);
+  
+        this.tabs.update((paths) =>
+          paths.filter((path) => path.startsWith('user/')),
+        );
+  
+        if (!this.writable) {
+          this.current.set(this.tabs()[0] ?? '');
+          this.showCurrent();
+        }
+  
+        this.generatedError.set(
+          'Firmware generation is unavailable until circuit validation passes.',
+        );
+  
+        return;
+      }
+  
       const mode = this.sourceMode();
+  
       const source =
         mode === 'no-code'
           ? await this.request<Generated>('generated', project)
@@ -223,24 +302,40 @@ export class CodeWorkbench implements AfterViewInit, OnDestroy {
               source_mode: mode,
               source_revision: this.draft()?.revision,
             });
+  
       if (request !== this.generatedRequest) return;
+  
       this.generated.set(source);
-      if (!this.current() && source.files.length)
+  
+      if (!this.current() && source.files.length) {
         this.openFile(
-          source.files.find((file) => file.path === firstSource)?.path ?? source.files[0].path,
+          source.files.find((file) => file.path === firstSource)?.path
+            ?? source.files[0].path,
         );
-      else if (!this.writable) this.showCurrent();
+      } else if (!this.writable) {
+        this.showCurrent();
+      }
+  
     } catch (error) {
       if (request !== this.generatedRequest) return;
+  
       this.generated.set(null);
+  
       if (!this.writable) {
-        this.tabs.update((paths) => paths.filter((path) => path.startsWith('user/')));
+        this.tabs.update((paths) =>
+          paths.filter((path) => path.startsWith('user/')),
+        );
+  
         this.current.set(this.tabs()[0] ?? '');
         this.showCurrent();
       }
+  
       this.generatedError.set(this.message(error));
+  
     } finally {
-      if (request === this.generatedRequest) this.loading.set(false);
+      if (request === this.generatedRequest) {
+        this.loading.set(false);
+      }
     }
   }
 

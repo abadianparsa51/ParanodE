@@ -302,20 +302,66 @@ class EngineeringEngine:
                 model["circuit"]["confirmations"] = []
             else:
                 legacy = self.projection(before)
+                # if name == "ReplaceBoard":
+                    # self.fields(args, {"board"})
+                    # if (
+                    #     not isinstance(args["board"], str)
+                    #     or args["board"] not in self.boards
+                    # ):
+                    #     raise ValueError("Choose a registered board profile.")
+                    # legacy.update(
+                    #     board=args["board"],
+                    #     wiring={},
+                    #     disconnected=[],
+                    #     confirmations=[],
+                    #     packageLock=None,
+                    # )
                 if name == "ReplaceBoard":
                     self.fields(args, {"board"})
+
+                    new_board = args["board"]
+
                     if (
-                        not isinstance(args["board"], str)
-                        or args["board"] not in self.boards
+                        not isinstance(new_board, str)
+                        or new_board not in self.boards
                     ):
                         raise ValueError("Choose a registered board profile.")
-                    legacy.update(
-                        board=args["board"],
-                        wiring={},
-                        disconnected=[],
-                        confirmations=[],
-                        packageLock=None,
-                    )
+
+                    if model["hardware"]["board"] != new_board:
+
+                        # Remove connections belonging to the previous board.
+                        for net in model["circuit"].get("nets", []):
+                            net["terminals"] = [
+                                terminal
+                                for terminal in net["terminals"]
+                                if terminal["component"] != "$board"
+                            ]
+
+                        # Preserve valid module-to-module connections.
+                        model["circuit"]["nets"] = [
+                            net
+                            for net in model["circuit"].get("nets", [])
+                            if len(net["terminals"]) >= 2
+                        ]
+
+                        # Preserve breadboards but remove old board placements.
+                        for breadboard in model["circuit"].get(
+                            "breadboards", []
+                        ):
+                            breadboard["placements"] = [
+                                placement
+                                for placement in breadboard["placements"]
+                                if placement["terminal"]["component"] != "$board"
+                            ]
+
+                        # Invalidate board-specific configuration.
+                        legacy.update(
+                            board=new_board,
+                            wiring={},
+                            disconnected=[],
+                            confirmations=[],
+                            packageLock=None,
+                        )  
                 elif name == "AddComponent":
                     self.fields(args, {"profile"})
                     profile = args["profile"]
