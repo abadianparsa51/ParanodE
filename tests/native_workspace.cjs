@@ -48,7 +48,10 @@ async function waitFor(check) {
     await waitFor(async () => !(await core()).workspace.nativeWindows.project.closed);
     assert.equal((await core()).semantic_hash, hash);
     await workspace.getByLabel('Project name', { exact: true }).fill('Renamed through native PEE');
-    await workspace.getByRole('region', { name: 'Project model window' }).getByRole('button', { name: 'Rename project', exact: true }).click();
+    await workspace
+      .getByRole('region', { name: 'Project model window' })
+      .getByRole('button', { name: 'Rename project', exact: true })
+      .click();
     await waitFor(async () => (await core()).model.metadata.name === 'Renamed through native PEE');
     const inspector = workspace.getByRole('region', { name: 'Project model window' });
     await inspector.getByRole('button', { name: 'Minimize window', exact: true }).click();
@@ -79,7 +82,9 @@ async function waitFor(check) {
     await page.keyboard.press('Control+k');
     await search.fill('project model');
     await page.keyboard.press('Enter');
-    await waitFor(() => inspector.locator('[data-window-title]').evaluate((el) => el === document.activeElement));
+    await waitFor(() =>
+      inspector.locator('[data-window-title]').evaluate((el) => el === document.activeElement),
+    );
     await page.keyboard.press('Alt+Shift+PageUp');
     const circuitTitle = workspace.locator('[data-window-title="circuit"]');
     await waitFor(() => circuitTitle.evaluate((el) => el === document.activeElement));
@@ -188,7 +193,9 @@ async function waitFor(check) {
     await page.getByText(/Engineering changes are saved/).waitFor();
     if (token) {
       await waitFor(async () =>
-        streamed.some((batch) => batch.project_id === saved.id && batch.revision === current.revision + 1),
+        streamed.some(
+          (batch) => batch.project_id === saved.id && batch.revision === current.revision + 1,
+        ),
       );
     }
     const rejected = page.waitForResponse(
@@ -206,20 +213,33 @@ async function waitFor(check) {
     await page.getByRole('status').filter({ hasText: 'Project saved' }).waitFor();
     const notices = workspace.getByRole('button', { name: /^Notifications/ });
     await notices.click();
-    const notificationCenter = workspace.getByRole('region', { name: 'Notification Center', exact: true });
+    const notificationCenter = workspace.getByRole('region', {
+      name: 'Notification Center',
+      exact: true,
+    });
     await notificationCenter.getByText('Project saved', { exact: true }).waitFor();
-    await notificationCenter.getByRole('button', { name: 'Clear notifications', exact: true }).click();
-    await notificationCenter.getByText('No notifications in this session.', { exact: true }).waitFor();
+    await notificationCenter
+      .getByRole('button', { name: 'Clear notifications', exact: true })
+      .click();
+    await notificationCenter
+      .getByText('No notifications in this session.', { exact: true })
+      .waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await notices.evaluate((el) => el === document.activeElement), true);
     await page.goto(base + '/#scenario');
-    await workspace.getByRole('region', { name: 'Scenario Studio window' })
-      .getByRole('heading', { name: 'Scenario Studio', exact: true }).waitFor();
+    await workspace
+      .getByRole('region', { name: 'Scenario Studio window' })
+      .getByRole('heading', { name: 'Scenario Studio', exact: true })
+      .waitFor();
     await page.goto(base + '/#breadboard');
-    const breadboard = workspace.getByRole('region', { name: 'Breadboard Studio window', exact: true });
+    const breadboard = workspace.getByRole('region', {
+      name: 'Breadboard Studio window',
+      exact: true,
+    });
     await breadboard.getByRole('button', { name: 'Add breadboard' }).click();
     await breadboard.getByRole('button', { name: 'Hole a1', exact: true }).click();
-    await breadboard.getByRole('combobox', { name: 'Component', exact: true })
+    await breadboard
+      .getByRole('combobox', { name: 'Component', exact: true })
       .selectOption('workspace-resistor');
     await breadboard.getByLabel('Component pin', { exact: true }).fill('1');
     await breadboard.getByRole('button', { name: 'Place pin', exact: true }).click();
@@ -231,57 +251,91 @@ async function waitFor(check) {
     await breadboard.getByText(/Revision \d+ · \d+ errors/).waitFor();
     if (process.env.PAOS_BROWSER_EVIDENCE) {
       await page.setViewportSize({ width: 1912, height: 956 });
-      await page.screenshot({path: process.env.PAOS_BROWSER_EVIDENCE + '/breadboard-studio-1912x956.png'});
+      await page.screenshot({
+        path: process.env.PAOS_BROWSER_EVIDENCE + '/breadboard-studio-1912x956.png',
+      });
     }
     await page.goto(base + '/#guided');
     const guide = workspace.getByRole('region', { name: 'Guided Build window', exact: true });
     await guide.getByRole('button', { name: 'Check circuit and load steps' }).click();
-    await guide.getByText('Place workspace-resistor:1 → breadboard-1:a1', { exact: true }).waitFor();
+    await guide
+      .getByText('Place workspace-resistor:1 → breadboard-1:a1', { exact: true })
+      .waitFor();
     if (process.env.PAOS_BROWSER_EVIDENCE) {
-      await page.screenshot({path: process.env.PAOS_BROWSER_EVIDENCE + '/guided-build-1912x956.png'});
+      await page.screenshot({
+        path: process.env.PAOS_BROWSER_EVIDENCE + '/guided-build-1912x956.png',
+      });
     }
     await page.goto(base + '/#deploy');
     const deploy = workspace.getByRole('region', { name: 'Deploy Center window' });
     await deploy.getByRole('heading', { name: 'Deploy Center', exact: true }).waitFor();
-    await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-desktop.png`, fullPage: true });
+    await page.screenshot({
+      path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-desktop.png`,
+      fullPage: true,
+    });
     // Window lifecycle remains valid on narrow displays.
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await deploy.isVisible());
     assert.ok(await deploy.evaluate((el) => el.getBoundingClientRect().width <= 390));
-    await page.screenshot({ path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-mobile.png`, fullPage: true });
-    const secondProject = await (await page.request.post(base + '/api/projects/new', {
-      data: { template: 'smart-gps-display' },
-    })).json();
-    const secondSaved = await (await page.request.post(base + '/api/projects/save', {
-      data: { ...secondProject, name: 'Second workspace project' },
-    })).json();
+    await page.screenshot({
+      path: `${process.env.PAOS_BROWSER_EVIDENCE || '.work'}/native-workspace-mobile.png`,
+      fullPage: true,
+    });
+    const secondProject = await (
+      await page.request.post(base + '/api/projects/new', {
+        data: { template: 'smart-gps-display' },
+      })
+    ).json();
+    const secondSaved = await (
+      await page.request.post(base + '/api/projects/save', {
+        data: { ...secondProject, name: 'Second workspace project' },
+      })
+    ).json();
     assert.ok(secondSaved.id);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(base + '/#overview');
     await page.reload();
     const projects = workspace.getByRole('region', { name: 'Project Manager window', exact: true });
     await projects.getByRole('button', { name: /Second workspace project/ }).click();
-    await waitFor(() => workspace.locator('.project-context').evaluate((el) => el.textContent.includes('Second workspace project')));
+    await waitFor(() =>
+      workspace
+        .locator('.project-context')
+        .evaluate((el) => el.textContent.includes('Second workspace project')),
+    );
     await page.reload();
-    await waitFor(() => workspace.locator('.project-context').evaluate((el) => el.textContent.includes('Second workspace project')));
+    await waitFor(() =>
+      workspace
+        .locator('.project-context')
+        .evaluate((el) => el.textContent.includes('Second workspace project')),
+    );
     await workspace.getByRole('region', { name: 'Board Manager window', exact: true }).waitFor();
     const rail = workspace.getByRole('navigation', { name: 'Studio launcher' });
     await rail.getByRole('button', { name: 'Module Store', exact: true }).click();
     const modules = workspace.getByRole('region', { name: 'Module Store window', exact: true });
-    const sensor = modules.locator('article').filter({ has: page.getByRole('heading', { name: 'BH1750 Light Sensor', exact: true }) });
-    await sensor.getByRole('button', { name: 'Properties for BH1750 Light Sensor', exact: true }).click();
-    await modules.getByRole('complementary', { name: 'Module properties' })
-      .getByRole('heading', { name: 'BH1750 Light Sensor' }).waitFor();
+    const sensor = modules
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'BH1750 Light Sensor', exact: true }) });
+    await sensor
+      .getByRole('button', { name: 'Properties for BH1750 Light Sensor', exact: true })
+      .click();
+    await modules
+      .getByRole('complementary', { name: 'Module properties' })
+      .getByRole('heading', { name: 'BH1750 Light Sensor' })
+      .waitFor();
     await sensor.getByRole('button', { name: 'Add to project', exact: true }).click();
     await modules.getByRole('button', { name: 'Save project', exact: true }).click();
     const activeProject = async () =>
       await (await page.request.get(base + '/api/engineering/projects/' + secondSaved.id)).json();
     await waitFor(async () =>
-      (await activeProject()).model.hardware.components.some((component) => component.profile === 'bh1750'),
+      (await activeProject()).model.hardware.components.some(
+        (component) => component.profile === 'bh1750',
+      ),
     );
     await rail.getByRole('button', { name: 'Wiring Studio', exact: true }).click();
-    await workspace.getByRole('region', { name: 'Wiring Studio window', exact: true })
-      .getByRole('heading', { name: 'BH1750 Light Sensor', exact: true }).waitFor();
+    await workspace
+      .getByRole('region', { name: 'Wiring Studio window', exact: true })
+      .getByRole('heading', { name: 'BH1750 Light Sensor', exact: true })
+      .waitFor();
     assert.equal((await activeProject()).id, secondSaved.id);
     assert.equal(await page.locator('iframe').count(), 0);
     assert.deepEqual(errors, []);

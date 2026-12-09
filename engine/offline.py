@@ -21,8 +21,18 @@ COMMON = ("framework-arduinoespressif32", "tool-esptoolpy", "tool-scons")
 TOOLCHAINS = {
     "esp32-devkit": ("toolchain-xtensa-esp32",),
     "esp32-cam": ("toolchain-xtensa-esp32",),
-    "esp32-s3-mini": ("toolchain-xtensa-esp32s3", "toolchain-riscv32-esp"),
+    "esp32-s3-mini": (
+        "toolchain-xtensa-esp32s3",
+        "toolchain-riscv32-esp",
+    ),
+    "esp32-c6-devkitc-1": (
+        "toolchain-riscv32-esp",
+        "framework-arduinoespressif32-esp32c6-libs",
+    ),
 }
+BOARD_PLATFORMS = {board_id: board["platform"] for board_id, board in BOARDS.items()}
+
+SUPPORTED_PLATFORMS = frozenset(BOARD_PLATFORMS.values())
 PACKAGE_FILES = {
     "framework-arduinoespressif32": "cores/esp32/Arduino.h",
     "tool-esptoolpy": "esptool.py",
@@ -31,6 +41,13 @@ PACKAGE_FILES = {
     "toolchain-xtensa-esp32s3": "bin/xtensa-esp32s3-elf-g++",
     "toolchain-riscv32-esp": "bin/riscv32-esp-elf-g++",
 }
+
+
+def platform_for_board(board_id):
+    if board_id not in BOARD_PLATFORMS:
+        raise ValueError(f"Unsupported board profile: {board_id}")
+
+    return BOARD_PLATFORMS[board_id]
 
 
 def build_environment(source=None):
@@ -102,7 +119,11 @@ def create_manifest(root):
         "platform": PLATFORM,
         "platformio": importlib.metadata.version("platformio"),
         "host": {"os": platform.system(), "machine": platform.machine()},
-        "boards": {key: board["pio"] for key, board in BOARDS.items()},
+        "boards": {
+            key: board["pio"]
+            for key, board in BOARDS.items()
+            if platform_for_board(key) == PLATFORM
+        },
         "packages": {name: package_version(root, name) for name in PACKAGE_FILES},
     }
 
@@ -136,10 +157,24 @@ def preflight(folder, env):
             raise RuntimeError(
                 f"Offline firmware build has no bundled board definition for {target}."
             )
-        if config["env:paos"]["platform"] != PLATFORM:
+
+        required_platform = platform_for_board(board_id)
+
+        configured_platform = config["env:paos"]["platform"]
+
+        if configured_platform != required_platform:
             raise RuntimeError(
-                f"Offline firmware build requires the bundled {PLATFORM} platform."
+                f"Board {board_id} requires "
+                f"{required_platform}, "
+                f"but the project uses {configured_platform}."
             )
+
+        if manifest["platform"] != required_platform:
+            raise RuntimeError(
+                f"The offline cache does not support "
+                f"{required_platform} for {board_id}."
+            )
+
         platform_version(root)
         platform_name = PLATFORM.split("@", 1)[0]
         if not (
@@ -180,6 +215,8 @@ def compile_targets(env):
     results = {}
     targets = {}
     for board_id in BOARDS:
+        if platform_for_board(board_id) != PLATFORM:
+            continue
         project = new_project("radar" if board_id == "esp32-cam" else "proximity-led")
         project["board"] = board_id
         targets[board_id] = project

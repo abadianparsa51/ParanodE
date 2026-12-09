@@ -402,6 +402,7 @@ def validate(project):
                     settings,
                     project.get("displayDesigns"),
                     project.get("gpsConfiguration", {}).get("polygon"),
+                    platform=board.get("platform", PLATFORM),
                 )
                 if not errors
                 else {}
@@ -474,11 +475,19 @@ def simulate_project(project, duration, inputs):
 
 
 def runtime_revisions(
-    modules, connections, lock, plan, settings=None, designs=None, polygon=None
+    modules,
+    connections,
+    lock,
+    plan,
+    settings=None,
+    designs=None,
+    polygon=None,
+    platform=PLATFORM,
 ):
     gpio = {item["key"]: item["gpio"] for item in connections if "gpio" in item}
+
     inputs = [
-        PLATFORM,
+        platform,
         lock,
         gpio,
         (ROOT / "runtime.cpp").read_text(encoding="utf-8"),
@@ -568,6 +577,7 @@ def firmware(project, source_options=None):
         raise ValueError(" ".join(result["errors"]))
     ids = sorted(project["modules"])
     board = BOARDS[project["board"]]
+    selected_platform = board.get("platform", PLATFORM)
     gpio = {
         item["key"]: item["gpio"] for item in result["connections"] if "gpio" in item
     }
@@ -694,22 +704,44 @@ def firmware(project, source_options=None):
         "DISPLAY_UPDATE": display_update,
     }.items():
         source = source.replace(f"@{key}@", value)
+
+        selected_platform = board.get("platform", PLATFORM)
+
     ini = (
-        f"[env:paos]\nplatform = {PLATFORM}\nboard = {board['pio']}\nframework = arduino\n"
-        "monitor_speed = 115200\nbuild_flags = -fdebug-prefix-map=$PROJECT_DIR=/paos-src"
+        f"[env:paos]\n"
+        f"platform = {selected_platform}\n"
+        f"board = {board['pio']}\n"
+        "framework = arduino\n"
+        "monitor_speed = 115200\n"
+        "build_flags = -fdebug-prefix-map=$PROJECT_DIR=/paos-src"
     )
+
     if board.get("native"):
-        ini += " -DARDUINO_USB_CDC_ON_BOOT=1\nboard_upload.flash_size = 4MB\nboard_build.partitions = default.csv"
+        ini += " -DARDUINO_USB_CDC_ON_BOOT=1"
+
     ini += "\n"
+
+    flash_size = board.get("flash")
+
+    if flash_size:
+        ini += f"board_upload.flash_size = " f"{flash_size.replace(' ', '')}\n"
+
     if board.get("camera"):
         ini += "board_build.partitions = huge_app.csv\n"
+
+    elif board.get("native") and board["id"] != "esp32-c6-devkitc-1":
+        ini += "board_build.partitions = default.csv\n"
+
     if lvgl:
         ini = ini.replace(
             "build_flags = ", f"build_flags = {display_lvgl.BUILD_FLAGS} "
         )
         ini += f"lib_deps = {display_lvgl.PACKAGE}\n"
+
     source_identity = content_digest([source, ini, source_options.get("identity")])
+
     source = source.replace("@SOURCE_ID@", source_identity)
+
     return {
         "source_mode": source_options.get("mode", "no-code"),
         "source_identity": source_identity,
@@ -720,7 +752,7 @@ def firmware(project, source_options=None):
         "ini": ini,
         "plan": plan.document(),
         "packages": result["packageLock"],
-        "platform": PLATFORM,
+        "platform": selected_platform,
     }
 
 

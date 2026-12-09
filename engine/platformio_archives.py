@@ -9,6 +9,12 @@ import tempfile
 
 from . import debian_profiles, engineering_packages as packages, offline, storage
 from .security_inventory import get_json
+from .toolchains import (
+    LEGACY_PLATFORM,
+    TOOLCHAIN_PROFILES,
+    get_toolchain,
+    get_package_pins,
+)
 
 XTENSA = "8.4.0+2021r2-patch5"
 PINS = {
@@ -21,13 +27,31 @@ PINS = {
 }
 
 
-def prepare(cache, download_cache=None):
-    platform, version = offline.PLATFORM.split("@", 1)
-    if set(PINS) != set(offline.PACKAGE_FILES):
-        raise ValueError(
-            "Update the ARM64 archive pins for the current offline board set."
-        )
+def prepare(
+    cache,
+    download_cache=None,
+    platform_id=LEGACY_PLATFORM,
+):
+    toolchain = get_toolchain(platform_id)
+
+    platform = toolchain["platform"]
+    version = toolchain["version"]
+    pins = get_package_pins(platform_id)
+
+    if platform_id == LEGACY_PLATFORM:
+        if set(pins) != set(offline.PACKAGE_FILES):
+            raise ValueError(
+                "Update the ARM64 archive pins " "for the current offline board set."
+            )
+
+    cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
+
+    manifest_name = (
+        "platformio-arm64.json"
+        if platform_id == LEGACY_PLATFORM
+        else f"platformio-arm64-{platform}-{version}.json"
+    )
 
     def retrieve(item):
         name, (owner, pin) = item
@@ -99,14 +123,23 @@ def prepare(cache, download_cache=None):
             **spec,
         }
 
+    coordinates = {
+        platform: (toolchain["owner"], version),
+        **pins,
+    }
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        rows = dict(
-            pool.map(retrieve, {platform: ("platformio", version), **PINS}.items())
-        )
+        rows = dict(pool.map(retrieve, coordinates.items()))
+
     storage.atomic_write(
-        cache / "platformio-arm64.json",
-        json.dumps(rows, indent=2, sort_keys=True).encode(),
+        cache / manifest_name,
+        json.dumps(
+            rows,
+            indent=2,
+            sort_keys=True,
+        ).encode(),
     )
+
     return rows
 
 

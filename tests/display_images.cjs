@@ -32,22 +32,18 @@ const base = process.env.PAOS_TEST_URL || 'http://127.0.0.1:8828';
       return image.toDataURL('image/png').split(',')[1];
     });
     await page.getByLabel('Image format').selectOption('mono');
-    await page
-      .getByLabel('Import image')
-      .setInputFiles({
-        name: 'checker.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(png, 'base64'),
-      });
+    await page.getByLabel('Import image').setInputFiles({
+      name: 'checker.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(png, 'base64'),
+    });
     await page.waitForTimeout(300);
     await page.getByLabel('Image format').selectOption('rgb565');
-    await page
-      .getByLabel('Import image')
-      .setInputFiles({
-        name: 'color-checker.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(png, 'base64'),
-      });
+    await page.getByLabel('Import image').setInputFiles({
+      name: 'color-checker.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(png, 'base64'),
+    });
     await page.waitForTimeout(900);
     const saved = (await (await page.request.get(base + '/api/projects')).json())[0];
     const widgets = saved.displayDesigns['st7735r-adafruit-358'].screens[0].widgets;

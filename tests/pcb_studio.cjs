@@ -82,13 +82,16 @@ async function waitFor(check) {
     await pcb.getByRole('heading', { name: /^ERC: / }).waitFor();
     const nativeSchematic = page.waitForEvent('download');
     await pcb.getByRole('button', { name: 'Download project.kicad_sch', exact: true }).click();
-    const schematic = await require('node:fs/promises').readFile(await (await nativeSchematic).path());
+    const schematic = await require('node:fs/promises').readFile(
+      await (await nativeSchematic).path(),
+    );
     assert.ok(schematic.includes(Buffer.from('(kicad_sch')));
 
     if (token) {
       const editor = pcb.getByRole('region', { name: 'Native KiCad editor', exact: true });
-      const prepared = page.waitForResponse((response) =>
-        response.url().endsWith('/native-working-copies') && response.status() === 201,
+      const prepared = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/native-working-copies') && response.status() === 201,
       );
       await editor.getByRole('button', { name: 'Prepare working copy', exact: true }).click();
       const copy = await (await prepared).json();
@@ -97,13 +100,18 @@ async function waitFor(check) {
       await review.getByText('project.kicad_pcb · unchanged', { exact: true }).waitFor();
       if (process.env.PAOS_DATA) {
         const path = require('node:path').join(
-          process.env.PAOS_DATA, 'native-app-sessions', copy.id, 'project.kicad_sch',
+          process.env.PAOS_DATA,
+          'native-app-sessions',
+          copy.id,
+          'project.kicad_sch',
         );
         await require('node:fs/promises').appendFile(path, '\n');
         await editor.getByRole('button', { name: 'Review working copy', exact: true }).click();
-        await review.getByText('project.kicad_sch · modified · Blocks import', { exact: true }).waitFor();
-        const rejected = page.waitForResponse((response) =>
-          response.url().endsWith('/commit-documents') && response.status() === 400,
+        await review
+          .getByText('project.kicad_sch · modified · Blocks import', { exact: true })
+          .waitFor();
+        const rejected = page.waitForResponse(
+          (response) => response.url().endsWith('/commit-documents') && response.status() === 400,
         );
         const revision = (await core()).revision;
         await editor.getByRole('button', { name: 'Commit saved board', exact: true }).click();

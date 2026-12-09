@@ -7,6 +7,7 @@
     "description": "30-pin development board with USB-to-UART.",
     "usb": "Micro USB",
     "pio": "esp32dev",
+    "platform": "espressif32@6.10.0",
     "flash": "4 MB",
     "psram": "None",
     "pwm": 16,
@@ -19,27 +20,152 @@
       "4": "Strapping",
       "5": "Strapping",
       "12": "Strapping",
-      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "13": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "14": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "15": "Strapping",
-      "16": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "17": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "19": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "22": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "23": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "25": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "26": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "27": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "32": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "33": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "34": ["in"],
-      "35": ["in"],
-      "36": ["in"],
-      "39": ["in"]
+      "16": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "17": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "18": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "19": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "21": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "22": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "23": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "25": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "26": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "27": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "32": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "33": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "34": [
+        "in"
+      ],
+      "35": [
+        "in"
+      ],
+      "36": [
+        "in"
+      ],
+      "39": [
+        "in"
+      ]
     },
-    "order": [25, 26, 27, 32, 33, 34, 35, 21, 22, 18, 19, 23, 13, 14, 16, 17, 36, 39]
+    "order": [
+      25,
+      26,
+      27,
+      32,
+      33,
+      34,
+      35,
+      21,
+      22,
+      18,
+      19,
+      23,
+      13,
+      14,
+      16,
+      17,
+      36,
+      39
+    ]
   },
   {
     "id": "esp32-cam",
@@ -48,8 +174,9 @@
     "tag": "CAMERA / WI-FI",
     "description": "AI Thinker board with an OV2640 ribbon connector.",
     "usb": "UART adapter",
-    "pio": "esp32cam",
     "flash": "4 MB",
+    "pio": "esp32dev",
+    "platform": "espressif32@6.10.0",
     "psram": "4 MB nominal",
     "pwm": 15,
     "budget": 100,
@@ -60,12 +187,29 @@
       "3": "Serial RX",
       "4": "Flash LED / SD",
       "12": "Strapping / SD",
-      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "13": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "14": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "15": "Strapping / SD",
       "16": "PSRAM"
     },
-    "order": [13, 14],
+    "order": [
+      13,
+      14
+    ],
     "camera": true,
     "manualPins": {
       "15": {
@@ -83,38 +227,184 @@
     "description": "Common 4 MB Super Mini profile with native USB.",
     "usb": "USB-C",
     "pio": "esp32-s3-devkitc-1",
+    "platform": "espressif32@6.10.0",
     "flash": "4 MB",
     "psram": "Disabled",
     "pwm": 8,
     "budget": 150,
     "pins": {
       "0": "Boot",
-      "1": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "2": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "1": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "2": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "3": "Strapping",
-      "4": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "5": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "6": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "7": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "8": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "9": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "10": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "11": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "12": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "13": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "14": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "15": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "16": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "17": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "4": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "5": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "6": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "7": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "8": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "9": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "10": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "11": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "12": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "13": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "14": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "15": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "16": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "17": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "18": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "19": "Native USB D−",
       "20": "Native USB D+",
-      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "21": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "43": "UART TX",
       "44": "UART RX"
     },
-      "order": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 1, 2],
-      "native": true
+    "order": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      21,
+      1,
+      2
+    ],
+    "native": true
   },
   {
     "id": "esp32-c6-devkitc-1",
@@ -124,36 +414,150 @@
     "description": "32-bit RISC-V development board with Wi-Fi 6, BLE, Zigbee and Thread support.",
     "usb": "USB-C",
     "pio": "esp32-c6-devkitc-1",
+    "platform": "espressif32@8.0.0",
     "flash": "8 MB",
     "psram": "Disabled",
     "pwm": 6,
     "budget": 150,
     "pins": {
-      "0": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "1": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "2": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "3": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "0": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "1": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "2": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "3": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "4": "Strapping",
       "5": "Strapping",
-      "6": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "7": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "6": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "7": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "8": "Strapping / Onboard RGB LED",
       "9": "Boot / Strapping",
-      "10": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "11": ["in", "out", "pwm", "i2c", "spi", "uart"],
+      "10": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "11": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
       "12": "Native USB D-",
       "13": "Native USB D+",
       "15": "Strapping",
       "16": "UART TX",
       "17": "UART RX",
-      "18": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "19": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "20": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "21": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "22": ["in", "out", "pwm", "i2c", "spi", "uart"],
-      "23": ["in", "out", "pwm", "i2c", "spi", "uart"]
+      "18": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "19": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "20": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "21": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "22": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ],
+      "23": [
+        "in",
+        "out",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart"
+      ]
     },
-      "order": [0, 1, 2, 3, 6, 7, 10, 11, 18, 19, 20, 21, 22, 23],
-      "native": true
+    "order": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      10,
+      11,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "native": true
   }
 ]

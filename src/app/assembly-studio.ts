@@ -40,8 +40,8 @@ export class AssemblyStudio implements OnDestroy {
   readonly hole = signal('');
   readonly step = signal(0);
   readonly boards = computed(() => this.snapshot().model.circuit.breadboards);
-  readonly board = computed(() =>
-    this.boards().find((board) => board.id === this.selectedBoard()) ?? this.boards()[0],
+  readonly board = computed(
+    () => this.boards().find((board) => board.id === this.selectedBoard()) ?? this.boards()[0],
   );
   readonly rows = computed(() => {
     const board = this.board();
@@ -51,8 +51,9 @@ export class AssemblyStudio implements OnDestroy {
       return [...stripHoles, ...board.rails.map((rail) => [rail.holes[index] ?? ''])];
     });
   });
-  readonly occupied = computed(() =>
-    new Map(this.board()?.placements.map((placement) => [placement.hole, placement.terminal])),
+  readonly occupied = computed(
+    () =>
+      new Map(this.board()?.placements.map((placement) => [placement.hole, placement.terminal])),
   );
   readonly currentResult = computed(() => {
     const result = this.result();
@@ -88,7 +89,10 @@ export class AssemblyStudio implements OnDestroy {
     const board: Breadboard = {
       id: 'breadboard-' + suffix,
       rows: 30,
-      strips: [['a', 'b', 'c', 'd', 'e'], ['f', 'g', 'h', 'i', 'j']],
+      strips: [
+        ['a', 'b', 'c', 'd', 'e'],
+        ['f', 'g', 'h', 'i', 'j'],
+      ],
       rails: ['lp', 'ln', 'rp', 'rn'].map((id) => ({
         id,
         holes: Array.from({ length: 30 }, (_, index) => id + (index + 1)),
@@ -106,8 +110,11 @@ export class AssemblyStudio implements OnDestroy {
     const hole = this.hole();
     if (!board || !hole || (!remove && (!this.component || !this.pin.trim()))) return;
     const placements = board.placements.filter((item) => item.hole !== hole);
-    if (!remove) placements.push({ hole, terminal: { component: this.component, pin: this.pin.trim() } });
-    await this.save(this.boards().map((item) => item.id === board.id ? { ...item, placements } : item));
+    if (!remove)
+      placements.push({ hole, terminal: { component: this.component, pin: this.pin.trim() } });
+    await this.save(
+      this.boards().map((item) => (item.id === board.id ? { ...item, placements } : item)),
+    );
   }
 
   private async save(breadboards: Breadboard[]) {

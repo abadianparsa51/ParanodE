@@ -1,7 +1,7 @@
 <section class="panel circuit-panel">
   <div class="panel-head">
     <div>
-      <h2>{{ analysisOnly() ? "Electrical analysis" : "Circuit Studio" }}</h2>
+      <h2>{{ analysisOnly() ? 'Electrical analysis' : 'Circuit Studio' }}</h2>
       <p>Shared electrical nets · explicit ideal models · revision-bound results</p>
     </div>
     <button class="button neutral" (click)="load()" [disabled]="busy()">Reload circuit</button>
@@ -92,7 +92,9 @@
                   Apply {{ part.id }} values
                 </button>
               }
-              <button class="button neutral" (click)="removePart(part)">Remove {{ part.id }}</button>
+              <button class="button neutral" (click)="removePart(part)">
+                Remove {{ part.id }}
+              </button>
             </article>
           } @empty {
             <p>No components. Add explicit models to begin.</p>
@@ -160,7 +162,10 @@
                   fill="var(--white)"
                   stroke="#839779"
                 />
-                <text [attr.x]="position(part, index).x + 10" [attr.y]="position(part, index).y + 20">
+                <text
+                  [attr.x]="position(part, index).x + 10"
+                  [attr.y]="position(part, index).y + 20"
+                >
                   {{ part.id }}
                 </text>
                 @for (pin of pins(part); track pin; let pinIndex = $index) {
@@ -186,9 +191,13 @@
           Drag component cards to move the Workspace view. Visual position never changes electrical
           nets.
         </p>
-        <button class="button neutral" (click)="analyze('circuit')">Validate declared circuit</button>
+        <button class="button neutral" (click)="analyze('circuit')">
+          Validate declared circuit
+        </button>
       }
-      @if (!analysisOnly()) { <h3>Electrical analysis</h3> }
+      @if (!analysisOnly()) {
+        <h3>Electrical analysis</h3>
+      }
       <p class="inline-note">
         ngspice: {{ tool()?.state ?? 'Checking' }} {{ tool()?.version ?? '' }}.
         {{ tool()?.reason ?? '' }}

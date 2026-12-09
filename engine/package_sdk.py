@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .hardware_config import check_descriptors
+from .toolchains import TOOLCHAIN_PROFILES
 
 ROOT = Path(__file__).resolve().parent
 IDENTIFIER = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
@@ -21,24 +22,36 @@ def load_profiles(root=ROOT):
     boards_path = root / "boards.json"
     modules = {}
     boards = {}
+
     for board in json.loads(boards_path.read_text(encoding="utf-8")):
         key = board["id"]
+
         require(
             IDENTIFIER.fullmatch(key) and key not in boards,
             boards_path,
             "Invalid or duplicate board identifier.",
         )
+
         require(
             IDENTIFIER.fullmatch(board["pio"]),
             boards_path,
             f"Invalid PlatformIO target for {key}.",
         )
+
+        require(
+            isinstance(board.get("platform"), str)
+            and board["platform"] in TOOLCHAIN_PROFILES,
+            boards_path,
+            f"Unsupported PlatformIO toolchain for {key}.",
+        )
+
         order = board["order"]
         require(
             len(order) == len(set(order)),
             boards_path,
             f"Duplicate GPIO candidates on {key}.",
         )
+
         for pin in order:
             modes = board["pins"].get(str(pin))
             require(
@@ -50,6 +63,7 @@ def load_profiles(root=ROOT):
                 boards_path,
                 f"Invalid GPIO {pin} profile on {key}.",
             )
+
         boards[key] = board
 
     for path in sorted((root / "modules").glob("*/manifest.json")):

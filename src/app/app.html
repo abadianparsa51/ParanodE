@@ -1,363 +1,423 @@
 <ng-template #studioContent let-studio>
   <div class="studio-content" [class.print-wiring]="studio === 'wiring'">
-        @if (studio === 'overview') {
-          <div class="page-head overview-head">
+    @if (studio === 'overview') {
+      <div class="page-head overview-head">
+        <div>
+          <h1>Project Manager</h1>
+        </div>
+        <div class="heading-actions">
+          <button class="button primary" (click)="showNew()" [disabled]="!ready()">
+            New project
+          </button>
+          <button class="button neutral" (click)="importInput.click()" [disabled]="!ready()">
+            Import project
+          </button>
+        </div>
+      </div>
+      <div class="overview-columns">
+        <section aria-labelledby="project-heading">
+          <div class="section-head">
             <div>
-              <h1>Project Manager</h1>
-            </div>
-            <div class="heading-actions">
-              <button class="button primary" (click)="showNew()" [disabled]="!ready()">New project</button>
-              <button class="button neutral" (click)="importInput.click()" [disabled]="!ready()">Import project</button>
+              <h2 id="project-heading">Current project</h2>
+              <p>Pick up where you left off.</p>
             </div>
           </div>
-          <div class="overview-columns">
-            <section aria-labelledby="project-heading">
-              <div class="section-head">
-                <div>
-                  <h2 id="project-heading">Current project</h2>
-                  <p>Pick up where you left off.</p>
-                </div>
+          <div class="panel overview-project">
+            <div class="project-summary">
+              <div class="tile-icon lime">
+                <lucide-icon [img]="icons.FolderOpen" [size]="23"></lucide-icon>
               </div>
-              <div class="panel overview-project">
-                <div class="project-summary">
-                  <div class="tile-icon lime">
-                    <lucide-icon [img]="icons.FolderOpen" [size]="23"></lucide-icon>
-                  </div>
-                  <div>
-                    <h3>{{ project().name }}</h3>
-                    <p>
-                      {{ board()?.name || 'Select a board' }} <span class="bullet">·</span>
-                      {{ project().modules.length }} modules
-                    </p>
-                  </div>
-                  <button
-                    class="icon-button project-open"
-                    aria-label="Open current project"
-                    title="Open current project"
-                    (click)="go('boards')"
-                  >
-                    <lucide-icon [img]="icons.ArrowRight" [size]="19"></lucide-icon>
-                  </button>
-                </div>
-                <div class="project-steps">
-                  <button (click)="go('wiring')">
-                    <lucide-icon [img]="icons.Cable" [size]="16"></lucide-icon
-                    ><span>Review wiring</span
-                    ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
-                  </button>
-                  <button (click)="go('scenario')">
-                    <lucide-icon [img]="icons.Workflow" [size]="16"></lucide-icon
-                    ><span>Edit scenario</span
-                    ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
-                  </button>
-                  <button (click)="go('deploy')">
-                    <lucide-icon [img]="icons.Rocket" [size]="16"></lucide-icon
-                    ><span>Deploy firmware</span
-                    ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
-                  </button>
-                </div>
+              <div>
+                <h3>{{ project().name }}</h3>
+                <p>
+                  {{ board()?.name || 'Select a board' }} <span class="bullet">·</span>
+                  {{ project().modules.length }} modules
+                </p>
               </div>
-            </section>
-            <section aria-labelledby="template-heading">
-              <div class="section-head">
-                <div>
-                  <h2 id="template-heading">Scenario templates</h2>
-                  <p>Start from a working configuration.</p>
-                </div>
+              <button
+                class="icon-button project-open"
+                aria-label="Open current project"
+                title="Open current project"
+                (click)="go('boards')"
+              >
+                <lucide-icon [img]="icons.ArrowRight" [size]="19"></lucide-icon>
+              </button>
+            </div>
+            <div class="project-steps">
+              <button (click)="go('wiring')">
+                <lucide-icon [img]="icons.Cable" [size]="16"></lucide-icon><span>Review wiring</span
+                ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
+              </button>
+              <button (click)="go('scenario')">
+                <lucide-icon [img]="icons.Workflow" [size]="16"></lucide-icon
+                ><span>Edit scenario</span
+                ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
+              </button>
+              <button (click)="go('deploy')">
+                <lucide-icon [img]="icons.Rocket" [size]="16"></lucide-icon
+                ><span>Deploy firmware</span
+                ><lucide-icon [img]="icons.ChevronRight" [size]="15"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="template-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="template-heading">Scenario templates</h2>
+              <p>Start from a working configuration.</p>
+            </div>
+            <button class="button neutral" (click)="scenarioInput.click()" [disabled]="!ready()">
+              Install signed scenario
+            </button>
+          </div>
+          <div class="templates">
+            @for (template of catalog().templates; track template.id) {
+              <button class="panel template" (click)="showNew(template)">
+                <span class="tile-icon" [class]="template.id"
+                  ><lucide-icon [img]="catalogIcons[template.icon]" [size]="20"></lucide-icon
+                ></span>
+                <strong>{{ template.name }}</strong>
+                <small>{{ template.description }}</small>
+                <lucide-icon
+                  class="template-arrow"
+                  [img]="icons.ArrowRight"
+                  [size]="16"
+                ></lucide-icon>
+              </button>
+            }
+          </div>
+        </section>
+      </div>
+      @if (recent().length) {
+        <section class="recent">
+          <div class="section-head"><h2>Saved projects</h2></div>
+          <div class="panel">
+            @for (item of recent(); track item.id) {
+              <button class="recent-row" (click)="open(item)">
+                <lucide-icon [img]="icons.Folder" [size]="18"></lucide-icon
+                ><strong>{{ item.name }}</strong
+                ><span>{{ boardName(item.board) }}</span
+                ><small>{{ item.updated | date: 'mediumDate' }}</small
+                ><lucide-icon [img]="icons.ChevronRight" [size]="16"></lucide-icon>
+              </button>
+            }
+          </div>
+        </section>
+      }
+    } @else if (studio === 'system') {
+      @defer (when studio==='system') {
+        <pa-system-manager
+          [initialPreferences]="preferences()"
+          (preferenceChange)="applyPreferences($event)"
+          (openBoards)="go('boards')"
+        />
+      }
+    } @else if (studio !== 'ide') {
+      <div
+        class="page-head"
+        [class.studio-page-head]="
+          ['wiring', 'boards', 'scenario', 'display', 'gps', 'modules'].includes(studio)
+        "
+      >
+        <div>
+          <h1>{{ studioLabel(studio).name }}</h1>
+          <p>{{ studioLabel(studio).description }}</p>
+        </div>
+        <div class="heading-actions">
+          @if (dirty()) {
+            <span class="unsaved"><i></i> Unsaved</span>
+          }
+          <button class="button neutral" (click)="save()" [disabled]="!ready() || saving()">
+            <lucide-icon [img]="icons.Check" [size]="16"></lucide-icon> Save project
+          </button>
+        </div>
+      </div>
+    }
+
+    @defer (when studio === 'ide') {
+      <div [hidden]="studio !== 'ide'">
+        <pa-code-workbench
+          [project]="project()"
+          [active]="studio === 'ide'"
+          [dark]="dark()"
+          [job]="job()"
+          [port]="port() || monitor()?.port || null"
+          [deviceId]="monitor()?.device?.id ?? null"
+          (sourceJob)="runSourceJob($event)"
+          [compileAvailable]="
+            ready() &&
+            !!validation() &&
+            !validation()?.errors?.length &&
+            !loading() &&
+            job()?.state !== 'running'
+          "
+          (saveProject)="save()"
+          (compile)="run('compile')"
+          (exportGenerated)="exportSource()"
+          (openDeploy)="go('deploy')"
+          (openMonitor)="go('monitor')"
+          (clean)="run('clean')"
+        />
+      </div>
+    } @loading {
+      <p class="inline-note">Loading Expert IDE…</p>
+    }
+
+    @if (studio === 'boards' && ready()) {
+      <div class="board-workbench">
+        <section class="board-stage" aria-label="Board canvas">
+          <div class="board-stage-tools">
+            <button class="button neutral" (click)="boardBack.set(!boardBack())">
+              Front / back
+            </button>
+          </div>
+          @if (board(); as activeBoard) {
+            <svg
+              class="board-preview"
+              viewBox="0 0 180 260"
+              role="img"
+              [attr.aria-label]="
+                activeBoard.name + ' conceptual PCB, ' + (boardBack() ? 'back' : 'front')
+              "
+            >
+              <rect
+                x="20"
+                y="7"
+                width="140"
+                height="245"
+                rx="9"
+                [attr.fill]="boardBack() ? '#143629' : '#172e25'"
+                stroke="#809b75"
+                stroke-width="2"
+              />
+              @for (row of activeBoard.pinout?.left ?? []; track $index) {
+                <rect
+                  x="25"
+                  [attr.y]="18 + $index * (217 / (activeBoard.pinout?.left?.length || 1))"
+                  width="9"
+                  height="8"
+                  fill="#c4b47c"
+                />
+              }
+              @for (row of activeBoard.pinout?.right ?? []; track $index) {
+                <rect
+                  x="146"
+                  [attr.y]="18 + $index * (217 / (activeBoard.pinout?.right?.length || 1))"
+                  width="9"
+                  height="8"
+                  fill="#c4b47c"
+                />
+              }
+              @if (boardBack()) {
+                <path
+                  d="M45 30H120V90H70V160H130V225M52 45V210H105V120H140"
+                  stroke="#527b49"
+                  stroke-width="3"
+                  fill="none"
+                />
+                <text x="90" y="125" text-anchor="middle" fill="#d9e1cd" font-size="12">
+                  PCB BACK
+                </text>
+              } @else {
+                <rect x="48" y="35" width="85" height="105" rx="3" fill="#9caaa5" />
+                <path
+                  d="M54 42h65v10H65v10h54v10H65"
+                  stroke="#28332e"
+                  stroke-width="4"
+                  fill="none"
+                />
+                <rect x="57" y="92" width="68" height="35" fill="#202624" />
+                <text x="90" y="113" text-anchor="middle" fill="white" font-size="8">
+                  {{ activeBoard.chip }}
+                </text>
+                @if (activeBoard.camera) {
+                  <circle cx="90" cy="174" r="27" fill="#202426" stroke="#7d8980" />
+                  <circle cx="90" cy="174" r="15" fill="#111e2a" />
+                } @else {
+                  <rect x="75" y="225" width="30" height="28" rx="3" fill="#adb5b0" />
+                  <rect x="52" y="164" width="24" height="17" fill="#111" />
+                  <rect x="105" y="164" width="24" height="17" fill="#111" />
+                }
+              }
+              <text x="90" y="215" text-anchor="middle" fill="#b5ff00" font-size="10">
+                ParanodE · {{ boardBack() ? 'BACK' : 'FRONT' }}
+              </text>
+            </svg>
+            <div class="board-pin-grid" aria-label="Registered GPIO pins">
+              @for (
+                pin of (activeBoard.pinout?.left ?? []).concat(activeBoard.pinout?.right ?? []);
+                track $index
+              ) {
+                @let gpio = headerGpio(pin) ?? null;
                 <button
                   class="button neutral"
-                  (click)="scenarioInput.click()"
-                  [disabled]="!ready()"
+                  [disabled]="gpio === null"
+                  [attr.aria-pressed]="gpio !== null && gpio === selectedBoardPin()"
+                  (click)="selectedBoardPin.set(gpio)"
                 >
-                  Install signed scenario
+                  {{ pin }}
                 </button>
-              </div>
-              <div class="templates">
-                @for (template of catalog().templates; track template.id) {
-                  <button class="panel template" (click)="showNew(template)">
-                    <span class="tile-icon" [class]="template.id"
-                      ><lucide-icon [img]="catalogIcons[template.icon]" [size]="20"></lucide-icon
-                    ></span>
-                    <strong>{{ template.name }}</strong>
-                    <small>{{ template.description }}</small>
-                    <lucide-icon
-                      class="template-arrow"
-                      [img]="icons.ArrowRight"
-                      [size]="16"
-                    ></lucide-icon>
-                  </button>
-                }
-              </div>
-            </section>
-          </div>
-          @if (recent().length) {
-            <section class="recent">
-              <div class="section-head"><h2>Saved projects</h2></div>
-              <div class="panel">
-                @for (item of recent(); track item.id) {
-                  <button class="recent-row" (click)="open(item)">
-                    <lucide-icon [img]="icons.Folder" [size]="18"></lucide-icon
-                    ><strong>{{ item.name }}</strong
-                    ><span>{{ boardName(item.board) }}</span
-                    ><small>{{ item.updated | date: 'mediumDate' }}</small
-                    ><lucide-icon [img]="icons.ChevronRight" [size]="16"></lucide-icon>
-                  </button>
-                }
-              </div>
-            </section>
+              }
+            </div>
           }
-        } @else if (studio === 'system') {
-          @defer (when studio==='system') {
-            <pa-system-manager
-              [initialPreferences]="preferences()"
-              (preferenceChange)="applyPreferences($event)"
-              (openBoards)="go('boards')"
-            />
+        </section>
+        <aside class="studio-dock board-specs" aria-label="Board specifications">
+          <h2>Board specifications</h2>
+          @if (board(); as activeBoard) {
+            <dl>
+              <dt>Chip</dt>
+              <dd>{{ activeBoard.chip }}</dd>
+              <dt>Flash</dt>
+              <dd>{{ activeBoard.flash }}</dd>
+              <dt>PSRAM</dt>
+              <dd>{{ activeBoard.psram || '—' }}</dd>
+              <dt>USB</dt>
+              <dd>{{ activeBoard.usb }}</dd>
+            </dl>
+            <h3>Pin inspector</h3>
+            @if (selectedBoardPin() !== null) {
+              <strong>GPIO {{ selectedBoardPin() }}</strong>
+              @for (wire of validation()?.connections ?? []; track $index) {
+                @if (wire.gpio === selectedBoardPin()) {
+                  <p>{{ wire.module }} · {{ wire.name }}</p>
+                }
+              }
+            } @else {
+              <p>Select a registered GPIO to inspect its connections.</p>
+            }
           }
-        } @else if (studio !== 'ide') {
-          <div class="page-head" [class.studio-page-head]="
-            ['wiring', 'boards', 'scenario', 'display', 'gps', 'modules'].includes(studio)
-          ">
-            <div>
-              <h1>{{ studioLabel(studio).name }}</h1>
-              <p>{{ studioLabel(studio).description }}</p>
-            </div>
-            <div class="heading-actions">
-              @if (dirty()) {
-                <span class="unsaved"><i></i> Unsaved</span>
-              }
-              <button class="button neutral" (click)="save()" [disabled]="!ready() || saving()">
-                <lucide-icon [img]="icons.Check" [size]="16"></lucide-icon> Save project
-              </button>
-            </div>
-          </div>
-        }
-
-        @defer (when studio === 'ide') {
-          <div [hidden]="studio !== 'ide'">
-            <pa-code-workbench
-              [project]="project()"
-              [active]="studio === 'ide'"
-              [dark]="dark()"
-              [job]="job()"
-              [port]="port() || monitor()?.port || null"
-              [deviceId]="monitor()?.device?.id ?? null"
-              (sourceJob)="runSourceJob($event)"
-              [compileAvailable]="
-                ready() &&
-                !!validation() &&
-                !validation()?.errors?.length &&
-                !loading() &&
-                job()?.state !== 'running'
-              "
-              (saveProject)="save()"
-              (compile)="run('compile')"
-              (exportGenerated)="exportSource()"
-              (openDeploy)="go('deploy')"
-              (openMonitor)="go('monitor')"
-              (clean)="run('clean')"
+        </aside>
+        <aside class="studio-dock board-library" aria-label="Board library">
+          <h2>Available boards</h2>
+          <label
+            >Board library
+            <input
+              type="search"
+              placeholder="Search boards"
+              [ngModel]="boardSearch()"
+              (ngModelChange)="boardSearch.set($event)"
             />
-          </div>
-        } @loading {
-          <p class="inline-note">Loading Expert IDE…</p>
-        }
-
-        @if (studio === 'boards' && ready()) {
-          <div class="board-workbench">
-            <section class="board-stage" aria-label="Board canvas">
-              <div class="board-stage-tools">
-                <button class="button neutral" (click)="boardBack.set(!boardBack())">Front / back</button>
-              </div>
-              @if (board(); as activeBoard) {
-                <svg class="board-preview" viewBox="0 0 180 260" role="img"
-                  [attr.aria-label]="activeBoard.name + ' conceptual PCB, ' + (boardBack() ? 'back' : 'front')">
-                  <rect x="20" y="7" width="140" height="245" rx="9" [attr.fill]="boardBack() ? '#143629' : '#172e25'"
-                    stroke="#809b75" stroke-width="2" />
-                  @for (row of activeBoard.pinout?.left ?? []; track $index) {
-                    <rect x="25" [attr.y]="18 + $index * (217 / (activeBoard.pinout?.left?.length || 1))"
-                      width="9" height="8" fill="#c4b47c" />
-                  }
-                  @for (row of activeBoard.pinout?.right ?? []; track $index) {
-                    <rect x="146" [attr.y]="18 + $index * (217 / (activeBoard.pinout?.right?.length || 1))"
-                      width="9" height="8" fill="#c4b47c" />
-                  }
-                  @if (boardBack()) {
-                    <path d="M45 30H120V90H70V160H130V225M52 45V210H105V120H140" stroke="#527b49" stroke-width="3" fill="none" />
-                    <text x="90" y="125" text-anchor="middle" fill="#d9e1cd" font-size="12">PCB BACK</text>
-                  } @else {
-                    <rect x="48" y="35" width="85" height="105" rx="3" fill="#9caaa5" />
-                    <path d="M54 42h65v10H65v10h54v10H65" stroke="#28332e" stroke-width="4" fill="none" />
-                    <rect x="57" y="92" width="68" height="35" fill="#202624" />
-                    <text x="90" y="113" text-anchor="middle" fill="white" font-size="8">{{ activeBoard.chip }}</text>
-                    @if (activeBoard.camera) {
-                      <circle cx="90" cy="174" r="27" fill="#202426" stroke="#7d8980" />
-                      <circle cx="90" cy="174" r="15" fill="#111e2a" />
-                    } @else {
-                      <rect x="75" y="225" width="30" height="28" rx="3" fill="#adb5b0" />
-                      <rect x="52" y="164" width="24" height="17" fill="#111" />
-                      <rect x="105" y="164" width="24" height="17" fill="#111" />
-                    }
-                  }
-                  <text x="90" y="215" text-anchor="middle" fill="#b5ff00" font-size="10">ParanodE · {{ boardBack() ? 'BACK' : 'FRONT' }}</text>
-                </svg>
-                <div class="board-pin-grid" aria-label="Registered GPIO pins">
-                  @for (pin of (activeBoard.pinout?.left ?? []).concat(activeBoard.pinout?.right ?? []); track $index) {
-                    @let gpio = headerGpio(pin) ?? null;
-                    <button class="button neutral" [disabled]="gpio === null"
-                      [attr.aria-pressed]="gpio !== null && gpio === selectedBoardPin()"
-                      (click)="selectedBoardPin.set(gpio)">{{ pin }}</button>
-                  }
-                </div>
-              }
-            </section>
-            <aside class="studio-dock board-specs" aria-label="Board specifications">
-              <h2>Board specifications</h2>
-              @if (board(); as activeBoard) {
-                <dl>
-                  <dt>Chip</dt><dd>{{ activeBoard.chip }}</dd>
-                  <dt>Flash</dt><dd>{{ activeBoard.flash }}</dd>
-                  <dt>PSRAM</dt><dd>{{ activeBoard.psram || '—' }}</dd>
-                  <dt>USB</dt><dd>{{ activeBoard.usb }}</dd>
-                </dl>
-                <h3>Pin inspector</h3>
-                @if (selectedBoardPin() !== null) {
-                  <strong>GPIO {{ selectedBoardPin() }}</strong>
-                  @for (wire of validation()?.connections ?? []; track $index) {
-                    @if (wire.gpio === selectedBoardPin()) {
-                      <p>{{ wire.module }} · {{ wire.name }}</p>
-                    }
-                  }
-                } @else {
-                  <p>Select a registered GPIO to inspect its connections.</p>
-                }
-              }
-            </aside>
-            <aside class="studio-dock board-library" aria-label="Board library">
-              <h2>Available boards</h2>
-              <label>Board library
-                <input type="search" placeholder="Search boards" [ngModel]="boardSearch()"
-                  (ngModelChange)="boardSearch.set($event)" />
-              </label>
-              <div class="board-library-list">
-                @for (item of visibleBoards(); track item.id) {
-                  <button class="panel board-card" [class.selected]="item.id === project().board"
-                    (click)="setBoard(item.id); selectedBoardPin.set(null)"
-                    [attr.aria-pressed]="item.id === project().board">
-                    <lucide-icon [img]="icons.Cpu" [size]="22" />
-                    <strong>{{ item.name }}</strong>
-                    <small>{{ item.chip }}</small>
-                  </button>
-                } @empty {
-                  <p class="inline-note">No matching board profiles.</p>
-                }
-              </div>
-            </aside>
-          </div>
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>USB serial connection</h2>
-                <p>{{ board()?.name }} <span class="bullet">·</span> 115200 baud</p>
-              </div>
-              <button class="button neutral" (click)="refreshPorts()">
-                <lucide-icon [img]="icons.RefreshCw" [size]="16"></lucide-icon> Scan ports
-              </button>
-            </div>
-            <label
-              >Serial port
-              <select [ngModel]="port()" (ngModelChange)="port.set($event)">
-                <option value="">
-                  {{ ports().length ? 'Select a serial port' : 'No serial ports detected' }}
-                </option>
-                @for (item of ports(); track item.path) {
-                  <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
-                }
-              </select>
-            </label>
-            @if (board()?.camera) {
-              <p class="inline-note">
-                With a manual UART adapter, hold GPIO 0 low at reset to enter the bootloader.
-                Release GPIO 0 and reset again after upload.
-              </p>
-            }
-            @if (board()?.native) {
-              <p class="inline-note">
-                If native USB is absent, hold BOOT, tap RESET, then release BOOT and scan ports
-                again.
-              </p>
-            }
-          </section>
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Project details</h2>
-                <p>Update the name used in your local project list.</p>
-              </div>
-              <button class="button neutral" (click)="exportProject()">
-                <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Export project
-              </button>
-            </div>
-            <label
-              >Project name
-              <input
-                maxlength="80"
-                [ngModel]="project().name"
-                (ngModelChange)="edit({ name: $event })"
-            /></label>
-            <div class="deploy-actions">
-              <button class="button neutral" (click)="loadHistory()" [disabled]="!project().id">
-                Show saved revisions
-              </button>
+          </label>
+          <div class="board-library-list">
+            @for (item of visibleBoards(); track item.id) {
               <button
-                class="button neutral"
-                (click)="edit({ packageLock: validation()?.packageLock, confirmations: [] })"
-                [disabled]="!validation()?.packageLock"
+                class="panel board-card"
+                [class.selected]="item.id === project().board"
+                (click)="setBoard(item.id); selectedBoardPin.set(null)"
+                [attr.aria-pressed]="item.id === project().board"
               >
-                Relock hardware packages
+                <lucide-icon [img]="icons.Cpu" [size]="22" />
+                <strong>{{ item.name }}</strong>
+                <small>{{ item.chip }}</small>
               </button>
-            </div>
-            @if (history(); as revisions) {
-              <div class="project-history">
-                @for (item of revisions; track item.revision) {
-                  <div>
-                    <span
-                      ><strong>{{ item.project.name }}</strong> · Revision {{ item.revision }} ·
-                      {{ item.saved | date: 'short' }}</span
-                    >
-                    <button class="button neutral" (click)="restore(item)" [disabled]="saving()">
-                      Restore revision {{ item.revision }}
-                    </button>
-                  </div>
-                } @empty {
-                  <p class="inline-note">Save the project to record a revision.</p>
-                }
-              </div>
+            } @empty {
+              <p class="inline-note">No matching board profiles.</p>
             }
-          </section>
+          </div>
+        </aside>
+      </div>
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>USB serial connection</h2>
+            <p>{{ board()?.name }} <span class="bullet">·</span> 115200 baud</p>
+          </div>
+          <button class="button neutral" (click)="refreshPorts()">
+            <lucide-icon [img]="icons.RefreshCw" [size]="16"></lucide-icon> Scan ports
+          </button>
+        </div>
+        <label
+          >Serial port
+          <select [ngModel]="port()" (ngModelChange)="port.set($event)">
+            <option value="">
+              {{ ports().length ? 'Select a serial port' : 'No serial ports detected' }}
+            </option>
+            @for (item of ports(); track item.path) {
+              <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
+            }
+          </select>
+        </label>
+        @if (board()?.camera) {
+          <p class="inline-note">
+            With a manual UART adapter, hold GPIO 0 low at reset to enter the bootloader. Release
+            GPIO 0 and reset again after upload.
+          </p>
         }
-
-        @if (studio === 'modules' && ready()) {
-          <div class="module-workbench">
-            <aside class="studio-dock catalog-toolbar" aria-label="Module catalog filters">
-              <h2>Module catalog</h2>
-            <div class="segmented" aria-label="Filter modules">
-              @for (item of ['All modules', 'Sensor', 'Actuator', 'Camera']; track item) {
-                <button
-                  (click)="category = item"
-                  [class.active]="category === item"
-                  [attr.aria-pressed]="category === item"
+        @if (board()?.native) {
+          <p class="inline-note">
+            If native USB is absent, hold BOOT, tap RESET, then release BOOT and scan ports again.
+          </p>
+        }
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Project details</h2>
+            <p>Update the name used in your local project list.</p>
+          </div>
+          <button class="button neutral" (click)="exportProject()">
+            <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Export project
+          </button>
+        </div>
+        <label
+          >Project name
+          <input maxlength="80" [ngModel]="project().name" (ngModelChange)="edit({ name: $event })"
+        /></label>
+        <div class="deploy-actions">
+          <button class="button neutral" (click)="loadHistory()" [disabled]="!project().id">
+            Show saved revisions
+          </button>
+          <button
+            class="button neutral"
+            (click)="edit({ packageLock: validation()?.packageLock, confirmations: [] })"
+            [disabled]="!validation()?.packageLock"
+          >
+            Relock hardware packages
+          </button>
+        </div>
+        @if (history(); as revisions) {
+          <div class="project-history">
+            @for (item of revisions; track item.revision) {
+              <div>
+                <span
+                  ><strong>{{ item.project.name }}</strong> · Revision {{ item.revision }} ·
+                  {{ item.saved | date: 'short' }}</span
                 >
-                  {{ item }}
+                <button class="button neutral" (click)="restore(item)" [disabled]="saving()">
+                  Restore revision {{ item.revision }}
                 </button>
-              }
-            </div>
-            <label class="search"
-              ><lucide-icon [img]="icons.Search" [size]="17"></lucide-icon
-              ><input aria-label="Search modules" placeholder="Search modules" [(ngModel)]="search"
-            /></label>
-            </aside>
-            <section class="module-stage" aria-label="Hardware catalog">
-              <div class="card-grid">
+              </div>
+            } @empty {
+              <p class="inline-note">Save the project to record a revision.</p>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (studio === 'modules' && ready()) {
+      <div class="module-workbench">
+        <aside class="studio-dock catalog-toolbar" aria-label="Module catalog filters">
+          <h2>Module catalog</h2>
+          <div class="segmented" aria-label="Filter modules">
+            @for (item of ['All modules', 'Sensor', 'Actuator', 'Camera']; track item) {
+              <button
+                (click)="category = item"
+                [class.active]="category === item"
+                [attr.aria-pressed]="category === item"
+              >
+                {{ item }}
+              </button>
+            }
+          </div>
+          <label class="search"
+            ><lucide-icon [img]="icons.Search" [size]="17"></lucide-icon
+            ><input aria-label="Search modules" placeholder="Search modules" [(ngModel)]="search"
+          /></label>
+        </aside>
+        <section class="module-stage" aria-label="Hardware catalog">
+          <div class="card-grid">
             @for (item of filteredModules; track item.id) {
               <article class="panel module-card" [class.selected]="installedModule(item.id)">
                 <div class="card-top">
@@ -392,739 +452,699 @@
                   ></lucide-icon
                   >{{ installedModule(item.id) ? 'Installed · Remove' : 'Add to project' }}
                 </button>
-                <button class="button neutral" type="button" (click)="inspectedModule.set(item.id)"
-                  [attr.aria-label]="'Properties for ' + item.name">Properties</button>
+                <button
+                  class="button neutral"
+                  type="button"
+                  (click)="inspectedModule.set(item.id)"
+                  [attr.aria-label]="'Properties for ' + item.name"
+                >
+                  Properties
+                </button>
               </article>
             } @empty {
               <div class="panel empty">No modules match your search.</div>
             }
-              </div>
-            </section>
-            <aside class="studio-dock module-properties" aria-label="Module properties">
-              <h2>Module properties</h2>
-              @if (hardware(inspectedModule() ?? ''); as item) {
-                <h3>{{ item.name }}</h3>
-                <p>{{ item.notes || item.description }}</p>
-                <dl>
-                  <dt>Interface</dt><dd>{{ item.interface }}</dd>
-                  <dt>Voltage</dt><dd>{{ item.voltage }} V</dd>
-                  <dt>Version</dt><dd>{{ item.version }}</dd>
-                </dl>
-                <p>{{ installedModule(item.id) ? 'Installed in this project' : 'Not installed in this project' }}</p>
-              } @else {
-                <p>Select a module to inspect its registered specifications.</p>
-              }
-            </aside>
           </div>
-        }
+        </section>
+        <aside class="studio-dock module-properties" aria-label="Module properties">
+          <h2>Module properties</h2>
+          @if (hardware(inspectedModule() ?? ''); as item) {
+            <h3>{{ item.name }}</h3>
+            <p>{{ item.notes || item.description }}</p>
+            <dl>
+              <dt>Interface</dt>
+              <dd>{{ item.interface }}</dd>
+              <dt>Voltage</dt>
+              <dd>{{ item.voltage }} V</dd>
+              <dt>Version</dt>
+              <dd>{{ item.version }}</dd>
+            </dl>
+            <p>
+              {{
+                installedModule(item.id)
+                  ? 'Installed in this project'
+                  : 'Not installed in this project'
+              }}
+            </p>
+          } @else {
+            <p>Select a module to inspect its registered specifications.</p>
+          }
+        </aside>
+      </div>
+    }
 
-        @if (studio === 'wiring' && ready()) {
-          @if (validation(); as result) {
-            <div class="wiring-layout">
-              <aside class="studio-dock wiring-catalog" aria-label="Hardware catalog">
-                <h2>Hardware catalog</h2>
-                @if (availableWiringModules.length) {
-                  <details class="wiring-toolbox" open>
-                    <summary>Add hardware from catalog</summary>
-                    <div class="toolbox-blocks">
-                      @for (item of availableWiringModules; track item.id) {
-                        <button
-                          class="toolbox-block"
-                          draggable="true"
-                          (dragstart)="startModuleDrag($event, item.id)"
-                          (dragend)="draggedModule.set(null)"
-                          (click)="placeWiringModule(item.id)"
-                        >
-                          {{ item.name }}
-                        </button>
-                      }
-                    </div>
-                  </details>
-                }
-                <button type="button" class="button neutral" (click)="go('modules')">Open Module Store</button>
-              </aside>
-              <section class="panel diagram-panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Connection diagram</h2>
-                    <p>{{ board()?.name }} <span class="bullet">·</span> 3.3 V logic</p>
-                  </div>
-                  <span class="count">{{ result.connections.length }} connections</span>
-                </div>
-                <div class="heading-actions workspace-controls">
-                  <button
-                    class="button neutral"
-                    (click)="restoreEdit(false)"
-                    [disabled]="!undoStack().length"
-                  >
-                    Undo
-                  </button>
-                  <button
-                    class="button neutral"
-                    (click)="restoreEdit(true)"
-                    [disabled]="!redoStack().length"
-                  >
-                    Redo
-                  </button>
-                  <button
-                    class="button neutral"
-                    (click)="fitDiagram.set(false); zoom.set(Math.min(2, zoom() + 0.25))"
-                    aria-label="Zoom in"
-                  >
-                    +
-                  </button>
-                  <button
-                    class="button neutral"
-                    (click)="fitDiagram.set(false); zoom.set(Math.max(0.75, zoom() - 0.25))"
-                    aria-label="Zoom out"
-                  >
-                    −
-                  </button>
-                  <button
-                    class="button neutral"
-                    (click)="fitDiagram.set(true); zoom.set(1); wiringViewport.scrollTo(0, 0)"
-                  >
-                    Fit
-                  </button>
-                  @if (board()?.pinout) {
-                    <button class="button neutral" (click)="rotateBoard()">Rotate board</button>
+    @if (studio === 'wiring' && ready()) {
+      @if (validation(); as result) {
+        <div class="wiring-layout">
+          <aside class="studio-dock wiring-catalog" aria-label="Hardware catalog">
+            <h2>Hardware catalog</h2>
+            @if (availableWiringModules.length) {
+              <details class="wiring-toolbox" open>
+                <summary>Add hardware from catalog</summary>
+                <div class="toolbox-blocks">
+                  @for (item of availableWiringModules; track item.id) {
+                    <button
+                      class="toolbox-block"
+                      draggable="true"
+                      (dragstart)="startModuleDrag($event, item.id)"
+                      (dragend)="draggedModule.set(null)"
+                      (click)="placeWiringModule(item.id)"
+                    >
+                      {{ item.name }}
+                    </button>
                   }
                 </div>
-                <div
-                  #wiringViewport
-                  class="diagram-container"
-                  [class.fit-diagram]="fitDiagram()"
-                  [class.drop-allowed]="draggedModule()"
-                  tabindex="0"
-                  aria-label="Scrollable wiring canvas"
-                  (dragover)="overWiring($event)"
-                  (drop)="dropWiringModule($event)"
+              </details>
+            }
+            <button type="button" class="button neutral" (click)="go('modules')">
+              Open Module Store
+            </button>
+          </aside>
+          <section class="panel diagram-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Connection diagram</h2>
+                <p>{{ board()?.name }} <span class="bullet">·</span> 3.3 V logic</p>
+              </div>
+              <span class="count">{{ result.connections.length }} connections</span>
+            </div>
+            <div class="heading-actions workspace-controls">
+              <button
+                class="button neutral"
+                (click)="restoreEdit(false)"
+                [disabled]="!undoStack().length"
+              >
+                Undo
+              </button>
+              <button
+                class="button neutral"
+                (click)="restoreEdit(true)"
+                [disabled]="!redoStack().length"
+              >
+                Redo
+              </button>
+              <button
+                class="button neutral"
+                (click)="fitDiagram.set(false); zoom.set(Math.min(2, zoom() + 0.25))"
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+              <button
+                class="button neutral"
+                (click)="fitDiagram.set(false); zoom.set(Math.max(0.75, zoom() - 0.25))"
+                aria-label="Zoom out"
+              >
+                −
+              </button>
+              <button
+                class="button neutral"
+                (click)="fitDiagram.set(true); zoom.set(1); wiringViewport.scrollTo(0, 0)"
+              >
+                Fit
+              </button>
+              @if (board()?.pinout) {
+                <button class="button neutral" (click)="rotateBoard()">Rotate board</button>
+              }
+            </div>
+            <div
+              #wiringViewport
+              class="diagram-container"
+              [class.fit-diagram]="fitDiagram()"
+              [class.drop-allowed]="draggedModule()"
+              tabindex="0"
+              aria-label="Scrollable wiring canvas"
+              (dragover)="overWiring($event)"
+              (drop)="dropWiringModule($event)"
+            >
+              @if (diagramNodes.length || board()?.pinout) {
+                <svg
+                  #wiringSvg
+                  [class.physical-board-diagram]="board()?.pinout"
+                  [style.width.%]="zoom() * 100"
+                  [attr.viewBox]="'0 0 ' + diagramWidth + ' ' + diagramHeight"
+                  role="group"
+                  aria-label="Diagram of board and module connections"
                 >
-                  @if (diagramNodes.length || board()?.pinout) {
-                    <svg
-                      #wiringSvg
-                      [class.physical-board-diagram]="board()?.pinout"
-                      [style.width.%]="zoom() * 100"
-                      [attr.viewBox]="'0 0 ' + diagramWidth + ' ' + diagramHeight"
-                      role="group"
-                      aria-label="Diagram of board and module connections"
-                    >
-                      @if (board()?.pinout) {
-                        <g [attr.transform]="boardRotation()" class="devkit-pcb">
-                          <rect
-                            x="418"
-                            y="48"
-                            width="266"
-                            height="422"
-                            rx="17"
-                            class="physical-pcb"
-                          />
-                          <rect
-                            x="493"
-                            y="75"
-                            width="116"
-                            height="129"
-                            rx="6"
-                            class="physical-module"
-                          />
-                          <rect
-                            x="509"
-                            y="88"
-                            width="84"
-                            height="22"
-                            rx="3"
-                            class="physical-antenna"
-                          />
-                          <rect
-                            x="509"
-                            y="119"
-                            width="84"
-                            height="65"
-                            rx="4"
-                            class="physical-shield"
-                          />
-                          <text x="551" y="156" text-anchor="middle" class="physical-chip-label">
-                            ESP32
-                          </text>
-                          <rect
-                            x="532"
-                            y="228"
-                            width="38"
-                            height="33"
-                            rx="4"
-                            class="physical-module"
-                          />
-                          <text x="551" y="295" text-anchor="middle" class="physical-board-label">
-                            DevKit V1
-                          </text>
-                          <rect
-                            x="490"
-                            y="374"
-                            width="23"
-                            height="20"
-                            rx="5"
-                            class="physical-shield"
-                          />
-                          <rect
-                            x="589"
-                            y="374"
-                            width="23"
-                            height="20"
-                            rx="5"
-                            class="physical-shield"
-                          />
-                          <text x="501" y="414" text-anchor="middle" class="physical-board-label">
-                            EN
-                          </text>
-                          <text x="601" y="414" text-anchor="middle" class="physical-board-label">
-                            BOOT
-                          </text>
-                          <rect
-                            x="524"
-                            y="438"
-                            width="54"
-                            height="48"
-                            rx="5"
-                            class="physical-shield"
-                          />
-                          <rect
-                            x="531"
-                            y="467"
-                            width="40"
-                            height="12"
-                            rx="3"
-                            class="physical-module"
-                          />
-                          <text x="551" y="461" text-anchor="middle" class="physical-chip-label">
-                            USB
-                          </text>
-                        </g>
-                      } @else {
-                        <rect
-                          x="22"
-                          y="42"
-                          width="165"
-                          [attr.height]="Math.max(126, 45 + boardNets.length * 23)"
-                          rx="12"
-                          class="svg-board"
-                        />
-                        <text x="38" y="66" class="svg-title">{{ board()?.chip }} · logical</text>
-                      }
-                      @for (node of diagramNodes; track node.item.id) {
-                        @for (wire of node.wires; track wire.name; let k = $index) {
-                          @if (wire.rail || wire.gpio != null) {
-                            <path
-                              [attr.d]="
-                                wirePath(wire, node.y + 44 + k * 24, k, node.terminalX, node.left)
-                              "
-                              [attr.class]="'diagram-wire ' + wire.mode"
-                            >
-                              <title>
-                                {{ node.item.name }} · {{ wire.name }} → {{ net(wire) }}
-                              </title>
-                            </path>
-                            @if (wire.adapter) {
-                              <rect
-                                [attr.x]="node.terminalX + (node.left ? 7 : -126)"
-                                [attr.y]="node.y + 35 + k * 24"
-                                width="118"
-                                height="18"
-                                rx="4"
-                                class="svg-adapter"
-                              />
-                              <text
-                                [attr.x]="node.terminalX + (node.left ? 66 : -67)"
-                                [attr.y]="node.y + 48 + k * 24"
-                                text-anchor="middle"
-                                class="svg-net"
-                              >
-                                {{ wire.adapter }}
-                              </text>
-                            }
-                          }
-                        }
-                      }
-                      @if (board()?.pinout) {
-                        @for (pin of physicalPins; track pin.id) {
-                          <g
-                            class="physical-pin"
-                            [attr.data-header]="pin.left ? 'left' : 'right'"
-                            [attr.data-pin]="pin.label"
-                            [class.occupied]="activeHeaderPin(pin.label)"
-                            [class.compatible]="canConnect(pin.label)"
-                            [class.incompatible]="wireSelection() && !canConnect(pin.label)"
-                            [attr.data-state]="pin.state"
-                            role="button"
-                            tabindex="0"
-                            [attr.aria-label]="pin.description + ' · ' + pin.label"
-                            [attr.aria-disabled]="!canConnect(pin.label)"
-                            (click)="connectHeader(pin.label)"
-                            (keydown.enter)="connectHeader(pin.label)"
-                            (keydown.space)="$event.preventDefault(); connectHeader(pin.label)"
-                            (dragover)="wireSelection() && $event.preventDefault()"
-                            (drop)="dropWire($event, pin.label)"
-                          >
-                            <title>
-                              {{ pin.label }} · {{ pin.description
-                              }}{{ activeHeaderPin(pin.label) ? ' · Allocated' : '' }}
-                            </title>
-                            <rect
-                              [attr.x]="pin.left ? pin.x - 5 : pin.x - 64"
-                              [attr.y]="pin.y - 10"
-                              width="69"
-                              height="20"
-                              rx="3"
-                              class="pin-hit"
-                            />
-                            <circle
-                              [attr.cx]="pin.x"
-                              [attr.cy]="pin.y"
-                              r="5"
-                              class="physical-contact"
-                            />
-                            <text
-                              [attr.x]="pin.x + (pin.left ? 15 : -15)"
-                              [attr.y]="pin.y + 4"
-                              [attr.text-anchor]="pin.left ? 'start' : 'end'"
-                              class="physical-pin-label"
-                            >
-                              {{ pin.label }}
-                            </text>
-                          </g>
-                        }
-                      } @else {
-                        @for (net of boardNets; track net.name) {
-                          <text x="173" [attr.y]="net.y + 4" text-anchor="end" class="svg-net">
-                            {{ net.name }}
-                          </text>
-                          <circle
-                            cx="195"
-                            [attr.cy]="net.y"
-                            r="4"
-                            [attr.class]="'diagram-pin ' + net.mode"
-                          />
-                        }
-                      }
-                      @if (externalPower) {
-                        @if (board()?.pinout) {
-                          <rect x="469" y="501" width="164" height="28" rx="6" class="svg-module" />
-                          <text x="485" y="519" class="svg-net">External 5V</text>
-                          <circle cx="551" cy="515" r="4" class="diagram-pin power" />
-                        } @else {
-                          <rect
-                            x="22"
-                            [attr.y]="externalY - 14"
-                            width="165"
-                            height="29"
-                            rx="6"
-                            class="svg-module"
-                          />
-                          <text x="173" [attr.y]="externalY + 4" text-anchor="end" class="svg-net">
-                            External 5V
-                          </text>
-                          <circle cx="195" [attr.cy]="externalY" r="4" class="diagram-pin power" />
-                        }
-                      }
-                      @for (node of diagramNodes; track node.item.id) {
-                        <g
-                          cdkDrag
-                          (cdkDragEnded)="moveModule($event, node.item.id, node.baseY)"
-                          [attr.data-module]="node.item.id"
+                  @if (board()?.pinout) {
+                    <g [attr.transform]="boardRotation()" class="devkit-pcb">
+                      <rect x="418" y="48" width="266" height="422" rx="17" class="physical-pcb" />
+                      <rect
+                        x="493"
+                        y="75"
+                        width="116"
+                        height="129"
+                        rx="6"
+                        class="physical-module"
+                      />
+                      <rect x="509" y="88" width="84" height="22" rx="3" class="physical-antenna" />
+                      <rect x="509" y="119" width="84" height="65" rx="4" class="physical-shield" />
+                      <text x="551" y="156" text-anchor="middle" class="physical-chip-label">
+                        {{ board()?.chip }}
+                      </text>
+                      <rect x="532" y="228" width="38" height="33" rx="4" class="physical-module" />
+                      <text x="551" y="295" text-anchor="middle" class="physical-board-label">
+                        {{ board()?.name }}
+                      </text>
+                      <rect x="490" y="374" width="23" height="20" rx="5" class="physical-shield" />
+                      <rect x="589" y="374" width="23" height="20" rx="5" class="physical-shield" />
+                      <text x="501" y="414" text-anchor="middle" class="physical-board-label">
+                        EN
+                      </text>
+                      <text x="601" y="414" text-anchor="middle" class="physical-board-label">
+                        BOOT
+                      </text>
+                      <rect x="524" y="438" width="54" height="48" rx="5" class="physical-shield" />
+                      <rect x="531" y="467" width="40" height="12" rx="3" class="physical-module" />
+                      <text x="551" y="461" text-anchor="middle" class="physical-chip-label">
+                        USB
+                      </text>
+                    </g>
+                  } @else {
+                    <rect
+                      x="22"
+                      y="42"
+                      width="165"
+                      [attr.height]="Math.max(126, 45 + boardNets.length * 23)"
+                      rx="12"
+                      class="svg-board"
+                    />
+                    <text x="38" y="66" class="svg-title">{{ board()?.chip }} · logical</text>
+                  }
+                  @for (node of diagramNodes; track node.item.id) {
+                    @for (wire of node.wires; track wire.name; let k = $index) {
+                      @if (wire.rail || wire.gpio != null) {
+                        <path
+                          [attr.d]="
+                            wirePath(wire, node.y + 44 + k * 24, k, node.terminalX, node.left)
+                          "
+                          [attr.class]="'diagram-wire ' + wire.mode"
                         >
+                          <title>{{ node.item.name }} · {{ wire.name }} → {{ net(wire) }}</title>
+                        </path>
+                        @if (wire.adapter) {
                           <rect
-                            [attr.x]="node.bodyX"
-                            [attr.y]="node.y"
-                            width="181"
-                            [attr.height]="node.height"
-                            rx="11"
-                            class="svg-module"
+                            [attr.x]="node.terminalX + (node.left ? 7 : -126)"
+                            [attr.y]="node.y + 35 + k * 24"
+                            width="118"
+                            height="18"
+                            rx="4"
+                            class="svg-adapter"
                           />
                           <text
-                            cdkDragHandle
-                            [attr.x]="node.bodyX + 14"
-                            [attr.y]="node.y + 25"
-                            class="svg-title drag-handle"
+                            [attr.x]="node.terminalX + (node.left ? 66 : -67)"
+                            [attr.y]="node.y + 48 + k * 24"
+                            text-anchor="middle"
+                            class="svg-net"
                           >
-                            {{ node.item.name }}
+                            {{ wire.adapter }}
                           </text>
-                          @for (wire of node.wires; track wire.name; let k = $index) {
-                            <circle
-                              [attr.cx]="node.terminalX"
-                              [attr.cy]="node.y + 44 + k * 24"
-                              r="5"
-                              [attr.class]="'diagram-pin ' + wire.mode"
-                              (click)="wire.key && wireSelection.set(wire.key)"
-                            />
-                            <text
-                              [attr.x]="node.bodyX + 14"
-                              [attr.y]="node.y + 48 + k * 24"
-                              class="svg-net"
-                            >
-                              {{ wire.name }}
-                            </text>
-                          }
-                        </g>
+                        }
                       }
-                    </svg>
+                    }
+                  }
+                  @if (board()?.pinout) {
+                    @for (pin of physicalPins; track pin.id) {
+                      <g
+                        class="physical-pin"
+                        [attr.data-header]="pin.left ? 'left' : 'right'"
+                        [attr.data-pin]="pin.label"
+                        [class.occupied]="activeHeaderPin(pin.label)"
+                        [class.compatible]="canConnect(pin.label)"
+                        [class.incompatible]="wireSelection() && !canConnect(pin.label)"
+                        [attr.data-state]="pin.state"
+                        role="button"
+                        tabindex="0"
+                        [attr.aria-label]="pin.description + ' · ' + pin.label"
+                        [attr.aria-disabled]="!canConnect(pin.label)"
+                        (click)="connectHeader(pin.label)"
+                        (keydown.enter)="connectHeader(pin.label)"
+                        (keydown.space)="$event.preventDefault(); connectHeader(pin.label)"
+                        (dragover)="wireSelection() && $event.preventDefault()"
+                        (drop)="dropWire($event, pin.label)"
+                      >
+                        <title>
+                          {{ pin.label }} · {{ pin.description
+                          }}{{ activeHeaderPin(pin.label) ? ' · Allocated' : '' }}
+                        </title>
+                        <rect
+                          [attr.x]="pin.left ? pin.x - 5 : pin.x - 64"
+                          [attr.y]="pin.y - 10"
+                          width="69"
+                          height="20"
+                          rx="3"
+                          class="pin-hit"
+                        />
+                        <circle
+                          [attr.cx]="pin.x"
+                          [attr.cy]="pin.y"
+                          r="5"
+                          class="physical-contact"
+                        />
+                        <text
+                          [attr.x]="pin.x + (pin.left ? 15 : -15)"
+                          [attr.y]="pin.y + 4"
+                          [attr.text-anchor]="pin.left ? 'start' : 'end'"
+                          class="physical-pin-label"
+                        >
+                          {{ pin.label }}
+                        </text>
+                      </g>
+                    }
                   } @else {
-                    <div class="empty">Add a wired module to see its connections.</div>
-                  }
-                </div>
-                <div class="legend">
-                  <span><i></i>Signal</span><span><i class="power"></i>Power</span
-                  ><span><i class="ground"></i>Ground</span>
-                </div>
-              </section>
-              <section class="panel validation-panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Wiring inspector</h2>
-                    <p>{{ result.current }} mA of {{ result.budget }} mA estimated rail budget</p>
-                  </div>
-                </div>
-                @if (wireSelection(); as selected) {
-                  @for (wire of result.connections; track $index) {
-                    @if (wire.key === selected) {
-                      <p class="inline-note">{{ hardware(wire.module)?.name }} · {{ wire.name }} · {{ net(wire) }}</p>
+                    @for (net of boardNets; track net.name) {
+                      <text x="173" [attr.y]="net.y + 4" text-anchor="end" class="svg-net">
+                        {{ net.name }}
+                      </text>
+                      <circle
+                        cx="195"
+                        [attr.cy]="net.y"
+                        r="4"
+                        [attr.class]="'diagram-pin ' + net.mode"
+                      />
                     }
                   }
-                }
-                <button type="button" class="button neutral" (click)="pinAssignments.scrollIntoView()">
-                  Pin assignments
-                </button>
-                <div class="progress-track">
-                  <span
-                    [style.width.%]="
-                      result.budget ? Math.min(100, (result.current / result.budget) * 100) : 0
-                    "
-                  ></span>
-                </div>
-                @if (result.deployable) {
-                  <div class="message success">
-                    <lucide-icon [img]="icons.Check" [size]="17"></lucide-icon> Configuration checks
-                    passed
-                  </div>
-                }
-                @for (error of result.errors; track $index) {
-                  <div class="message error">
-                    <lucide-icon [img]="icons.CircleAlert" [size]="17"></lucide-icon> {{ error }}
-                  </div>
-                }
-                @for (item of result.confirmations; track item.key) {
-                  <label class="check-row"
-                    ><input
-                      type="checkbox"
-                      [ngModel]="item.confirmed"
-                      (ngModelChange)="confirm(item.key, $event)"
-                    /><span>{{ item.text }}</span></label
-                  >
-                }
-                @for (notice of result.notices; track notice) {
-                  <p class="inline-note">{{ notice }}</p>
-                }
-                <p class="inline-note">
-                  These checks use the declared circuit. Confirm each requirement after checking
-                  your physical wiring.
-                </p>
-              </section>
-            </div>
-            <section #pinAssignments class="panel settings-panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Pin assignments</h2>
-                  <p>Keep automatic GPIO suggestions or select compatible pins manually.</p>
-                </div>
-                <button
-                  class="button neutral"
-                  (click)="edit({ wiring: {}, disconnected: [], confirmations: [] }, true)"
-                  [disabled]="!result.connections.length"
-                >
-                  <lucide-icon [img]="icons.RotateCw" [size]="16"></lucide-icon> Reset assignments
-                </button>
-              </div>
-              @for (item of installed; track item.id) {
-                <div class="pin-group">
-                  <div>
-                    <h3>{{ item.name }}</h3>
-                    <p>{{ item.notes }}</p>
-                    @if (board()?.pinout && !item.board) {
-                      <button class="button neutral" (click)="moveModuleSide(item.id)">
-                        Move to other side
-                      </button>
+                  @if (externalPower) {
+                    @if (board()?.pinout) {
+                      <rect x="469" y="501" width="164" height="28" rx="6" class="svg-module" />
+                      <text x="485" y="519" class="svg-net">External 5V</text>
+                      <circle cx="551" cy="515" r="4" class="diagram-pin power" />
+                    } @else {
+                      <rect
+                        x="22"
+                        [attr.y]="externalY - 14"
+                        width="165"
+                        height="29"
+                        rx="6"
+                        class="svg-module"
+                      />
+                      <text x="173" [attr.y]="externalY + 4" text-anchor="end" class="svg-net">
+                        External 5V
+                      </text>
+                      <circle cx="195" [attr.cy]="externalY" r="4" class="diagram-pin power" />
                     }
-                  </div>
-                  <div class="pin-list">
-                    @for (wire of connections(item.id); track wire.name) {
-                      @if (wire.key; as key) {
-                        <label
-                          >{{ wire.name }}
-                          @if (board()?.pinout) {
-                            <button
-                              type="button"
-                              class="button neutral signal-handle"
-                              draggable="true"
-                              (dragstart)="startWire($event, key)"
-                              (click)="wireSelection.set(wireSelection() === key ? null : key)"
-                              [attr.aria-pressed]="wireSelection() === key"
-                              [attr.aria-label]="'Select ' + item.name + ' ' + wire.name"
-                            >
-                              Connect {{ wire.name }}
-                            </button>
-                          }
-                          <select
-                            [attr.aria-label]="item.name + ' ' + wire.name + ' assignment'"
-                            [ngModel]="
-                              project().disconnected?.includes(key)
-                                ? 'disconnected'
-                                : (project().wiring[key] ?? '')
-                            "
-                            (ngModelChange)="setPin(key, $event)"
-                          >
-                            <option value="">
-                              Auto{{ wire.gpio != null ? ' · GPIO ' + wire.gpio : '' }}
-                            </option>
-                            <option value="disconnected">Disconnected</option>
-                            @for (pin of wire.options; track pin) {
-                              <option [value]="pin">GPIO {{ pin }}</option>
-                            }
-                          </select>
-                        </label>
-                      } @else {
-                        <div class="rail">
-                          <strong>{{ wire.name }}</strong
-                          ><span>{{ wire.rail }}</span>
-                        </div>
-                      }
-                    } @empty {
-                      <p class="inline-note">
-                        {{ item.board ? 'Onboard ribbon interface' : 'No compatible assignments' }}
-                      </p>
-                    }
-                  </div>
-                  @if (moduleSettings(item).length) {
-                    <div
-                      class="resource-grid hardware-settings"
-                      [attr.aria-label]="item.name + ' settings'"
+                  }
+                  @for (node of diagramNodes; track node.item.id) {
+                    <g
+                      cdkDrag
+                      (cdkDragEnded)="moveModule($event, node.item.id, node.baseY)"
+                      [attr.data-module]="node.item.id"
                     >
-                      @for (setting of moduleSettings(item); track setting[0]) {
-                        @let value =
-                          project().hardwareSettings?.[item.id]?.[setting[0]] ?? setting[1].default;
-                        <label
-                          >{{ setting[1].label }}
-                          @if (setting[1].choices; as choices) {
-                            <select
-                              [ngModel]="value"
-                              (ngModelChange)="changeHardwareSetting(item.id, setting[0], $event)"
-                            >
-                              @for (choice of choices; track choice) {
-                                <option [ngValue]="choice">{{ choice }}</option>
-                              }
-                            </select>
-                          } @else {
-                            <input
-                              type="number"
-                              [min]="setting[1].min"
-                              [max]="setting[1].max"
-                              [ngModel]="value"
-                              (ngModelChange)="changeHardwareSetting(item.id, setting[0], $event)"
-                            />
-                          }
-                        </label>
+                      <rect
+                        [attr.x]="node.bodyX"
+                        [attr.y]="node.y"
+                        width="181"
+                        [attr.height]="node.height"
+                        rx="11"
+                        class="svg-module"
+                      />
+                      <text
+                        cdkDragHandle
+                        [attr.x]="node.bodyX + 14"
+                        [attr.y]="node.y + 25"
+                        class="svg-title drag-handle"
+                      >
+                        {{ node.item.name }}
+                      </text>
+                      @for (wire of node.wires; track wire.name; let k = $index) {
+                        <circle
+                          [attr.cx]="node.terminalX"
+                          [attr.cy]="node.y + 44 + k * 24"
+                          r="5"
+                          [attr.class]="'diagram-pin ' + wire.mode"
+                          (click)="wire.key && wireSelection.set(wire.key)"
+                        />
+                        <text
+                          [attr.x]="node.bodyX + 14"
+                          [attr.y]="node.y + 48 + k * 24"
+                          class="svg-net"
+                        >
+                          {{ wire.name }}
+                        </text>
                       }
+                    </g>
+                  }
+                </svg>
+              } @else {
+                <div class="empty">Add a wired module to see its connections.</div>
+              }
+            </div>
+            <div class="legend">
+              <span><i></i>Signal</span><span><i class="power"></i>Power</span
+              ><span><i class="ground"></i>Ground</span>
+            </div>
+          </section>
+          <section class="panel validation-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Wiring inspector</h2>
+                <p>{{ result.current }} mA of {{ result.budget }} mA estimated rail budget</p>
+              </div>
+            </div>
+            @if (wireSelection(); as selected) {
+              @for (wire of result.connections; track $index) {
+                @if (wire.key === selected) {
+                  <p class="inline-note">
+                    {{ hardware(wire.module)?.name }} · {{ wire.name }} · {{ net(wire) }}
+                  </p>
+                }
+              }
+            }
+            <button type="button" class="button neutral" (click)="pinAssignments.scrollIntoView()">
+              Pin assignments
+            </button>
+            <div class="progress-track">
+              <span
+                [style.width.%]="
+                  result.budget ? Math.min(100, (result.current / result.budget) * 100) : 0
+                "
+              ></span>
+            </div>
+            @if (result.deployable) {
+              <div class="message success">
+                <lucide-icon [img]="icons.Check" [size]="17"></lucide-icon> Configuration checks
+                passed
+              </div>
+            }
+            @for (error of result.errors; track $index) {
+              <div class="message error">
+                <lucide-icon [img]="icons.CircleAlert" [size]="17"></lucide-icon> {{ error }}
+              </div>
+            }
+            @for (item of result.confirmations; track item.key) {
+              <label class="check-row"
+                ><input
+                  type="checkbox"
+                  [ngModel]="item.confirmed"
+                  (ngModelChange)="confirm(item.key, $event)"
+                /><span>{{ item.text }}</span></label
+              >
+            }
+            @for (notice of result.notices; track notice) {
+              <p class="inline-note">{{ notice }}</p>
+            }
+            <p class="inline-note">
+              These checks use the declared circuit. Confirm each requirement after checking your
+              physical wiring.
+            </p>
+          </section>
+        </div>
+        <section #pinAssignments class="panel settings-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Pin assignments</h2>
+              <p>Keep automatic GPIO suggestions or select compatible pins manually.</p>
+            </div>
+            <button
+              class="button neutral"
+              (click)="edit({ wiring: {}, disconnected: [], confirmations: [] }, true)"
+              [disabled]="!result.connections.length"
+            >
+              <lucide-icon [img]="icons.RotateCw" [size]="16"></lucide-icon> Reset assignments
+            </button>
+          </div>
+          @for (item of installed; track item.id) {
+            <div class="pin-group">
+              <div>
+                <h3>{{ item.name }}</h3>
+                <p>{{ item.notes }}</p>
+                @if (board()?.pinout && !item.board) {
+                  <button class="button neutral" (click)="moveModuleSide(item.id)">
+                    Move to other side
+                  </button>
+                }
+              </div>
+              <div class="pin-list">
+                @for (wire of connections(item.id); track wire.name) {
+                  @if (wire.key; as key) {
+                    <label
+                      >{{ wire.name }}
+                      @if (board()?.pinout) {
+                        <button
+                          type="button"
+                          class="button neutral signal-handle"
+                          draggable="true"
+                          (dragstart)="startWire($event, key)"
+                          (click)="wireSelection.set(wireSelection() === key ? null : key)"
+                          [attr.aria-pressed]="wireSelection() === key"
+                          [attr.aria-label]="'Select ' + item.name + ' ' + wire.name"
+                        >
+                          Connect {{ wire.name }}
+                        </button>
+                      }
+                      <select
+                        [attr.aria-label]="item.name + ' ' + wire.name + ' assignment'"
+                        [ngModel]="
+                          project().disconnected?.includes(key)
+                            ? 'disconnected'
+                            : (project().wiring[key] ?? '')
+                        "
+                        (ngModelChange)="setPin(key, $event)"
+                      >
+                        <option value="">
+                          Auto{{ wire.gpio != null ? ' · GPIO ' + wire.gpio : '' }}
+                        </option>
+                        <option value="disconnected">Disconnected</option>
+                        @for (pin of wire.options; track pin) {
+                          <option [value]="pin">GPIO {{ pin }}</option>
+                        }
+                      </select>
+                    </label>
+                  } @else {
+                    <div class="rail">
+                      <strong>{{ wire.name }}</strong
+                      ><span>{{ wire.rail }}</span>
                     </div>
                   }
-                </div>
-              } @empty {
-                <button class="button neutral" (click)="go('modules')">
-                  <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Browse modules
-                </button>
-              }
-            </section>
-            @if (board()?.pinout; as pinout) {
-              <section class="panel settings-panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>30-pin board header</h2>
-                    <p>
-                      Component side with USB at the bottom. Match the printed labels before wiring.
-                    </p>
-                  </div>
-                </div>
-                <div class="physical-header">
-                  <div class="header-pins">
-                    @for (pin of pinout.left; track $index) {
-                      <button
-                        class="header-pin"
-                        [disabled]="!canConnect(pin)"
-                        [class.compatible]="canConnect(pin)"
-                        [class.in-use]="activeHeaderPin(pin)"
-                        (dragover)="canConnect(pin) && $event.preventDefault()"
-                        (drop)="dropWire($event, pin)"
-                        (click)="connectHeader(pin)"
-                      >
-                        {{ pin }}
-                      </button>
-                    }
-                  </div>
-                  <div class="header-pcb">
-                    <lucide-icon [img]="icons.Cpu" [size]="32"></lucide-icon><span>ESP32</span
-                    ><small>USB ↓</small>
-                  </div>
-                  <div class="header-pins">
-                    @for (pin of pinout.right; track $index) {
-                      <button
-                        class="header-pin"
-                        [disabled]="!canConnect(pin)"
-                        [class.compatible]="canConnect(pin)"
-                        [class.in-use]="activeHeaderPin(pin)"
-                        (dragover)="canConnect(pin) && $event.preventDefault()"
-                        (drop)="dropWire($event, pin)"
-                        (click)="connectHeader(pin)"
-                      >
-                        {{ pin }}
-                      </button>
-                    }
-                  </div>
-                </div>
-              </section>
-            }
-            @if (result.rails.length || result.i2c.length) {
-              <section class="panel settings-panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Power and I²C</h2>
-                    <p>
-                      Estimated loads from installed profiles. Add a supply limit to check it before
-                      deployment.
-                    </p>
-                  </div>
-                </div>
-                <div class="resource-grid">
-                  @for (rail of result.rails; track rail.name) {
+                } @empty {
+                  <p class="inline-note">
+                    {{ item.board ? 'Onboard ribbon interface' : 'No compatible assignments' }}
+                  </p>
+                }
+              </div>
+              @if (moduleSettings(item).length) {
+                <div
+                  class="resource-grid hardware-settings"
+                  [attr.aria-label]="item.name + ' settings'"
+                >
+                  @for (setting of moduleSettings(item); track setting[0]) {
+                    @let value =
+                      project().hardwareSettings?.[item.id]?.[setting[0]] ?? setting[1].default;
                     <label
-                      >{{ rail.name }} · {{ rail.current }} mA estimated
-                      <input
-                        type="number"
-                        min="1"
-                        max="100000"
-                        placeholder="Limit (mA)"
-                        [ngModel]="project().powerLimits?.[rail.name] ?? null"
-                        (ngModelChange)="setRailLimit(rail.name, $event)"
-                      />
+                      >{{ setting[1].label }}
+                      @if (setting[1].choices; as choices) {
+                        <select
+                          [ngModel]="value"
+                          (ngModelChange)="changeHardwareSetting(item.id, setting[0], $event)"
+                        >
+                          @for (choice of choices; track choice) {
+                            <option [ngValue]="choice">{{ choice }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <input
+                          type="number"
+                          [min]="setting[1].min"
+                          [max]="setting[1].max"
+                          [ngModel]="value"
+                          (ngModelChange)="changeHardwareSetting(item.id, setting[0], $event)"
+                        />
+                      }
                     </label>
                   }
                 </div>
-                @if (result.i2c.length) {
-                  <div class="chips" aria-label="Shared I²C addresses">
-                    @for (entry of result.i2c; track entry.module) {
-                      <span>{{ hardware(entry.module)?.name }} · {{ entry.address }}</span>
-                    }
-                  </div>
-                }
-              </section>
-            }
-            <section class="panel settings-panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Bill of materials</h2>
-                  <p>{{ board()?.name }} and installed module components</p>
-                </div>
-                <div class="heading-actions">
-                  <button class="button neutral" (click)="exportReport()">
-                    <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon>
-                    Engineering report
-                  </button>
-                  <button class="button neutral" (click)="exportWiring()" [disabled]="!wiringSvg()">
-                    Download SVG
-                  </button>
-                  <button class="button neutral" (click)="printWiring()">
-                    Print / Save as PDF
-                  </button>
-                </div>
-              </div>
-              <ul class="bom-list">
-                @for (entry of result.bom; track entry.name) {
-                  <li>
-                    {{ entry.name }} <strong>× {{ entry.quantity }}</strong>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-        }
-
-        @if (studio === 'scenario' && ready()) {
-          <div class="section-head">
-            <div>
-              <h2>Automation rules</h2>
-              <p>Rules run on the board in order. The first active rule controls each actuator.</p>
-            </div>
-            <div class="heading-actions">
-              <button class="button neutral" (click)="go('simulation')">Open simulation</button
-              ><button
-                class="button primary"
-                [disabled]="!sensors.length || !actuators.length || project().rules.length >= 16"
-                (click)="addRule()"
-              >
-                <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Add rule
-              </button>
-            </div>
-          </div>
-          <div class="segmented view-switch" aria-label="Scenario view">
-            <button
-              [class.active]="!graphView()"
-              [attr.aria-pressed]="!graphView()"
-              (click)="graphView.set(false)"
-            >
-              Rule editor
-            </button>
-            <button
-              [class.active]="graphView()"
-              [attr.aria-pressed]="graphView()"
-              (click)="graphView.set(true)"
-            >
-              Node view
-            </button>
-            <button (click)="restoreEdit(false)" [disabled]="!undoStack().length">Undo</button>
-            <button (click)="restoreEdit(true)" [disabled]="!redoStack().length">Redo</button>
-          </div>
-          <div class="scenario-workbench">
-            <aside class="studio-dock" aria-label="Behavior block library">
-            <div class="composer-toolbox" aria-label="Capability toolbox">
-              <label
-                >Behavior blocks
-                <input
-                  type="search"
-                  placeholder="Find a sensor, action, or operator"
-                  [ngModel]="toolboxSearch()"
-                  (ngModelChange)="toolboxSearch.set($event)"
-                />
-              </label>
-              <div class="toolbox-blocks">
-                @for (item of toolbox; track $index) {
-                  <span
-                    class="toolbox-block drag-handle"
-                    draggable="true"
-                    (dragstart)="startBlock($event, item.block)"
-                    (dragend)="draggingBlock.set(null)"
-                    >{{ item.label }}</span
-                  >
-                } @empty {
-                  <p class="inline-note">No matching capabilities.</p>
-                }
-              </div>
-              @if (copiedRule()) {
-                <button
-                  class="button neutral"
-                  (click)="pasteRule()"
-                  [disabled]="project().rules.length >= 16"
-                >
-                  Paste rule
-                </button>
               }
             </div>
-            </aside>
-            <div class="scenario-stage" aria-label="Scenario canvas">
+          } @empty {
+            <button class="button neutral" (click)="go('modules')">
+              <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Browse modules
+            </button>
+          }
+        </section>
+        @if (board()?.pinout; as pinout) {
+          <section class="panel settings-panel">
+            <div class="panel-head">
+              <div>
+                <h2>{{ pinout.left.length + pinout.right.length }}-pin board header</h2>
+                <p>
+                  Component side with USB at the bottom. Match the printed labels before wiring.
+                </p>
+              </div>
+            </div>
+            <div class="physical-header">
+              <div class="header-pins">
+                @for (pin of pinout.left; track $index) {
+                  <button
+                    class="header-pin"
+                    [disabled]="!canConnect(pin)"
+                    [class.compatible]="canConnect(pin)"
+                    [class.in-use]="activeHeaderPin(pin)"
+                    (dragover)="canConnect(pin) && $event.preventDefault()"
+                    (drop)="dropWire($event, pin)"
+                    (click)="connectHeader(pin)"
+                  >
+                    {{ pin }}
+                  </button>
+                }
+              </div>
+              <div class="header-pcb">
+                <lucide-icon [img]="icons.Cpu" [size]="32"></lucide-icon
+                ><span>{{ board()?.chip }}</span
+                ><small>USB ↓</small>
+              </div>
+              <div class="header-pins">
+                @for (pin of pinout.right; track $index) {
+                  <button
+                    class="header-pin"
+                    [disabled]="!canConnect(pin)"
+                    [class.compatible]="canConnect(pin)"
+                    [class.in-use]="activeHeaderPin(pin)"
+                    (dragover)="canConnect(pin) && $event.preventDefault()"
+                    (drop)="dropWire($event, pin)"
+                    (click)="connectHeader(pin)"
+                  >
+                    {{ pin }}
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+        }
+        @if (result.rails.length || result.i2c.length) {
+          <section class="panel settings-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Power and I²C</h2>
+                <p>
+                  Estimated loads from installed profiles. Add a supply limit to check it before
+                  deployment.
+                </p>
+              </div>
+            </div>
+            <div class="resource-grid">
+              @for (rail of result.rails; track rail.name) {
+                <label
+                  >{{ rail.name }} · {{ rail.current }} mA estimated
+                  <input
+                    type="number"
+                    min="1"
+                    max="100000"
+                    placeholder="Limit (mA)"
+                    [ngModel]="project().powerLimits?.[rail.name] ?? null"
+                    (ngModelChange)="setRailLimit(rail.name, $event)"
+                  />
+                </label>
+              }
+            </div>
+            @if (result.i2c.length) {
+              <div class="chips" aria-label="Shared I²C addresses">
+                @for (entry of result.i2c; track entry.module) {
+                  <span>{{ hardware(entry.module)?.name }} · {{ entry.address }}</span>
+                }
+              </div>
+            }
+          </section>
+        }
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Bill of materials</h2>
+              <p>{{ board()?.name }} and installed module components</p>
+            </div>
+            <div class="heading-actions">
+              <button class="button neutral" (click)="exportReport()">
+                <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon>
+                Engineering report
+              </button>
+              <button class="button neutral" (click)="exportWiring()" [disabled]="!wiringSvg()">
+                Download SVG
+              </button>
+              <button class="button neutral" (click)="printWiring()">Print / Save as PDF</button>
+            </div>
+          </div>
+          <ul class="bom-list">
+            @for (entry of result.bom; track entry.name) {
+              <li>
+                {{ entry.name }} <strong>× {{ entry.quantity }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
+    @if (studio === 'scenario' && ready()) {
+      <div class="section-head">
+        <div>
+          <h2>Automation rules</h2>
+          <p>Rules run on the board in order. The first active rule controls each actuator.</p>
+        </div>
+        <div class="heading-actions">
+          <button class="button neutral" (click)="go('simulation')">Open simulation</button
+          ><button
+            class="button primary"
+            [disabled]="!sensors.length || !actuators.length || project().rules.length >= 16"
+            (click)="addRule()"
+          >
+            <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Add rule
+          </button>
+        </div>
+      </div>
+      <div class="segmented view-switch" aria-label="Scenario view">
+        <button
+          [class.active]="!graphView()"
+          [attr.aria-pressed]="!graphView()"
+          (click)="graphView.set(false)"
+        >
+          Rule editor
+        </button>
+        <button
+          [class.active]="graphView()"
+          [attr.aria-pressed]="graphView()"
+          (click)="graphView.set(true)"
+        >
+          Node view
+        </button>
+        <button (click)="restoreEdit(false)" [disabled]="!undoStack().length">Undo</button>
+        <button (click)="restoreEdit(true)" [disabled]="!redoStack().length">Redo</button>
+      </div>
+      <div class="scenario-workbench">
+        <aside class="studio-dock" aria-label="Behavior block library">
+          <div class="composer-toolbox" aria-label="Capability toolbox">
+            <label
+              >Behavior blocks
+              <input
+                type="search"
+                placeholder="Find a sensor, action, or operator"
+                [ngModel]="toolboxSearch()"
+                (ngModelChange)="toolboxSearch.set($event)"
+              />
+            </label>
+            <div class="toolbox-blocks">
+              @for (item of toolbox; track $index) {
+                <span
+                  class="toolbox-block drag-handle"
+                  draggable="true"
+                  (dragstart)="startBlock($event, item.block)"
+                  (dragend)="draggingBlock.set(null)"
+                  >{{ item.label }}</span
+                >
+              } @empty {
+                <p class="inline-note">No matching capabilities.</p>
+              }
+            </div>
+            @if (copiedRule()) {
+              <button
+                class="button neutral"
+                (click)="pasteRule()"
+                [disabled]="project().rules.length >= 16"
+              >
+                Paste rule
+              </button>
+            }
+          </div>
+        </aside>
+        <div class="scenario-stage" aria-label="Scenario canvas">
           @if (graphView() && project().rules.length) {
             <section
               class="scenario-graph"
@@ -1295,773 +1315,809 @@
               </div>
             }
           }
+        </div>
+        <aside class="studio-dock" aria-label="Scenario inspection">
+          <h2>Scenario inspection</h2>
+          <button class="button neutral" (click)="check()">Validate graph</button>
+          @for (error of validation()?.errors ?? []; track $index) {
+            <div class="message error">{{ error }}</div>
+          }
+          <h3>Sensor inputs</h3>
+          <button class="button neutral" (click)="exampleInputs()" [disabled]="!sensors.length">
+            Load example inputs
+          </button>
+          @for (sample of stimuli(); track $index) {
+            <label
+              >{{ hardware(sample.sensor)?.name }} · {{ sample.at }} ms
+              <input
+                type="number"
+                step="any"
+                [disabled]="sample.value === null"
+                [ngModel]="sample.value"
+                (ngModelChange)="updateInput($index, { value: $event })"
+              />
+            </label>
+          }
+          <button
+            class="button primary"
+            [disabled]="
+              simulationBusy() || !project().rules.length || !!validation()?.errors?.length
+            "
+            (click)="runSimulation()"
+          >
+            Run simulation
+          </button>
+          @if (simulation()?.trace?.at(-1); as sample) {
+            <h3>Simulated outputs · {{ sample.at }} ms</h3>
+            <p>{{ showValues(sample.outputs, 'Off') }}</p>
+          }
+        </aside>
+      </div>
+    }
+
+    @if (studio === 'simulation' && ready()) {
+      @if (project().id && !dirty()) {
+        <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
+      } @else {
+        <p class="inline-note">Save the project before running electrical analysis.</p>
+      }
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Sensor inputs</h2>
+            <p>
+              Values persist until another input changes them. An unavailable input models a missed
+              reading.
+            </p>
+          </div>
+          <button class="button neutral" (click)="exampleInputs()" [disabled]="!sensors.length">
+            Load example inputs
+          </button>
+        </div>
+        <label
+          >Duration (ms)<input
+            type="number"
+            min="1"
+            max="600000"
+            [ngModel]="duration"
+            (ngModelChange)="duration = $event; simulation.set(null)"
+        /></label>
+        <div class="simulation-inputs">
+          @for (input of stimuli(); track $index; let index = $index) {
+            <div class="stimulus-row">
+              <label
+                >Time (ms)<input
+                  type="number"
+                  [ngModel]="input.at"
+                  (ngModelChange)="updateInput(index, { at: $event })"
+              /></label>
+              <label
+                >Sensor<select
+                  [ngModel]="input.sensor"
+                  (ngModelChange)="
+                    updateInput(index, {
+                      sensor: $event,
+                      value: hardware($event)?.metric?.range?.[0] ?? null,
+                    })
+                  "
+                >
+                  @for (sensor of composerSensors; track sensor.id) {
+                    <option [value]="sensor.id">{{ sensor.name }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Reading {{ hardware(input.sensor)?.metric?.unit
+                }}<input
+                  type="number"
+                  step="any"
+                  [disabled]="input.value === null"
+                  [ngModel]="input.value"
+                  (ngModelChange)="updateInput(index, { value: $event })"
+              /></label>
+              <label class="check-row stimulus-unavailable"
+                ><input
+                  type="checkbox"
+                  [ngModel]="input.value === null"
+                  (ngModelChange)="
+                    updateInput(index, {
+                      value: $event ? null : (hardware(input.sensor)?.metric?.range?.[0] ?? 0),
+                    })
+                  "
+                />
+                Unavailable</label
+              >
+              <button
+                class="icon-button danger"
+                [attr.aria-label]="'Remove input ' + (index + 1)"
+                (click)="deleteInput(index)"
+              >
+                <lucide-icon [img]="icons.Trash2" [size]="16"></lucide-icon>
+              </button>
             </div>
-            <aside class="studio-dock" aria-label="Scenario inspection">
-              <h2>Scenario inspection</h2>
-              <button class="button neutral" (click)="check()">Validate graph</button>
-              @for (error of validation()?.errors ?? []; track $index) {
-                <div class="message error">{{ error }}</div>
-              }
-              <h3>Sensor inputs</h3>
-              <button class="button neutral" (click)="exampleInputs()" [disabled]="!sensors.length">Load example inputs</button>
-              @for (sample of stimuli(); track $index) {
-                <label>{{ hardware(sample.sensor)?.name }} · {{ sample.at }} ms
-                  <input type="number" step="any" [disabled]="sample.value === null" [ngModel]="sample.value"
-                    (ngModelChange)="updateInput($index, { value: $event })" />
+          }
+        </div>
+        <div class="deploy-actions">
+          <button
+            class="button neutral"
+            [disabled]="!sensors.length || stimuli().length >= 128"
+            (click)="addInput()"
+          >
+            <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Add input
+          </button>
+          <button
+            class="button primary"
+            [disabled]="
+              simulationBusy() || !project().rules.length || !!validation()?.errors?.length
+            "
+            (click)="runSimulation()"
+          >
+            Run simulation
+          </button>
+        </div>
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Simulated execution trace</h2>
+            <p>
+              Logical results from the virtual clock. Electrical conditions and device timing are
+              outside this model.
+            </p>
+          </div>
+        </div>
+        @if (simulation(); as result) {
+          <div class="trace-wrap">
+            <table class="trace-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Sampled inputs</th>
+                  <th scope="col">Expected actuator commands</th>
+                  <th scope="col">Active rules</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of result.trace; track row.at) {
+                  <tr>
+                    <td>{{ row.at }} ms</td>
+                    <td>{{ showValues(row.inputs, 'Unavailable') }}</td>
+                    <td>{{ showValues(row.outputs, 'Off') }}</td>
+                    <td>{{ row.active_rules.join(', ') || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (result.unsampled_inputs) {
+            <p class="inline-note">
+              {{ result.unsampled_inputs }} input changes occurred after the last sample.
+            </p>
+          }
+        } @else {
+          <p class="inline-note">Run a scenario to view its trace.</p>
+        }
+      </section>
+    }
+
+    @if (studio === 'parameters' && ready()) {
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Runtime timing</h2>
+            <p>
+              Use Apply changes to send timing and rule updates to an existing compatible runtime.
+            </p>
+          </div>
+        </div>
+        <label
+          >Sample interval (ms)<input
+            type="number"
+            min="80"
+            max="5000"
+            step="1"
+            [ngModel]="project().interval"
+            (ngModelChange)="edit({ interval: $event })"
+        /></label>
+        <p class="inline-note">Allowed range 80–5000 ms.</p>
+      </section>
+    }
+
+    @if (studio === 'commission' && ready()) {
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Commission {{ project().name }}</h2>
+            <p>
+              Complete the wiring checks with power disconnected. Connect USB for the firmware and
+              telemetry steps.
+            </p>
+          </div>
+        </div>
+        <ol class="commission-checklist">
+          <li>
+            <button class="button neutral" (click)="go('boards')">Select and confirm board</button
+            ><span>{{ board()?.name }}</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('modules')">Select hardware modules</button
+            ><span>{{ project().modules.length }} installed</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('wiring')">
+              Connect hardware and validate</button
+            ><span>{{
+              validation()?.deployable ? 'Wiring approvals recorded' : 'Review wiring and approvals'
+            }}</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('scenario')">Configure rules</button
+            ><span>{{ project().rules.length }} rules</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('simulation')">Simulate</button
+            ><span>Test input values and missing readings</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('deploy')">Compile, flash and reset</button
+            ><span>Wait for the actual runtime acknowledgment</span>
+          </li>
+          <li>
+            <button class="button neutral" (click)="go('monitor')">Verify and monitor</button
+            ><span>Compare the live reading and physical LED response</span>
+          </li>
+        </ol>
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Physical module checks</h2>
+            <p>Only serial observations from the matching hardware topology are shown.</p>
+          </div>
+          <div class="heading-actions">
+            <button class="button neutral" (click)="refreshPorts()">Scan ports</button
+            ><button
+              class="button neutral"
+              (click)="exportCommissioning()"
+              [disabled]="!commissioning()"
+            >
+              Export evidence
+            </button>
+          </div>
+        </div>
+        <label
+          >Test port
+          <select [ngModel]="port()" (ngModelChange)="port.set($event)">
+            <option value="">Select a serial port</option>
+            @for (item of ports(); track item.path) {
+              <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
+            }
+          </select>
+        </label>
+        <div class="deploy-actions">
+          <button
+            class="button neutral"
+            (click)="serial(true)"
+            [disabled]="!port() || job()?.state === 'running'"
+          >
+            Connect or verify again
+          </button>
+          <button class="button neutral" (click)="serial(false)" [disabled]="!monitor()?.port">
+            Disconnect
+          </button>
+          @if (installedModule('led')) {
+            <button
+              class="button neutral"
+              (click)="pulseLed()"
+              [disabled]="!commissioning()?.canTestLed"
+            >
+              Pulse LED for 500 ms
+            </button>
+          }
+        </div>
+        <label class="check-row"
+          ><input type="checkbox" [(ngModel)]="resetConfirmed" /><span
+            >The connected circuit can safely restart.</span
+          ></label
+        >
+        <button
+          class="button neutral"
+          (click)="run('reset')"
+          [disabled]="!resetConfirmed || !commissioning()?.canReset || job()?.state === 'running'"
+        >
+          Reset and verify device
+        </button>
+        @if (job()?.action === 'reset') {
+          <p role="status">Device reset: {{ job()?.state }} · {{ job()?.log?.at(-1) }}</p>
+        }
+        <p class="inline-note">
+          Reset stops outputs, restarts the runtime and verifies device identity, revisions and a
+          changed boot token. It preserves saved configuration. For manual reset use the board's
+          documented EN/RESET control; never wire a powered signal directly to EN.
+        </p>
+        @if (commissioning(); as report) {
+          <p class="inline-note" role="status">{{ diagnostics[report.connection] }}</p>
+          @if (report.bench; as result) {
+            <p class="inline-note">LED test {{ result.state }}. Observe the circuit directly.</p>
+          }
+          @if (report.deploymentDiagnostic; as diagnostic) {
+            <div class="message error">
+              <strong>{{ diagnostic.code }}</strong
+              ><span>{{ diagnostic.action }}</span>
+            </div>
+          }
+          <div class="project-history">
+            @for (sensor of sensors; track sensor.id) {
+              @let sample = report.samples[sensor.id];
+              <div>
+                <span
+                  ><strong>{{ sensor.name }}</strong> · Expected {{ sensor.metric?.range?.[0] }}–{{
+                    sensor.metric?.range?.[1]
+                  }}
+                  {{ sensor.metric?.unit }}</span
+                >
+                <span>{{
+                  sample?.state === 'reported'
+                    ? sample?.value + ' ' + sensor.metric?.unit
+                    : (sample?.state ?? 'No telemetry')
+                }}</span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Sensor calibration</h2>
+            <p>
+              Compare the reported reading with a physical reference. Set the offset in the sensor’s
+              unit, then use Apply changes to send the new scenario revision.
+            </p>
+          </div>
+        </div>
+        <div class="resource-grid">
+          @for (sensor of sensors; track sensor.id) {
+            @if (sensor.metric; as metric) {
+              @if (metric.unit) {
+                <label
+                  >{{ sensor.name }} offset ({{ metric.unit }})
+                  <input
+                    type="number"
+                    step="any"
+                    [min]="-calibrationLimit(metric)"
+                    [max]="calibrationLimit(metric)"
+                    [ngModel]="project().calibration?.[sensor.id] ?? 0"
+                    (ngModelChange)="setCalibration(sensor.id, $event)"
+                  />
                 </label>
               }
-              <button class="button primary"
-                [disabled]="simulationBusy() || !project().rules.length || !!validation()?.errors?.length"
-                (click)="runSimulation()">Run simulation</button>
-              @if (simulation()?.trace?.at(-1); as sample) {
-                <h3>Simulated outputs · {{ sample.at }} ms</h3>
-                <p>{{ showValues(sample.outputs, 'Off') }}</p>
-              }
-            </aside>
-          </div>
-        }
-
-        @if (studio === 'simulation' && ready()) {
-          @if (project().id && !dirty()) {
-            <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
-          } @else {
-            <p class="inline-note">Save the project before running electrical analysis.</p>
+            }
           }
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Sensor inputs</h2>
-                <p>
-                  Values persist until another input changes them. An unavailable input models a
-                  missed reading.
-                </p>
-              </div>
-              <button class="button neutral" (click)="exampleInputs()" [disabled]="!sensors.length">
-                Load example inputs
-              </button>
-            </div>
-            <label
-              >Duration (ms)<input
-                type="number"
-                min="1"
-                max="600000"
-                [ngModel]="duration"
-                (ngModelChange)="duration = $event; simulation.set(null)"
-            /></label>
-            <div class="simulation-inputs">
-              @for (input of stimuli(); track $index; let index = $index) {
-                <div class="stimulus-row">
-                  <label
-                    >Time (ms)<input
-                      type="number"
-                      [ngModel]="input.at"
-                      (ngModelChange)="updateInput(index, { at: $event })"
-                  /></label>
-                  <label
-                    >Sensor<select
-                      [ngModel]="input.sensor"
-                      (ngModelChange)="
-                        updateInput(index, {
-                          sensor: $event,
-                          value: hardware($event)?.metric?.range?.[0] ?? null,
-                        })
-                      "
-                    >
-                      @for (sensor of composerSensors; track sensor.id) {
-                        <option [value]="sensor.id">{{ sensor.name }}</option>
-                      }
-                    </select></label
-                  >
-                  <label
-                    >Reading {{ hardware(input.sensor)?.metric?.unit
-                    }}<input
-                      type="number"
-                      step="any"
-                      [disabled]="input.value === null"
-                      [ngModel]="input.value"
-                      (ngModelChange)="updateInput(index, { value: $event })"
-                  /></label>
-                  <label class="check-row stimulus-unavailable"
-                    ><input
-                      type="checkbox"
-                      [ngModel]="input.value === null"
-                      (ngModelChange)="
-                        updateInput(index, {
-                          value: $event ? null : (hardware(input.sensor)?.metric?.range?.[0] ?? 0),
-                        })
-                      "
-                    />
-                    Unavailable</label
-                  >
-                  <button
-                    class="icon-button danger"
-                    [attr.aria-label]="'Remove input ' + (index + 1)"
-                    (click)="deleteInput(index)"
-                  >
-                    <lucide-icon [img]="icons.Trash2" [size]="16"></lucide-icon>
-                  </button>
-                </div>
-              }
-            </div>
-            <div class="deploy-actions">
-              <button
-                class="button neutral"
-                [disabled]="!sensors.length || stimuli().length >= 128"
-                (click)="addInput()"
-              >
-                <lucide-icon [img]="icons.Plus" [size]="16"></lucide-icon> Add input
-              </button>
-              <button
-                class="button primary"
-                [disabled]="
-                  simulationBusy() || !project().rules.length || !!validation()?.errors?.length
-                "
-                (click)="runSimulation()"
-              >
-                Run simulation
-              </button>
-            </div>
-          </section>
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Simulated execution trace</h2>
-                <p>
-                  Logical results from the virtual clock. Electrical conditions and device timing
-                  are outside this model.
-                </p>
-              </div>
-            </div>
-            @if (simulation(); as result) {
-              <div class="trace-wrap">
-                <table class="trace-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Time</th>
-                      <th scope="col">Sampled inputs</th>
-                      <th scope="col">Expected actuator commands</th>
-                      <th scope="col">Active rules</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of result.trace; track row.at) {
-                      <tr>
-                        <td>{{ row.at }} ms</td>
-                        <td>{{ showValues(row.inputs, 'Unavailable') }}</td>
-                        <td>{{ showValues(row.outputs, 'Off') }}</td>
-                        <td>{{ row.active_rules.join(', ') || '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              @if (result.unsampled_inputs) {
-                <p class="inline-note">
-                  {{ result.unsampled_inputs }} input changes occurred after the last sample.
-                </p>
-              }
-            } @else {
-              <p class="inline-note">Run a scenario to view its trace.</p>
-            }
-          </section>
-        }
+        </div>
+      </section>
+    }
 
-        @if (studio === 'parameters' && ready()) {
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Runtime timing</h2>
-                <p>
-                  Use Apply changes to send timing and rule updates to an existing compatible
-                  runtime.
-                </p>
-              </div>
-            </div>
-            <label
-              >Sample interval (ms)<input
-                type="number"
-                min="80"
-                max="5000"
-                step="1"
-                [ngModel]="project().interval"
-                (ngModelChange)="edit({ interval: $event })"
-            /></label>
-            <p class="inline-note">Allowed range 80–5000 ms.</p>
-          </section>
-        }
-
-        @if (studio === 'commission' && ready()) {
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Commission {{ project().name }}</h2>
-                <p>
-                  Complete the wiring checks with power disconnected. Connect USB for the firmware
-                  and telemetry steps.
-                </p>
-              </div>
-            </div>
-            <ol class="commission-checklist">
-              <li>
-                <button class="button neutral" (click)="go('boards')">
-                  Select and confirm board</button
-                ><span>{{ board()?.name }}</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('modules')">
-                  Select hardware modules</button
-                ><span>{{ project().modules.length }} installed</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('wiring')">
-                  Connect hardware and validate</button
-                ><span>{{
-                  validation()?.deployable
-                    ? 'Wiring approvals recorded'
-                    : 'Review wiring and approvals'
-                }}</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('scenario')">Configure rules</button
-                ><span>{{ project().rules.length }} rules</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('simulation')">Simulate</button
-                ><span>Test input values and missing readings</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('deploy')">
-                  Compile, flash and reset</button
-                ><span>Wait for the actual runtime acknowledgment</span>
-              </li>
-              <li>
-                <button class="button neutral" (click)="go('monitor')">Verify and monitor</button
-                ><span>Compare the live reading and physical LED response</span>
-              </li>
-            </ol>
-          </section>
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Physical module checks</h2>
-                <p>Only serial observations from the matching hardware topology are shown.</p>
-              </div>
-              <div class="heading-actions">
-                <button class="button neutral" (click)="refreshPorts()">Scan ports</button
-                ><button
-                  class="button neutral"
-                  (click)="exportCommissioning()"
-                  [disabled]="!commissioning()"
-                >
-                  Export evidence
-                </button>
-              </div>
-            </div>
-            <label
-              >Test port
-              <select [ngModel]="port()" (ngModelChange)="port.set($event)">
-                <option value="">Select a serial port</option>
-                @for (item of ports(); track item.path) {
-                  <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
-                }
-              </select>
-            </label>
-            <div class="deploy-actions">
-              <button
-                class="button neutral"
-                (click)="serial(true)"
-                [disabled]="!port() || job()?.state === 'running'"
-              >
-                Connect or verify again
-              </button>
-              <button class="button neutral" (click)="serial(false)" [disabled]="!monitor()?.port">
-                Disconnect
-              </button>
-              @if (installedModule('led')) {
-                <button
-                  class="button neutral"
-                  (click)="pulseLed()"
-                  [disabled]="!commissioning()?.canTestLed"
-                >
-                  Pulse LED for 500 ms
-                </button>
-              }
-            </div>
-            <label class="check-row"
-              ><input type="checkbox" [(ngModel)]="resetConfirmed" /><span
-                >The connected circuit can safely restart.</span
-              ></label
-            >
-            <button
-              class="button neutral"
-              (click)="run('reset')"
-              [disabled]="
-                !resetConfirmed || !commissioning()?.canReset || job()?.state === 'running'
-              "
-            >
-              Reset and verify device
-            </button>
-            @if (job()?.action === 'reset') {
-              <p role="status">Device reset: {{ job()?.state }} · {{ job()?.log?.at(-1) }}</p>
-            }
-            <p class="inline-note">
-              Reset stops outputs, restarts the runtime and verifies device identity, revisions and
-              a changed boot token. It preserves saved configuration. For manual reset use the
-              board's documented EN/RESET control; never wire a powered signal directly to EN.
+    @if (studio === 'deploy' && ready()) {
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>{{ project().name }}</h2>
+            <p>
+              {{ board()?.name }} <span class="bullet">·</span>
+              {{ project().modules.length }} modules <span class="bullet">·</span>
+              {{ project().rules.length }} rules
             </p>
-            @if (commissioning(); as report) {
-              <p class="inline-note" role="status">{{ diagnostics[report.connection] }}</p>
-              @if (report.bench; as result) {
-                <p class="inline-note">
-                  LED test {{ result.state }}. Observe the circuit directly.
-                </p>
-              }
-              @if (report.deploymentDiagnostic; as diagnostic) {
-                <div class="message error">
-                  <strong>{{ diagnostic.code }}</strong
-                  ><span>{{ diagnostic.action }}</span>
-                </div>
-              }
-              <div class="project-history">
-                @for (sensor of sensors; track sensor.id) {
-                  @let sample = report.samples[sensor.id];
-                  <div>
-                    <span
-                      ><strong>{{ sensor.name }}</strong> · Expected
-                      {{ sensor.metric?.range?.[0] }}–{{ sensor.metric?.range?.[1] }}
-                      {{ sensor.metric?.unit }}</span
-                    >
-                    <span>{{
-                      sample?.state === 'reported'
-                        ? sample?.value + ' ' + sensor.metric?.unit
-                        : (sample?.state ?? 'No telemetry')
-                    }}</span>
-                  </div>
-                }
-              </div>
-            }
-          </section>
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Sensor calibration</h2>
-                <p>
-                  Compare the reported reading with a physical reference. Set the offset in the
-                  sensor’s unit, then use Apply changes to send the new scenario revision.
-                </p>
-              </div>
-            </div>
-            <div class="resource-grid">
-              @for (sensor of sensors; track sensor.id) {
-                @if (sensor.metric; as metric) {
-                  @if (metric.unit) {
-                    <label
-                      >{{ sensor.name }} offset ({{ metric.unit }})
-                      <input
-                        type="number"
-                        step="any"
-                        [min]="-calibrationLimit(metric)"
-                        [max]="calibrationLimit(metric)"
-                        [ngModel]="project().calibration?.[sensor.id] ?? 0"
-                        (ngModelChange)="setCalibration(sensor.id, $event)"
-                      />
-                    </label>
-                  }
-                }
-              }
-            </div>
-          </section>
-        }
-
-        @if (studio === 'deploy' && ready()) {
-          <section class="panel settings-panel">
-            <div class="panel-head">
-              <div>
-                <h2>{{ project().name }}</h2>
-                <p>
-                  {{ board()?.name }} <span class="bullet">·</span>
-                  {{ project().modules.length }} modules <span class="bullet">·</span>
-                  {{ project().rules.length }} rules
-                </p>
-              </div>
-              <button
-                class="button neutral"
-                (click)="exportSource()"
-                [disabled]="!validation() || !!validation()?.errors?.length"
-              >
-                <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Export source
-              </button>
-            </div>
-            <label
-              >Target port<select [ngModel]="port()" (ngModelChange)="port.set($event)">
-                <option value="">Select a serial port</option>
-                @for (item of ports(); track item.path) {
-                  <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
-                }
-              </select></label
-            >
-            @if (validation()?.revisions; as current) {
-              <p class="inline-note mono">
-                Desired · Topology {{ current.topology ?? 'unavailable' }} · Scenario
-                {{ current.scenario ?? 'unavailable' }}
-              </p>
-              @if (monitor()?.port === port() && monitor()?.device; as applied) {
-                <p class="inline-note mono">
-                  Reported by runtime · Topology {{ applied.topology }} · Scenario
-                  {{ applied.revision }}
-                </p>
-              } @else {
-                <p class="inline-note">
-                  Connect the selected board in Serial Monitor to see its reported revision.
-                </p>
-              }
-              @if (job()?.imageRevision; as image) {
-                @if (image.topology === current.topology && image.scenario === current.scenario) {
-                  <p class="inline-note mono">Built image {{ image.sha256 }}</p>
-                }
-              }
-            }
-            <div class="deploy-actions">
-              <button
-                class="button primary"
-                (click)="run('apply')"
-                [disabled]="
-                  !port() || !validation()?.deployable || loading() || job()?.state === 'running'
-                "
-              >
-                <lucide-icon [img]="icons.Rocket" [size]="16"></lucide-icon> Apply changes
-              </button>
-              <button
-                class="button neutral"
-                (click)="run('compile')"
-                [disabled]="
-                  !validation() ||
-                  !!validation()?.errors?.length ||
-                  loading() ||
-                  job()?.state === 'running'
-                "
-              >
-                <lucide-icon [img]="icons.SquareTerminal" [size]="16"></lucide-icon> Compile
-                firmware
-              </button>
-              <button
-                class="button neutral"
-                (click)="run('flash')"
-                [disabled]="
-                  !port() || !validation()?.deployable || loading() || job()?.state === 'running'
-                "
-              >
-                <lucide-icon [img]="icons.Upload" [size]="16"></lucide-icon> Flash firmware
-              </button>
-              @if (canRollback) {
-                <button
-                  class="button neutral"
-                  (click)="run('rollback')"
-                  [disabled]="!validation()?.deployable || loading() || job()?.state === 'running'"
-                >
-                  <lucide-icon [img]="icons.RotateCw" [size]="16"></lucide-icon> Apply previous
-                  verified revision
-                </button>
-              }
-              <button class="button neutral" (click)="refreshPorts()">
-                <lucide-icon [img]="icons.RefreshCw" [size]="16"></lucide-icon> Scan ports
-              </button>
-            </div>
-            @if (!validation()?.deployable) {
-              <p class="inline-note">
-                Complete the
-                <button class="plain" (click)="go('wiring')">wiring checks</button> before flashing
-                a board.
-              </p>
-            }
-            @if (!port()) {
-              <p class="inline-note">
-                Connect a board and select its serial port to apply or flash firmware.
-              </p>
-            }
-          </section>
-          <section class="panel terminal-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Deployment log</h2>
-                <p>{{ job() ? job()?.state + ' · ' + job()?.stage : 'Ready for a build' }}</p>
-              </div>
-              @if (job()?.artifact && job()?.state !== 'running') {
-                <div class="heading-actions">
-                  <a class="button neutral" [href]="'/api/artifact/' + job()?.artifact"
-                    ><lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Firmware
-                    binary</a
-                  >
-                  @if (job()?.manifest) {
-                    <a
-                      class="button neutral"
-                      [href]="'/api/artifact/' + job()?.artifact + '/manifest'"
-                      >Build manifest</a
-                    >
-                    <a class="button neutral" [href]="'/api/artifact/' + job()?.artifact + '/sbom'"
-                      >Firmware SBOM</a
-                    >
-                  }
-                </div>
-              }
-            </div>
-            <div class="terminal" aria-label="Deployment log">
-              @for (line of job()?.log ?? []; track $index) {
-                <div>{{ line }}</div>
-              } @empty {
-                <span>Build, upload, and runtime messages will appear here.</span>
-              }
-            </div>
-          </section>
-        }
-
-        @if (studio === 'display' && ready()) {
-          <div class="heading-actions workspace-controls">
-            <button
-              class="button neutral"
-              (click)="restoreEdit(false)"
-              [disabled]="!undoStack().length"
-            >
-              Undo
-            </button>
-            <button
-              class="button neutral"
-              (click)="restoreEdit(true)"
-              [disabled]="!redoStack().length"
-            >
-              Redo
-            </button>
-            <button class="button neutral" (click)="go('deploy')">Build display firmware</button>
           </div>
-          @if (displayPanels.length) {
-            <label
-              >Display panel<select
-                [ngModel]="displayPanel"
-                (ngModelChange)="selectedDisplay.set($event)"
-              >
-                @for (panel of displayPanels; track panel.id) {
-                  <option [value]="panel.id">{{ panel.name }}</option>
-                }
-              </select></label
-            >
-            @defer (when studio === 'display') {
-              <pa-display-designer
-                [design]="project().displayDesigns?.[displayPanel]"
-                [panel]="displayPanel"
-                [liveValues]="displayPreview().values"
-                [liveMatched]="displayPreview().matched"
-                [sources]="composerSensors"
-                (designChange)="changeDisplay($event)"
-              />
+          <button
+            class="button neutral"
+            (click)="exportSource()"
+            [disabled]="!validation() || !!validation()?.errors?.length"
+          >
+            <lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Export source
+          </button>
+        </div>
+        <label
+          >Target port<select [ngModel]="port()" (ngModelChange)="port.set($event)">
+            <option value="">Select a serial port</option>
+            @for (item of ports(); track item.path) {
+              <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
             }
+          </select></label
+        >
+        @if (validation()?.revisions; as current) {
+          <p class="inline-note mono">
+            Desired · Topology {{ current.topology ?? 'unavailable' }} · Scenario
+            {{ current.scenario ?? 'unavailable' }}
+          </p>
+          @if (monitor()?.port === port() && monitor()?.device; as applied) {
+            <p class="inline-note mono">
+              Reported by runtime · Topology {{ applied.topology }} · Scenario
+              {{ applied.revision }}
+            </p>
           } @else {
-            <section class="panel empty">
-              <p>Add a supported ST7735R or SSD1306 QT panel to design its screen.</p>
-              <button class="button neutral" (click)="go('modules')">Open Module Store</button>
-            </section>
+            <p class="inline-note">
+              Connect the selected board in Serial Monitor to see its reported revision.
+            </p>
           }
-          @for (error of validation()?.errors ?? []; track $index) {
-            <p class="message error">{{ error }}</p>
+          @if (job()?.imageRevision; as image) {
+            @if (image.topology === current.topology && image.scenario === current.scenario) {
+              <p class="inline-note mono">Built image {{ image.sha256 }}</p>
+            }
           }
         }
-        @if (studio === 'gps' && ready()) {
-          <section class="gps-workbench" aria-label="GPS workbench">
-            <aside class="studio-dock gps-controls" aria-label="Route controls">
-              <h2>Route controls</h2>
-              <button class="button neutral" (click)="go('modules')">Select receiver</button>
-              <button class="button neutral" (click)="go('wiring')">UART pins and baud</button>
-              <button class="button neutral" (click)="go('monitor')">Connect serial</button>
-              <button class="button neutral" [disabled]="!installedModule('neo-6m')" (click)="exportGpsHistory()">
-                Export recorded GPS
-              </button>
-              <button class="button neutral" [disabled]="!installedModule('neo-6m')" (click)="loadGpsReplay()">
-                Load recorded replay
-              </button>
-              <button class="button neutral" (click)="go('scenario')">GPS metric conditions</button>
-              <p class="inline-note">Use a confirmed 3.3 V-compatible receiver carrier.</p>
-            </aside>
-            <div class="gps-stage" aria-label="GPS route canvas">
-              @if (gpsReplay(); as recorded) {
-                <pa-gps-replay [data]="recorded" />
-              } @else {
-                <p class="inline-note">Load recorded replay to display a route from this project.</p>
+        <div class="deploy-actions">
+          <button
+            class="button primary"
+            (click)="run('apply')"
+            [disabled]="
+              !port() || !validation()?.deployable || loading() || job()?.state === 'running'
+            "
+          >
+            <lucide-icon [img]="icons.Rocket" [size]="16"></lucide-icon> Apply changes
+          </button>
+          <button
+            class="button neutral"
+            (click)="run('compile')"
+            [disabled]="
+              !validation() ||
+              !!validation()?.errors?.length ||
+              loading() ||
+              job()?.state === 'running'
+            "
+          >
+            <lucide-icon [img]="icons.SquareTerminal" [size]="16"></lucide-icon> Compile firmware
+          </button>
+          <button
+            class="button neutral"
+            (click)="run('flash')"
+            [disabled]="
+              !port() || !validation()?.deployable || loading() || job()?.state === 'running'
+            "
+          >
+            <lucide-icon [img]="icons.Upload" [size]="16"></lucide-icon> Flash firmware
+          </button>
+          @if (canRollback) {
+            <button
+              class="button neutral"
+              (click)="run('rollback')"
+              [disabled]="!validation()?.deployable || loading() || job()?.state === 'running'"
+            >
+              <lucide-icon [img]="icons.RotateCw" [size]="16"></lucide-icon> Apply previous verified
+              revision
+            </button>
+          }
+          <button class="button neutral" (click)="refreshPorts()">
+            <lucide-icon [img]="icons.RefreshCw" [size]="16"></lucide-icon> Scan ports
+          </button>
+        </div>
+        @if (!validation()?.deployable) {
+          <p class="inline-note">
+            Complete the
+            <button class="plain" (click)="go('wiring')">wiring checks</button> before flashing a
+            board.
+          </p>
+        }
+        @if (!port()) {
+          <p class="inline-note">
+            Connect a board and select its serial port to apply or flash firmware.
+          </p>
+        }
+      </section>
+      <section class="panel terminal-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Deployment log</h2>
+            <p>{{ job() ? job()?.state + ' · ' + job()?.stage : 'Ready for a build' }}</p>
+          </div>
+          @if (job()?.artifact && job()?.state !== 'running') {
+            <div class="heading-actions">
+              <a class="button neutral" [href]="'/api/artifact/' + job()?.artifact"
+                ><lucide-icon [img]="icons.ArrowDownToLine" [size]="16"></lucide-icon> Firmware
+                binary</a
+              >
+              @if (job()?.manifest) {
+                <a class="button neutral" [href]="'/api/artifact/' + job()?.artifact + '/manifest'"
+                  >Build manifest</a
+                >
+                <a class="button neutral" [href]="'/api/artifact/' + job()?.artifact + '/sbom'"
+                  >Firmware SBOM</a
+                >
               }
             </div>
-            <aside class="studio-dock gps-properties" aria-label="Receiver telemetry">
-              <h2>Receiver telemetry</h2>
-              <p role="status">{{ gps()['state'] }}</p>
-              <dl>
-                @for (field of gpsFields; track field) {
-                  <dt>{{ field }}</dt><dd>{{ gps()[field] ?? '—' }}</dd>
-                }
-              </dl>
-              <p class="inline-note">Coordinates in degrees. Speed in m/s. Altitude in metres.</p>
-            </aside>
-          </section>
+          }
+        </div>
+        <div class="terminal" aria-label="Deployment log">
+          @for (line of job()?.log ?? []; track $index) {
+            <div>{{ line }}</div>
+          } @empty {
+            <span>Build, upload, and runtime messages will appear here.</span>
+          }
+        </div>
+      </section>
+    }
+
+    @if (studio === 'display' && ready()) {
+      <div class="heading-actions workspace-controls">
+        <button
+          class="button neutral"
+          (click)="restoreEdit(false)"
+          [disabled]="!undoStack().length"
+        >
+          Undo
+        </button>
+        <button class="button neutral" (click)="restoreEdit(true)" [disabled]="!redoStack().length">
+          Redo
+        </button>
+        <button class="button neutral" (click)="go('deploy')">Build display firmware</button>
+      </div>
+      @if (displayPanels.length) {
+        <label
+          >Display panel<select
+            [ngModel]="displayPanel"
+            (ngModelChange)="selectedDisplay.set($event)"
+          >
+            @for (panel of displayPanels; track panel.id) {
+              <option [value]="panel.id">{{ panel.name }}</option>
+            }
+          </select></label
+        >
+        @defer (when studio === 'display') {
+          <pa-display-designer
+            [design]="project().displayDesigns?.[displayPanel]"
+            [panel]="displayPanel"
+            [liveValues]="displayPreview().values"
+            [liveMatched]="displayPreview().matched"
+            [sources]="composerSensors"
+            (designChange)="changeDisplay($event)"
+          />
         }
-        @if (studio === 'monitor' && ready()) {
-          <section class="panel settings-panel">
-            <div class="panel-head">
+      } @else {
+        <section class="panel empty">
+          <p>Add a supported ST7735R or SSD1306 QT panel to design its screen.</p>
+          <button class="button neutral" (click)="go('modules')">Open Module Store</button>
+        </section>
+      }
+      @for (error of validation()?.errors ?? []; track $index) {
+        <p class="message error">{{ error }}</p>
+      }
+    }
+    @if (studio === 'gps' && ready()) {
+      <section class="gps-workbench" aria-label="GPS workbench">
+        <aside class="studio-dock gps-controls" aria-label="Route controls">
+          <h2>Route controls</h2>
+          <button class="button neutral" (click)="go('modules')">Select receiver</button>
+          <button class="button neutral" (click)="go('wiring')">UART pins and baud</button>
+          <button class="button neutral" (click)="go('monitor')">Connect serial</button>
+          <button
+            class="button neutral"
+            [disabled]="!installedModule('neo-6m')"
+            (click)="exportGpsHistory()"
+          >
+            Export recorded GPS
+          </button>
+          <button
+            class="button neutral"
+            [disabled]="!installedModule('neo-6m')"
+            (click)="loadGpsReplay()"
+          >
+            Load recorded replay
+          </button>
+          <button class="button neutral" (click)="go('scenario')">GPS metric conditions</button>
+          <p class="inline-note">Use a confirmed 3.3 V-compatible receiver carrier.</p>
+        </aside>
+        <div class="gps-stage" aria-label="GPS route canvas">
+          @if (gpsReplay(); as recorded) {
+            <pa-gps-replay [data]="recorded" />
+          } @else {
+            <p class="inline-note">Load recorded replay to display a route from this project.</p>
+          }
+        </div>
+        <aside class="studio-dock gps-properties" aria-label="Receiver telemetry">
+          <h2>Receiver telemetry</h2>
+          <p role="status">{{ gps()['state'] }}</p>
+          <dl>
+            @for (field of gpsFields; track field) {
+              <dt>{{ field }}</dt>
+              <dd>{{ gps()[field] ?? '—' }}</dd>
+            }
+          </dl>
+          <p class="inline-note">Coordinates in degrees. Speed in m/s. Altitude in metres.</p>
+        </aside>
+      </section>
+    }
+    @if (studio === 'monitor' && ready()) {
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Serial monitor</h2>
+            <p>
+              {{ monitor()?.port ? 'Connected to ' + monitor()?.port : 'Serial connection idle' }}
+            </p>
+          </div>
+          @if (monitor()?.port) {
+            <button class="button neutral" (click)="serial(false)">
+              <lucide-icon [img]="icons.X" [size]="16"></lucide-icon> Disconnect
+            </button>
+          } @else {
+            <button
+              class="button primary"
+              (click)="serial(true)"
+              [disabled]="!port() || job()?.state === 'running'"
+            >
+              <lucide-icon [img]="icons.Usb" [size]="16"></lucide-icon> Connect
+            </button>
+          }
+        </div>
+        <label
+          >Serial port<select
+            [disabled]="!!monitor()?.port"
+            [ngModel]="port()"
+            (ngModelChange)="port.set($event)"
+          >
+            <option value="">Select a serial port</option>
+            @for (item of ports(); track item.path) {
+              <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
+            }
+          </select></label
+        >
+        @if (monitor()?.device; as device) {
+          <p class="inline-note mono">
+            {{ device.id ? 'Device ' + device.id + ' · ' : '' }}Runtime {{ device.topology }} /
+            {{ device.revision }}
+          </p>
+        }
+      </section>
+      @if (installed.length) {
+        <div class="section-head">
+          <h2>
+            {{ monitor()?.port ? 'Live module readings' : 'Last received module readings' }}
+          </h2>
+        </div>
+        <div class="card-grid readings">
+          @for (item of installed; track item.id) {
+            <div class="panel reading">
+              <div class="tile-icon lime">
+                <lucide-icon [img]="catalogIcons[item.icon] || icons.Cpu" [size]="19"></lucide-icon>
+              </div>
               <div>
-                <h2>Serial monitor</h2>
+                <h3>{{ item.name }}</h3>
                 <p>
-                  {{
-                    monitor()?.port ? 'Connected to ' + monitor()?.port : 'Serial connection idle'
-                  }}
+                  {{ monitor()?.values?.[item.id] ?? '—' }}
+                  {{ item.metric?.unit || (item.id === 'sg90' ? '°' : '') }}
                 </p>
               </div>
-              @if (monitor()?.port) {
-                <button class="button neutral" (click)="serial(false)">
-                  <lucide-icon [img]="icons.X" [size]="16"></lucide-icon> Disconnect
-                </button>
-              } @else {
-                <button
-                  class="button primary"
-                  (click)="serial(true)"
-                  [disabled]="!port() || job()?.state === 'running'"
-                >
-                  <lucide-icon [img]="icons.Usb" [size]="16"></lucide-icon> Connect
-                </button>
-              }
-            </div>
-            <label
-              >Serial port<select
-                [disabled]="!!monitor()?.port"
-                [ngModel]="port()"
-                (ngModelChange)="port.set($event)"
-              >
-                <option value="">Select a serial port</option>
-                @for (item of ports(); track item.path) {
-                  <option [value]="item.path">{{ item.path }} · {{ item.description }}</option>
-                }
-              </select></label
-            >
-            @if (monitor()?.device; as device) {
-              <p class="inline-note mono">
-                {{ device.id ? 'Device ' + device.id + ' · ' : '' }}Runtime {{ device.topology }} /
-                {{ device.revision }}
-              </p>
-            }
-          </section>
-          @if (installed.length) {
-            <div class="section-head">
-              <h2>
-                {{ monitor()?.port ? 'Live module readings' : 'Last received module readings' }}
-              </h2>
-            </div>
-            <div class="card-grid readings">
-              @for (item of installed; track item.id) {
-                <div class="panel reading">
-                  <div class="tile-icon lime">
-                    <lucide-icon
-                      [img]="catalogIcons[item.icon] || icons.Cpu"
-                      [size]="19"
-                    ></lucide-icon>
-                  </div>
-                  <div>
-                    <h3>{{ item.name }}</h3>
-                    <p>
-                      {{ monitor()?.values?.[item.id] ?? '—' }}
-                      {{ item.metric?.unit || (item.id === 'sg90' ? '°' : '') }}
-                    </p>
-                  </div>
-                </div>
-              }
             </div>
           }
-          @if (monitor()?.image; as frame) {
-            <section class="panel settings-panel">
-              <div class="panel-head"><h2>Latest camera frame</h2></div>
-              <img
-                class="camera-frame"
-                [src]="frame"
-                alt="Latest frame received from the OV2640 camera"
-              />
-            </section>
-          }
-          <section class="panel terminal-panel">
-            <div class="panel-head">
-              <div>
-                <h2>Serial output</h2>
-                <p>115200 baud</p>
-              </div>
-            </div>
-            <div class="terminal" aria-label="Serial output">
-              @for (line of monitor()?.lines ?? []; track line.id) {
-                <div>{{ line.text }}</div>
-              } @empty {
-                <span>Connect a flashed board to see messages.</span>
-              }
-            </div>
-          </section>
-        }
-
-        @if (studio === 'devices' && ready()) {
-          <div class="section-head">
-            <h2>Serial deployments</h2>
-            <button class="button neutral" (click)="refreshDevices()">Refresh history</button>
+        </div>
+      }
+      @if (monitor()?.image; as frame) {
+        <section class="panel settings-panel">
+          <div class="panel-head"><h2>Latest camera frame</h2></div>
+          <img
+            class="camera-frame"
+            [src]="frame"
+            alt="Latest frame received from the OV2640 camera"
+          />
+        </section>
+      }
+      <section class="panel terminal-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Serial output</h2>
+            <p>115200 baud</p>
           </div>
-          @for (device of deviceInventory()?.devices ?? []; track device.id) {
-            <section class="panel settings-panel">
-              <div class="panel-head">
-                <div>
-                  <h2 class="mono">{{ device.id }}</h2>
-                  <p>{{ device.port }} · Last reported {{ device.seen | date: 'short' }}</p>
-                </div>
-              </div>
-              <p class="inline-note mono">
-                Reported revision {{ device.reported }} · Topology {{ device.topology }}
-              </p>
-              <div class="project-history">
-                @for (attempt of device.attempts; track attempt.id) {
-                  <div>
-                    <span
-                      >{{ attempt.action }} · {{ attempt.started | date: 'short' }} · Requested
-                      <code>{{ attempt.desired }}</code
-                      ><br />{{ attempt.detail }}</span
-                    ><strong>{{ attempt.state }}</strong>
-                  </div>
-                } @empty {
-                  <p class="inline-note">This device has no recorded deployment attempts.</p>
-                }
-              </div>
-            </section>
+        </div>
+        <div class="terminal" aria-label="Serial output">
+          @for (line of monitor()?.lines ?? []; track line.id) {
+            <div>{{ line.text }}</div>
           } @empty {
-            <div class="panel empty">
-              Connect a PA OS runtime in Live Monitor to record its reported identity.
-            </div>
+            <span>Connect a flashed board to see messages.</span>
           }
-          @if (deviceInventory()?.unlinked?.length) {
-            <section class="panel settings-panel">
-              <div class="panel-head"><h2>Attempts without a device identity</h2></div>
-              <div class="project-history">
-                @for (attempt of deviceInventory()?.unlinked ?? []; track attempt.id) {
-                  <div>
-                    <span
-                      >{{ attempt.port }} · {{ attempt.action }} ·
-                      {{ attempt.started | date: 'short' }}<br />{{ attempt.detail }}</span
-                    ><strong>{{ attempt.state }}</strong>
-                  </div>
-                }
-              </div>
-            </section>
-          }
-        }
+        </div>
+      </section>
+    }
 
+    @if (studio === 'devices' && ready()) {
+      <div class="section-head">
+        <h2>Serial deployments</h2>
+        <button class="button neutral" (click)="refreshDevices()">Refresh history</button>
+      </div>
+      @for (device of deviceInventory()?.devices ?? []; track device.id) {
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="mono">{{ device.id }}</h2>
+              <p>{{ device.port }} · Last reported {{ device.seen | date: 'short' }}</p>
+            </div>
+          </div>
+          <p class="inline-note mono">
+            Reported revision {{ device.reported }} · Topology {{ device.topology }}
+          </p>
+          <div class="project-history">
+            @for (attempt of device.attempts; track attempt.id) {
+              <div>
+                <span
+                  >{{ attempt.action }} · {{ attempt.started | date: 'short' }} · Requested
+                  <code>{{ attempt.desired }}</code
+                  ><br />{{ attempt.detail }}</span
+                ><strong>{{ attempt.state }}</strong>
+              </div>
+            } @empty {
+              <p class="inline-note">This device has no recorded deployment attempts.</p>
+            }
+          </div>
+        </section>
+      } @empty {
+        <div class="panel empty">
+          Connect a PA OS runtime in Live Monitor to record its reported identity.
+        </div>
+      }
+      @if (deviceInventory()?.unlinked?.length) {
+        <section class="panel settings-panel">
+          <div class="panel-head"><h2>Attempts without a device identity</h2></div>
+          <div class="project-history">
+            @for (attempt of deviceInventory()?.unlinked ?? []; track attempt.id) {
+              <div>
+                <span
+                  >{{ attempt.port }} · {{ attempt.action }} · {{ attempt.started | date: 'short'
+                  }}<br />{{ attempt.detail }}</span
+                ><strong>{{ attempt.state }}</strong>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
   </div>
 </ng-template>
 
-<input type="file" #importInput hidden accept=".json,application/json" (change)="importProject($event)" />
+<input
+  type="file"
+  #importInput
+  hidden
+  accept=".json,application/json"
+  (change)="importProject($event)"
+/>
 <input type="file" #scenarioInput hidden accept=".scenariopkg" (change)="installScenario($event)" />
 
 <ng-template #workspaceActions>
-  <button class="workspace-action" type="button" (click)="showNew()" [disabled]="!ready()">New project</button>
-  <button class="workspace-action" type="button" (click)="save()" [disabled]="!ready() || saving()">Save</button>
-  <button class="workspace-action" type="button" (click)="exportProject()" [disabled]="!ready()">Export</button>
-  <button class="workspace-action" type="button" (click)="importInput.click()" [disabled]="!ready()">Import</button>
-  <button class="workspace-action" type="button" (click)="restoreEdit(false)" [disabled]="!undoStack().length">Undo</button>
-  <button class="workspace-action" type="button" (click)="restoreEdit(true)" [disabled]="!redoStack().length">Redo</button>
-  <button class="workspace-action" type="button" (click)="toggleTheme()">{{ dark() ? 'Light panels' : 'Dark panels' }}</button>
+  <button class="workspace-action" type="button" (click)="showNew()" [disabled]="!ready()">
+    New project
+  </button>
+  <button class="workspace-action" type="button" (click)="save()" [disabled]="!ready() || saving()">
+    Save
+  </button>
+  <button class="workspace-action" type="button" (click)="exportProject()" [disabled]="!ready()">
+    Export
+  </button>
+  <button
+    class="workspace-action"
+    type="button"
+    (click)="importInput.click()"
+    [disabled]="!ready()"
+  >
+    Import
+  </button>
+  <button
+    class="workspace-action"
+    type="button"
+    (click)="restoreEdit(false)"
+    [disabled]="!undoStack().length"
+  >
+    Undo
+  </button>
+  <button
+    class="workspace-action"
+    type="button"
+    (click)="restoreEdit(true)"
+    [disabled]="!redoStack().length"
+  >
+    Redo
+  </button>
+  <button class="workspace-action" type="button" (click)="toggleTheme()">
+    {{ dark() ? 'Light panels' : 'Dark panels' }}
+  </button>
   <button class="workspace-action" type="button" (click)="modal.set('help')">Help</button>
 </ng-template>
 
@@ -2085,8 +2141,7 @@
 @if (ready()) {
   @if (banner()) {
     <div class="message error workspace-message" role="alert">
-      <lucide-icon [img]="icons.CircleAlert" [size]="18"></lucide-icon
-      ><span>{{ banner() }}</span>
+      <lucide-icon [img]="icons.CircleAlert" [size]="18"></lucide-icon><span>{{ banner() }}</span>
       @if (!ready()) {
         <button class="plain" (click)="initialize()">Retry</button>
       }

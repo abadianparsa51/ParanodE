@@ -41,7 +41,9 @@ const base = process.env.PAOS_TEST_URL || 'http://127.0.0.1:8824';
     await page.reload();
     await page.getByLabel('Screen name').waitFor();
     assert.equal(await page.getByLabel('Screen name').inputValue(), 'Secondary');
-    await page.getByRole('combobox', { name: 'Screen', exact: true }).selectOption({ label: 'GPS Status' });
+    await page
+      .getByRole('combobox', { name: 'Screen', exact: true })
+      .selectOption({ label: 'GPS Status' });
     await page.waitForTimeout(700);
     const saved = (await (await page.request.get(base + '/api/projects')).json())[0];
     const design = saved.displayDesigns['st7735r-adafruit-358'];
