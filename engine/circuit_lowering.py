@@ -9,6 +9,36 @@ from . import circuit, component_registry, project_core
 from .electrical_guards import ElectricalGuards
 
 
+def partition_components(components, registry):
+    """Separate firmware components from circuit-only components."""
+
+    firmware_components = []
+    circuit_components = []
+
+    for component in components:
+
+        profile = component["profile"]
+        identity = component["id"]
+
+        contract = registry.get(profile)
+
+        if contract is None:
+            raise ValueError(f"Unknown component profile: " f"{identity} ({profile}).")
+
+        supported = contract.get("firmware_supported")
+
+        if supported is True:
+            firmware_components.append(component)
+
+        elif supported is False:
+            circuit_components.append(component)
+
+        else:
+            raise ValueError(f"Missing firmware capability: {profile}.")
+
+    return firmware_components, circuit_components
+
+
 def lower(project, boards, modules):
 
     model = project_core.from_legacy(project)

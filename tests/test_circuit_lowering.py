@@ -122,5 +122,98 @@ class LoweringTests(unittest.TestCase):
         self.assertTrue(validate(self.project)["errors"])
 
 
+class ComponentPartitionTests(unittest.TestCase):
+
+    def setUp(self):
+
+        from engine.circuit_lowering import (
+            partition_components,
+        )
+
+        self.partition = partition_components
+
+        self.registry = {
+            "active-profile": {
+                "firmware_supported": True,
+            },
+            "passive-profile": {
+                "firmware_supported": False,
+            },
+        }
+
+    def test_partitions_by_capability(self):
+
+        components = [
+            {
+                "id": "device1",
+                "profile": "active-profile",
+            },
+            {
+                "id": "passive1",
+                "profile": "passive-profile",
+            },
+        ]
+
+        firmware, circuit = self.partition(
+            components,
+            self.registry,
+        )
+
+        self.assertEqual(firmware, [components[0]])
+        self.assertEqual(circuit, [components[1]])
+
+        self.assertEqual(len(components), 2)
+
+    def test_unknown_profile_rejected(self):
+
+        components = [
+            {
+                "id": "unknown1",
+                "profile": "unknown-profile",
+            },
+        ]
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Unknown component profile",
+        ):
+            self.partition(
+                components,
+                self.registry,
+            )
+
+    def test_missing_capability_rejected(self):
+
+        registry = {
+            "incomplete-profile": {},
+        }
+
+        components = [
+            {
+                "id": "component1",
+                "profile": "incomplete-profile",
+            },
+        ]
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Missing firmware capability",
+        ):
+            self.partition(
+                components,
+                registry,
+            )
+
+    def test_empty_collection(self):
+
+        firmware, circuit = self.partition(
+            [],
+            self.registry,
+        )
+
+        self.assertEqual(firmware, [])
+        self.assertEqual(circuit, [])
+
+
 if __name__ == "__main__":
     unittest.main()
