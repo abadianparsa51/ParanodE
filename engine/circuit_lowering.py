@@ -1,4 +1,3 @@
-
 """Conservative native-net lowering into the existing checked firmware backend.
 
 Only directly wired bundled modules with legacy-compatible identities are lowered.
@@ -7,6 +6,7 @@ Passives, level shifters and multiple profile instances require further backends
 
 from copy import deepcopy
 from . import circuit, component_registry, project_core
+from .electrical_guards import ElectricalGuards
 
 
 def lower(project, boards, modules):
@@ -50,6 +50,7 @@ def lower(project, boards, modules):
 
     # Resolve connectivity without inventing GPIO directions.
     graph = circuit.analyze(graph_model, registry)
+    guards = ElectricalGuards(graph_model, graph)
 
     memberships = {
         (end["component"], end["pin"]): net["terminals"]
@@ -61,10 +62,7 @@ def lower(project, boards, modules):
     resolved = deepcopy(registry)
     directions = {}
 
-    breadboards = {
-        item["id"]
-        for item in model["circuit"].get("breadboards", [])
-    }
+    breadboards = {item["id"] for item in model["circuit"].get("breadboards", [])}
 
     for component in selected:
 
@@ -73,8 +71,7 @@ def lower(project, boards, modules):
 
         if module.get("board"):
             raise ValueError(
-                "Onboard module native-net lowering "
-                "is not yet supported."
+                "Onboard module native-net lowering " "is not yet supported."
             )
 
         # Resolve module signals.
@@ -82,16 +79,9 @@ def lower(project, boards, modules):
 
             signal_name = signal["name"]
 
-            ends = memberships.get(
-                (identity, signal_name),
-                []
-            )
+            ends = memberships.get((identity, signal_name), [])
 
-            pins = [
-                end["pin"]
-                for end in ends
-                if end["component"] == "$board"
-            ]
+            pins = [end["pin"] for end in ends if end["component"] == "$board"]
 
             # Missing board connection.
             if not pins:
@@ -117,10 +107,7 @@ def lower(project, boards, modules):
             pin = pins[0]
 
             if pin not in resolved[board]["pins"]:
-                raise ValueError(
-                    f"GPIO {pin} is not available "
-                    f"on board {board}."
-                )
+                raise ValueError(f"GPIO {pin} is not available " f"on board {board}.")
 
             mode = signal["mode"]
 
@@ -146,20 +133,13 @@ def lower(project, boards, modules):
                 endpoint_module = modules.get(endpoint)
 
                 if endpoint_module is None:
-                    raise ValueError(
-                        f"Unsupported circuit component: "
-                        f"{endpoint}"
-                    )
+                    raise ValueError(f"Unsupported circuit component: " f"{endpoint}")
 
-                endpoint_signals = {
-                    item["name"]
-                    for item in endpoint_module["signals"]
-                }
+                endpoint_signals = {item["name"] for item in endpoint_module["signals"]}
 
                 if end["pin"] not in endpoint_signals:
                     raise ValueError(
-                        "A firmware signal cannot share "
-                        "a power or ground rail."
+                        "A firmware signal cannot share " "a power or ground rail."
                     )
 
             # Determine GPIO electrical role.
@@ -174,12 +154,10 @@ def lower(project, boards, modules):
 
             # Only compatible open-drain signals may share GPIO.
             if pin in directions and (
-                role != "open-drain"
-                or directions[pin] != "open-drain"
+                role != "open-drain" or directions[pin] != "open-drain"
             ):
                 raise ValueError(
-                    f"Multiple firmware signals share "
-                    f"a non-bus GPIO: GPIO {pin}"
+                    f"Multiple firmware signals share " f"a non-bus GPIO: GPIO {pin}"
                 )
 
             directions[pin] = role
@@ -197,11 +175,7 @@ def lower(project, boards, modules):
             {
                 "name": "VCC",
                 "mode": "power",
-                "rail": (
-                    "3V3"
-                    if module["voltage"] == 3.3
-                    else "5V"
-                ),
+                "rail": ("3V3" if module["voltage"] == 3.3 else "5V"),
             },
             {
                 "name": "GND",
@@ -212,11 +186,7 @@ def lower(project, boards, modules):
 
         for rail in rails:
 
-            expected = (
-                "GND"
-                if rail["mode"] == "ground"
-                else rail["rail"]
-            )
+            expected = "GND" if rail["mode"] == "ground" else rail["rail"]
 
             if expected not in ("GND", "3V3"):
                 raise ValueError(
@@ -225,18 +195,9 @@ def lower(project, boards, modules):
                     f"rail={expected}"
                 )
 
-            ends = memberships.get(
-                (identity, rail["name"]),
-                []
-            )
+            ends = memberships.get((identity, rail["name"]), [])
 
-            if not any(
-                end == {
-                    "component": "$board",
-                    "pin": expected
-                }
-                for end in ends
-            ):
+            if not any(end == {"component": "$board", "pin": expected} for end in ends):
                 raise ValueError(
                     f"Unconnected or invalid supply rail: "
                     f"component={identity}, "
@@ -250,14 +211,11 @@ def lower(project, boards, modules):
         gpio = [
             end["pin"]
             for end in net["terminals"]
-            if end["component"] == "$board"
-            and end["pin"].isdigit()
+            if end["component"] == "$board" and end["pin"].isdigit()
         ]
 
         if len(gpio) > 1 or any(
-            pin not in directions
-            for pin in gpio
-            if len(net["terminals"]) > 1
+            pin not in directions for pin in gpio if len(net["terminals"]) > 1
         ):
             raise ValueError(
                 "Native GPIO nets require an "
@@ -265,18 +223,10 @@ def lower(project, boards, modules):
             )
 
     # Perform final electrical validation.
-    checked = circuit.analyze(
-        graph_model,
-        resolved
-    )
+    checked = circuit.analyze(graph_model, resolved)
 
     if checked["errors"]:
-        raise ValueError(
-            " ".join(
-                error["message"]
-                for error in checked["errors"]
-            )
-        )
+        raise ValueError(" ".join(error["message"] for error in checked["errors"]))
 
     # Generate a firmware-compatible project projection.
     lowered = deepcopy(project)
@@ -284,9 +234,6 @@ def lower(project, boards, modules):
     lowered["wiring"] = wiring
     lowered["disconnected"] = []
 
-    lowered.pop(
-        "engineeringCircuit",
-        None
-    )
+    lowered.pop("engineeringCircuit", None)
 
     return lowered, checked

@@ -53,6 +53,12 @@ def prepare(
         else f"platformio-arm64-{platform}-{version}.json"
     )
 
+    manifest_name = (
+        "platformio-arm64.json"
+        if platform_id == LEGACY_PLATFORM
+        else f"platformio-arm64-{platform}-{version}.json"
+    )
+
     def retrieve(item):
         name, (owner, pin) = item
         kind = "platform" if name == platform else "tool"
@@ -128,6 +134,11 @@ def prepare(
         **pins,
     }
 
+    coordinates = {
+        platform: (toolchain["owner"], version),
+        **pins,
+    }
+
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = dict(pool.map(retrieve, coordinates.items()))
 
@@ -145,17 +156,45 @@ def prepare(
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--cache", required=True, type=Path)
+
+    cli.add_argument(
+        "--cache",
+        required=True,
+        type=Path,
+    )
+
     cli.add_argument(
         "--download-cache",
         type=Path,
         help="Reuse exact archives in a local PlatformIO download cache.",
     )
-    args = cli.parse_args()
-    rows = prepare(args.cache, args.download_cache)
-    missing = [name for name, row in rows.items() if row["status"] != "verified"]
-    print(
-        f"Verified {len(rows) - len(missing)} of {len(rows)} ARM64-compatible PlatformIO archives."
+
+    cli.add_argument(
+        "--platform",
+        choices=sorted(TOOLCHAIN_PROFILES),
+        default=LEGACY_PLATFORM,
+        help="Select the firmware toolchain platform.",
     )
+
+    args = cli.parse_args()
+
+    rows = prepare(
+        args.cache,
+        args.download_cache,
+        platform_id=args.platform,
+    )
+
+    missing = [name for name, row in rows.items() if row["status"] != "verified"]
+
+    print(f"Platform: {args.platform}")
+
+    print(
+        f"Verified {len(rows) - len(missing)} "
+        f"of {len(rows)} ARM64-compatible PlatformIO archives."
+    )
+
     if missing:
-        cli.exit(1, "Missing or invalid: " + ", ".join(sorted(missing)) + "\n")
+        cli.exit(
+            1,
+            "Missing or invalid: " + ", ".join(sorted(missing)) + "\n",
+        )

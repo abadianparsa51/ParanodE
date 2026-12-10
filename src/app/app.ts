@@ -105,6 +105,11 @@ type PackageLock = {
   board: { id: string; sha256: string };
   modules: Record<string, { version: string; sha256: string }>;
 };
+type EngineeringComponent = {
+  id: string;
+  profile: string;
+  parameters?: Record<string, unknown>;
+};
 type Project = {
   schema: number;
   id?: string;
@@ -113,6 +118,9 @@ type Project = {
   name: string;
   board: string;
   modules: string[];
+
+  engineeringComponents?: EngineeringComponent[];
+
   wiring: Partial<Record<string, number>>;
   confirmations: string[];
   rules: Rule[];
@@ -1256,33 +1264,110 @@ export class App implements OnInit, OnDestroy {
       this.saving.set(false);
     }
   }
-  toggleModule(item: Hardware) {
-    const project = this.project();
-    if (!this.installedModule(item.id)) {
-      this.edit({ modules: [...project.modules, item.id], confirmations: [] }, true);
-      if (item.id === 'neo-6m') this.go('gps');
+  async toggleModule(item: Hardware): Promise<void> {
+    if (this.saving()) {
       return;
     }
-    this.edit({
-      modules: project.modules.filter((id) => id !== item.id),
-      rules: project.rules.filter(
-        (rule) => rule.composer || (rule.source !== item.id && rule.target !== item.id),
-      ),
-      wiring: Object.fromEntries(
-        Object.entries(project.wiring).filter(([key]) => !key.startsWith(item.id + '.')),
-      ),
-      disconnected: project.disconnected?.filter((key) => !key.startsWith(item.id + '.')),
-      calibration: Object.fromEntries(
-        Object.entries(project.calibration ?? {}).filter(([id]) => id !== item.id),
-      ),
-      hardwareSettings: Object.fromEntries(
-        Object.entries(project.hardwareSettings ?? {}).filter(([id]) => id !== item.id),
-      ),
-      displayDesigns: Object.fromEntries(
-        Object.entries(project.displayDesigns ?? {}).filter(([id]) => id !== item.id),
-      ),
-      confirmations: [],
-    });
+
+    clearTimeout(this.autosaveTimer);
+
+    try {
+      // Save pending local changes.
+      if (this.dirty() || !this.project().id) {
+        const saved = await this.save(false);
+
+        if (!saved) {
+          return;
+        }
+      }
+
+      const current = this.project();
+
+      if (!current.id || !current.expected_revision) {
+        throw new Error('Project ID or revision is missing.');
+      }
+
+      const installed = current.modules.includes(item.id);
+
+      const component = current.engineeringComponents?.find(
+        (component) => component.profile === item.id,
+      );
+
+      if (installed && !component) {
+        throw new Error('Installed component identity could not be resolved.');
+      }
+
+      this.saving.set(true);
+
+      const result = await this.post<{
+        id: string;
+        revision: number;
+        semantic_hash: string;
+        validation: Validation;
+      }>(`engineering/projects/${current.id}/commands`, {
+        expected_revision: current.expected_revision,
+
+        command: installed ? 'RemoveComponent' : 'AddComponent',
+
+        arguments: installed
+          ? {
+              component_id: component!.id,
+            }
+          : {
+              profile: item.id,
+            },
+      });
+
+      // Reload authoritative project projection.
+      const projects = await this.get<Project[]>('projects');
+
+      this.recent.set(projects);
+
+      const updated = projects.find((project) => project.id === current.id);
+
+      if (!updated) {
+        throw new Error('Updated project could not be loaded.');
+      }
+
+      // Prevent overwriting another active project.
+      if (this.project().id !== current.id) {
+        return;
+      }
+
+      if (this.project() !== current) {
+        this.banner.set(
+          'Components changed on the server. ' + 'Reload the project to reconcile local changes.',
+        );
+
+        return;
+      }
+
+      // Synchronize local workspace.
+      this.replaceProject(updated);
+
+      this.dirty.set(false);
+      this.simulation.set(null);
+      this.stimuli.set([]);
+      this.wireSelection.set(null);
+      this.selectedBoardPin.set(null);
+      this.commissioning.set(null);
+
+      this.validation.set(result.validation);
+
+      await this.check();
+
+      await this.workspaceDesk()?.refresh();
+
+      this.notify(installed ? 'Component removed successfully' : 'Component added successfully');
+
+      if (!installed && item.id === 'neo-6m') {
+        this.go('gps');
+      }
+    } catch (error) {
+      this.error(error);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   moduleSettings(item: Hardware) {

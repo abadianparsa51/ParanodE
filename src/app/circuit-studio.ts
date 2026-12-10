@@ -206,6 +206,33 @@ export class CircuitStudio implements OnDestroy {
   get parts() {
     return this.snapshot()?.model.hardware.components ?? [];
   }
+  get boardPart(): Part | null {
+    const board = this.snapshot()?.model.hardware.board;
+
+    if (!board || !this.registry()[board]) {
+      return null;
+    }
+
+    return {
+      id: '$board',
+      profile: board,
+    };
+  }
+
+  get circuitParts(): Part[] {
+    const board = this.boardPart;
+
+    return board ? [...this.parts, board] : this.parts;
+  }
+  get circuitHeight(): number {
+    return Math.max(
+      300,
+      ...this.circuitParts.map(
+        (part, index) =>
+          this.position(part, index).y + Math.max(78, this.pins(part).length * 16 + 40) + 35,
+      ),
+    );
+  }
   get sources() {
     return this.parts.filter((p) => p.profile === 'ideal-dc-source');
   }
@@ -227,10 +254,19 @@ export class CircuitStudio implements OnDestroy {
     return Object.entries(this.registry()[part.profile]?.parameters ?? {});
   }
   get terminals() {
-    return this.parts.flatMap((part) =>
-      Object.keys(this.registry()[part.profile]?.pins ?? {}).map((pin) => ({
-        value: JSON.stringify({ component: part.id, pin }),
-        label: part.id + ' · ' + pin,
+    return this.circuitParts.flatMap((part) =>
+      this.pins(part).map((pin) => ({
+        value: JSON.stringify({
+          component: part.id,
+          pin,
+        }),
+
+        label:
+          part.id === '$board'
+            ? `${this.registry()[part.profile]?.name ?? part.profile} · ${
+                /^\d+$/.test(pin) ? `GPIO ${pin}` : pin
+              }`
+            : `${part.id} · ${pin}`,
       })),
     );
   }
@@ -445,14 +481,24 @@ export class CircuitStudio implements OnDestroy {
     );
   }
   endpoint(terminal: Terminal) {
-    const index = this.parts.findIndex((p) => p.id === terminal.component);
-    if (index < 0) return null;
-    const p = this.parts[index],
-      position = this.position(p, index),
-      pins = Object.keys(this.registry()[p.profile]?.pins ?? {});
+    const index = this.circuitParts.findIndex((part) => part.id === terminal.component);
+
+    if (index < 0) {
+      return null;
+    }
+
+    const part = this.circuitParts[index];
+    const position = this.position(part, index);
+    const pins = this.pins(part);
+    const pinIndex = pins.indexOf(terminal.pin);
+
+    if (pinIndex < 0) {
+      return null;
+    }
+
     return {
       x: position.x + 85,
-      y: position.y + 32 + Math.max(0, pins.indexOf(terminal.pin)) * 16,
+      y: position.y + 32 + pinIndex * 16,
     };
   }
   path(net: Net) {

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .hardware_config import check_descriptors
 from .toolchains import TOOLCHAIN_PROFILES
+from .electrical_contracts import validate_contracts
 
 ROOT = Path(__file__).resolve().parent
 IDENTIFIER = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
@@ -140,6 +141,11 @@ def load_profiles(root=ROOT):
                         f"Invalid initial {key_name} value.",
                     )
         check_descriptors(module, require, path)
+        try:
+            validate_contracts(module)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+
         for channel, action in module.get("actions", {}).items():
             require(
                 bool(re.fullmatch(r"[a-z][a-z0-9_]*", channel)),

@@ -46,6 +46,38 @@
       "quantity": 1
     }
   ],
+  "electricalConstraints": [
+    {
+      "type": "gpio-connection",
+      "terminal": "SENSE",
+      "mode": "in"
+    },
+    {
+      "type": "power-rail",
+      "terminal": "3V3 reference",
+      "rail": "3V3"
+    },
+    {
+      "type": "ground-reference",
+      "terminal": "GND reference"
+    },
+    {
+      "type": "bias-resistor",
+      "terminal": "SENSE",
+      "resistance": {
+        "minimum": 10000,
+        "maximum": 10000
+      },
+      "railSelector": {
+        "setting": "activeHigh",
+        "values": {
+          "0": "3V3",
+          "1": "GND"
+        }
+      },
+      "confirmationKey": "tactile-button.bias"
+    }
+  ],
   "settings": {
     "activeHigh": {
       "label": "Active polarity (0 low, 1 high)",

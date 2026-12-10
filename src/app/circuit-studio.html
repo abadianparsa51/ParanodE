@@ -139,14 +139,14 @@
         }
         <div class="circuit-viewport">
           <svg
-            [attr.viewBox]="'0 0 730 ' + Math.max(300, Math.ceil(parts.length / 3) * 130 + 70)"
+            [attr.viewBox]="'0 0 730 ' + circuitHeight"
             role="group"
             aria-label="Shared circuit connectivity"
           >
             @for (net of project.model.circuit.nets; track net.id) {
               <polyline [attr.points]="path(net)" fill="none" stroke="#6e9a43" stroke-width="2" />
             }
-            @for (part of parts; track part.id; let index = $index) {
+            @for (part of circuitParts; track part.id; let index = $index) {
               <g
                 cdkDrag
                 (cdkDragEnded)="move($event, part, index)"
