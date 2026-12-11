@@ -3,20 +3,23 @@
 }
 
 .native-shell {
-  --desktop-bg: #080808;
-  --desktop-panel: #111310;
-  --desktop-line: #2b3028;
-  --desktop-muted: #8c9586;
-  --desktop-lime: #b5ff00;
-  --rail-width: 64px;
+  --desktop-bg: var(--bg);
+  --desktop-panel: var(--white);
+  --desktop-line: var(--line);
+  --desktop-muted: var(--muted);
+  --desktop-lime: var(--green);
+  --chrome: color-mix(in srgb, var(--white) 90%, var(--bg));
+  --window-border: color-mix(in srgb, var(--ink) 25%, var(--line));
+  --window-shadow: 0 10px 32px rgb(0 0 0 / 16%);
+  --rail-width: 55px;
   position: relative;
   display: grid;
-  grid-template: 56px 74px minmax(0, 1fr) 44px / var(--rail-width) minmax(0, 1fr);
+  grid-template: 48px auto minmax(0, 1fr) 42px / var(--rail-width) minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
-  color: #fff;
+  color: var(--ink);
   background: var(--desktop-bg);
-  font: 12px 'Segoe UI', sans-serif;
+  font-size: 13px;
   isolation: isolate;
 }
 
@@ -29,24 +32,25 @@
   grid-column: 1 / -1;
   gap: 20px;
   padding: 0 22px;
-  background: #0e100c;
+  background: var(--chrome);
   border-bottom: 1px solid var(--desktop-line);
 }
 
 .desktop-brand {
   gap: 7px;
   white-space: nowrap;
-  font-size: 20px;
-  letter-spacing: -1px;
+  font-size: 17px;
+  letter-spacing: -0.035em;
 }
 
 .desktop-brand img {
-  width: 52px;
-  height: 44px;
+  width: 36px;
+  height: 34px;
   object-fit: contain;
 }
 
 .project-context {
+  min-width: 0;
   overflow: hidden;
   border-left: 1px solid var(--desktop-line);
   padding-left: 20px;
@@ -58,25 +62,31 @@
   margin-left: auto;
   color: var(--desktop-muted);
   font-size: 10px;
-  letter-spacing: 2px;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
 .system-status.online, .save-status { color: var(--desktop-lime); }
 .revision, .session-status { color: var(--desktop-muted); white-space: nowrap; }
 
-button, input, select {
+:is(.system-header, .studio-rail, .workspace-toolbar, .taskbar, .titlebar, .launch-menu, .wallpaper, .project-inspector, .workspace-alert) button,
+.workspace-controls select {
   font: inherit;
   color: inherit;
-  background: #1a1e17;
-  border: 1px solid #363e2e;
+  background: var(--desktop-panel);
+  border: 1px solid var(--desktop-line);
   border-radius: 5px;
   padding: 8px;
 }
 
-button:not(:disabled):hover, button.active {
+:is(.system-header, .studio-rail, .workspace-toolbar, .taskbar, .titlebar, .launch-menu, .wallpaper, .project-inspector) button:is(:hover:not(:disabled), .active) {
   border-color: var(--desktop-lime);
   color: var(--desktop-lime);
+}
+
+.native-shell :is(button, input, select, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .studio-rail {
@@ -84,10 +94,10 @@ button:not(:disabled):hover, button.active {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 5px;
   overflow: auto;
   border-right: 1px solid var(--desktop-line);
-  padding: 20px 4px 8px;
+  padding: 9px 4px;
 }
 
 .studio-rail button {
@@ -97,7 +107,9 @@ button:not(:disabled):hover, button.active {
   place-items: center;
   padding: 0;
   background: transparent;
+  border-color: transparent;
 }
+.studio-rail button.active { background: var(--pale); border-color: var(--focus); }
 
 .workspace-toolbar {
   grid-area: 2 / 2;
@@ -107,34 +119,39 @@ button:not(:disabled):hover, button.active {
   justify-content: center;
   gap: 4px;
   padding: 5px 12px;
-  background: #11170e;
-  border-bottom: 1px solid #3b4e29;
-  font-size: 10px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--desktop-line);
+  font-size: 12px;
 }
 
-.workspace-controls { gap: 7px; overflow-x: auto; }
-.workspace-controls button, .workspace-controls select { flex: 0 0 auto; padding: 5px; }
-.workspace-controls select { min-height: 0; width: auto; font-size: inherit; }
-.save-status { margin-left: auto; white-space: nowrap; }
+.workspace-controls { gap: 6px; min-width: 0; overflow-x: auto; padding: 3px; margin: 0; }
+.workspace-controls button, .workspace-controls select { flex: 0 0 auto; min-height: 29px; padding: 4px 8px; }
+.workspace-controls select { min-height: 29px; width: auto; font-size: inherit; }
+.workspace-controls:focus-within, .workspace-tasks:focus-within { scrollbar-width: thin; }
+.save-status { margin-left: auto; white-space: nowrap; color: var(--muted); }
+.save-status strong { color: var(--ink); font-weight: 650; }
 
 .desktop {
   grid-area: 3 / 2;
   position: relative;
   min-width: 0;
   overflow: hidden;
-  background: radial-gradient(#26301d 1px, transparent 1px) 0 0 / 24px 24px;
+  background: var(--canvas);
 }
 
-.wallpaper { padding: 55px 6%; color: var(--desktop-muted); }
-.eyebrow { color: var(--desktop-lime); letter-spacing: 2px; }
-.wallpaper h1 {
-  margin: 20px 0;
-  color: #fff;
-  font-size: clamp(29px, 5vw, 52px);
-  line-height: 1.12;
-  letter-spacing: -2px;
+.wallpaper {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(20px, 5vw, 56px);
+  color: var(--desktop-muted);
 }
-.wallpaper em { color: var(--desktop-lime); font-style: normal; }
+.wallpaper h1 {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: clamp(21px, 4vw, 34px);
+  letter-spacing: -0.04em;
+}
 
 .studio-window {
   position: absolute;
@@ -148,9 +165,9 @@ button:not(:disabled):hover, button.active {
   min-height: min(190px, 100%);
   overflow: hidden;
   background: var(--desktop-panel);
-  border: 1px solid #48513b;
-  border-radius: 9px;
-  box-shadow: 0 24px 80px #000b;
+  border: 1px solid var(--window-border);
+  border-radius: 7px;
+  box-shadow: var(--window-shadow);
 }
 
 .resize-handle {
@@ -160,7 +177,7 @@ button:not(:disabled):hover, button.active {
   height: 14px;
   cursor: nwse-resize;
   touch-action: none;
-  background: linear-gradient(135deg, transparent 56%, #48513b 56% 64%, transparent 64% 74%, #48513b 74% 82%, transparent 82%);
+  background: linear-gradient(135deg, transparent 56%, var(--window-border) 56% 64%, transparent 64% 74%, var(--window-border) 74% 82%, transparent 82%);
 }
 
 .studio-window:not(.max):not(.tiled) {
@@ -174,25 +191,36 @@ button:not(:disabled):hover, button.active {
 .studio-window[hidden] { display: none; }
 .studio-window.project-window:not(.tiled):not(.max) { width: min(560px, 90%); height: min(460px, 89%); }
 .studio-window.max, .studio-window.tiled { resize: none; border-radius: 0; min-width: 0; min-height: 0; }
-.studio-window:focus-within { border-color: var(--desktop-lime); }
+.studio-window.foreground { border-color: var(--focus); }
 
 .titlebar {
   flex: 0 0 39px;
-  gap: 12px;
+  gap: 4px;
   min-width: 0;
-  padding: 0 13px;
-  background: #1a1e17;
-  cursor: move;
+  padding: 0 7px 0 12px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--desktop-line);
   user-select: none;
-  touch-action: none;
 }
 
 .titlebar strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.titlebar small { color: var(--desktop-muted); white-space: nowrap; }
-.titlebar button { padding: 3px 8px; background: transparent; border-color: transparent; }
+.title-grip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  cursor: move;
+  touch-action: none;
+}
+:is(.max, .tiled) .title-grip { cursor: default; }
+.titlebar button { min-width: 30px; min-height: 29px; padding: 3px; background: transparent; border-color: transparent; }
+.titlebar button:hover:not(:disabled) { background: var(--pale); }
+.titlebar button[aria-label='Close window']:hover:not(:disabled) { color: var(--error-ink, #862d25); border-color: currentColor; }
 .title-spacer { flex: 1; }
 
-.window-content { flex: 1; min-height: 0; overflow: auto; }
+.window-content { flex: 1; min-height: 0; overflow: auto; container: studio / inline-size; overscroll-behavior: contain; }
 .window-content code { overflow-wrap: anywhere; }
 .project-inspector { display: grid; align-content: start; justify-items: start; gap: 12px; padding: 18px; }
 
@@ -206,10 +234,10 @@ button:not(:disabled):hover, button.active {
   display: flex;
   flex-direction: column;
   background: var(--desktop-panel);
-  border: 1px solid #48513b;
+  border: 1px solid var(--window-border);
   border-radius: 9px;
   overflow: hidden;
-  box-shadow: 0 24px 80px #000b;
+  box-shadow: var(--window-shadow);
 }
 .launch-menu .titlebar { cursor: default; }
 .launch-menu h2 { font-size: 13px; }
@@ -228,11 +256,12 @@ button:not(:disabled):hover, button.active {
   grid-column: 1 / -1;
   gap: 18px;
   padding: 5px 14px;
-  background: #10130e;
+  background: var(--chrome);
   border-top: 1px solid var(--desktop-line);
 }
 .workspace-tasks { display: flex; gap: 5px; flex: 1; overflow: auto; }
 .workspace-tasks button { white-space: nowrap; }
+.workspace-tasks button.active { background: var(--pale); border-color: var(--focus); }
 .workspace-tasks .inactive { color: var(--desktop-muted); }
 .session-status { font-size: 10px; }
 
@@ -260,37 +289,47 @@ button:not(:disabled):hover, button.active {
   border-radius: 5px;
 }
 
-@media (min-width: 1700px) {
-  .native-shell { grid-template-rows: 56px 0 minmax(0, 1fr) 44px; }
-  .project-context { max-width: 190px; }
-  .workspace-toolbar {
-    position: absolute;
-    grid-area: auto;
-    top: 0;
-    inset-inline: 530px 225px;
-    height: 55px;
-    flex-direction: row;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 12px;
-    padding: 0;
-    background: transparent;
-    border-bottom: 0;
-  }
+@media (min-width: 1120px) {
+  .workspace-toolbar { flex-direction: row; align-items: center; justify-content: space-between; }
+  .workspace-controls:first-child { flex: 1; }
+  .save-status { margin-inline: 5px; }
 }
-@media (max-width: 650px) {
+@media screen and (max-width: 650px) {
   .native-shell { --rail-width: 48px; }
-  .studio-rail button { width: 38px; flex-basis: 38px; }
+  .studio-rail button { width: 40px; flex-basis: 40px; }
   .system-header { gap: 8px; padding-inline: 8px; }
   .desktop-brand { font-size: 14px; }
-  .desktop-brand img { width: 35px; }
   .project-context { padding-left: 8px; }
-  .system-header .revision, .system-status, .titlebar small, .session-status, .resize-handle { display: none; }
-  .studio-window:not(.tiled) {
+  .system-header .revision, .session-status, .resize-handle { display: none; }
+  .system-status { font-size: 9px; margin-inline-start: auto; }
+  .desktop-brand img { display: none; }
+  .system-header button { padding: 4px; }
+  .workspace-toolbar { padding-inline: 7px; }
+  .workspace-controls { scrollbar-width: thin; }
+  .workspace-controls button, .workspace-controls select { min-height: 32px; }
+  .taskbar { gap: 7px; padding-inline: 7px; }
+  .workspace-tasks button { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .studio-window:not(.foreground) { display: none; }
+  .studio-window.foreground {
     inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
-    resize: none;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+  }
+  .title-grip { touch-action: auto; cursor: default; }
+  .titlebar button[aria-label='Maximize window'],
+  .titlebar button[aria-label='Restore window'] { display: none; }
+  .launch-menu { left: 6px; bottom: 6px; width: calc(100% - 12px); }
+  .notification-center { left: 6px; right: 6px; top: 6px; width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .native-shell *, .native-shell *::before, .native-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

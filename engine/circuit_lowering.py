@@ -7,6 +7,17 @@ Passives, level shifters and multiple profile instances require further backends
 from copy import deepcopy
 from . import circuit, component_registry, project_core
 from .electrical_guards import ElectricalGuards
+from .hardware_config import resolve_settings
+
+from .electrical_constraints import (
+    ElectricalConstraintEngine,
+)
+
+from .electrical_topology import (
+    validate_component_usage,
+    validate_series_topology,
+    validate_bias_topology,
+)
 
 
 def partition_components(components, registry):
@@ -39,6 +50,156 @@ def partition_components(components, registry):
     return firmware_components, circuit_components
 
 
+def resolve_component_settings(
+    project,
+    firmware_components,
+    modules,
+):
+    """Resolve validated settings including defaults."""
+
+    profiles = [component["profile"] for component in firmware_components]
+
+    overrides, errors = resolve_settings(
+        project,
+        profiles,
+        modules,
+    )
+
+    if errors:
+        raise ValueError(" ".join(errors))
+
+    resolved = {}
+
+    for component in firmware_components:
+
+        identity = component["id"]
+        profile = component["profile"]
+
+        descriptors = modules[profile].get(
+            "settings",
+            {},
+        )
+
+        settings = {
+            key: descriptor["default"] for key, descriptor in descriptors.items()
+        }
+
+        settings.update(overrides.get(profile, {}))
+
+        resolved[identity] = settings
+
+    return resolved
+
+
+def evaluate_electrical_constraints(
+    firmware_components,
+    circuit_components,
+    modules,
+    board,
+    guards,
+    settings,
+    breadboards=(),
+):
+    """Evaluate declared contracts and resistor topology."""
+
+    engine = ElectricalConstraintEngine(
+        guards,
+        board,
+    )
+
+    all_results = []
+
+    for component in firmware_components:
+
+        identity = component["id"]
+        profile = component["profile"]
+
+        module = modules[profile]
+
+        component_settings = settings[identity]
+
+        results = engine.execute(
+            identity,
+            module,
+            component_settings,
+        )
+
+        gpio_mapping = {}
+
+        for result in results:
+
+            if result.gpio is None:
+                continue
+
+            previous = gpio_mapping.get(result.terminal)
+
+            if previous is not None and previous != result.gpio:
+                raise ValueError(
+                    f"Conflicting GPIO mapping: " f"{identity}.{result.terminal}."
+                )
+
+            gpio_mapping[result.terminal] = result.gpio
+
+        contracts = {
+            (
+                constraint["type"],
+                constraint["terminal"],
+            ): constraint
+            for constraint in module.get(
+                "electricalConstraints",
+                [],
+            )
+        }
+
+        for result in results:
+
+            kind = result.constraint_type
+
+            if kind == "series-resistor":
+
+                validate_series_topology(
+                    guards,
+                    result,
+                    breadboards,
+                )
+
+            elif kind == "bias-resistor":
+
+                gpio = gpio_mapping.get(result.terminal)
+
+                if gpio is None:
+                    raise ValueError(
+                        f"Missing GPIO mapping: " f"{identity}.{result.terminal}."
+                    )
+
+                constraint = contracts[(kind, result.terminal)]
+
+                selector = constraint["railSelector"]
+
+                setting_value = component_settings[selector["setting"]]
+
+                rail = selector["values"][str(setting_value)]
+
+                validate_bias_topology(
+                    guards,
+                    result,
+                    gpio,
+                    rail,
+                    breadboards,
+                )
+
+        all_results.extend(results)
+
+    results = tuple(all_results)
+
+    validate_component_usage(
+        circuit_components,
+        results,
+    )
+
+    return results
+
+
 def lower(project, boards, modules):
 
     model = project_core.from_legacy(project)
@@ -50,8 +211,13 @@ def lower(project, boards, modules):
     selected = model["hardware"]["components"]
     registry = component_registry.contracts(boards, modules)
 
+    firmware_components, circuit_components = partition_components(
+        selected,
+        registry,
+    )
+
     # Validate selected module profiles.
-    for component in selected:
+    for component in firmware_components:
 
         profile = component["profile"]
         identity = component["id"]
@@ -81,7 +247,40 @@ def lower(project, boards, modules):
     # Resolve connectivity without inventing GPIO directions.
     graph = circuit.analyze(graph_model, registry)
     guards = ElectricalGuards(graph_model, graph)
+    breadboards = {item["id"] for item in model["circuit"].get("breadboards", [])}
 
+    settings = resolve_component_settings(
+        project,
+        firmware_components,
+        modules,
+    )
+
+    constraint_results = evaluate_electrical_constraints(
+        firmware_components=firmware_components,
+        circuit_components=circuit_components,
+        modules=modules,
+        board=boards[board],
+        guards=guards,
+        settings=settings,
+        breadboards=breadboards,
+    )
+    constraint_gpio_mapping = {
+        (result.component_id, result.terminal): result.gpio
+        for result in constraint_results
+        if result.gpio is not None
+    }
+
+    series_connections = {
+        (result.component_id, result.terminal): result
+        for result in constraint_results
+        if result.constraint_type == "series-resistor"
+    }
+
+    bias_connections = {
+        (result.component_id, result.terminal): result
+        for result in constraint_results
+        if result.constraint_type == "bias-resistor"
+    }
     memberships = {
         (end["component"], end["pin"]): net["terminals"]
         for net in graph["nets"]
@@ -92,9 +291,7 @@ def lower(project, boards, modules):
     resolved = deepcopy(registry)
     directions = {}
 
-    breadboards = {item["id"] for item in model["circuit"].get("breadboards", [])}
-
-    for component in selected:
+    for component in firmware_components:
 
         identity = component["id"]
         module = modules[component["profile"]]
@@ -106,12 +303,45 @@ def lower(project, boards, modules):
 
         # Resolve module signals.
         for signal in module["signals"]:
-
             signal_name = signal["name"]
 
-            ends = memberships.get((identity, signal_name), [])
+            signal_key = (
+                identity,
+                signal_name,
+            )
 
-            pins = [end["pin"] for end in ends if end["component"] == "$board"]
+            ends = memberships.get(
+                signal_key,
+                [],
+            )
+
+            contract_gpio = constraint_gpio_mapping.get(signal_key)
+
+            direct_pins = [end["pin"] for end in ends if end["component"] == "$board"]
+
+            if signal_key in series_connections:
+
+                if contract_gpio is None:
+                    raise ValueError(
+                        f"Missing validated series GPIO: " f"{identity}.{signal_name}."
+                    )
+
+                if direct_pins:
+                    raise ValueError(
+                        f"Series resistor must not be bypassed: "
+                        f"{identity}.{signal_name}."
+                    )
+
+                pins = [str(contract_gpio)]
+
+            else:
+
+                pins = direct_pins
+
+                if contract_gpio is not None and pins != [str(contract_gpio)]:
+                    raise ValueError(
+                        f"GPIO contract mismatch: " f"{identity}.{signal_name}."
+                    )
 
             # Missing board connection.
             if not pins:
@@ -148,6 +378,23 @@ def lower(project, boards, modules):
                     f"signal={signal_name}, "
                     f"mode={mode}"
                 )
+            supported_modes = boards[board]["pins"].get(pin)
+
+            if not isinstance(supported_modes, list) or mode not in supported_modes:
+                raise ValueError(
+                    f"GPIO {pin} does not support " f"{mode} on board {board}."
+                )
+
+                # Resolve validated passive components.
+            validated_passives = {
+                result.resistor_id
+                for result in constraint_results
+                if (
+                    result.component_id == identity
+                    and result.terminal == signal_name
+                    and result.resistor_id is not None
+                )
+            }
 
             # Prevent signals from sharing power or ground rails.
             for end in ends:
@@ -160,10 +407,13 @@ def lower(project, boards, modules):
                 if endpoint in breadboards:
                     continue
 
+                if endpoint in validated_passives:
+                    continue
+
                 endpoint_module = modules.get(endpoint)
 
                 if endpoint_module is None:
-                    raise ValueError(f"Unsupported circuit component: " f"{endpoint}")
+                    raise ValueError(f"Unsupported circuit component: {endpoint}")
 
                 endpoint_signals = {item["name"] for item in endpoint_module["signals"]}
 
@@ -171,8 +421,6 @@ def lower(project, boards, modules):
                     raise ValueError(
                         "A firmware signal cannot share " "a power or ground rail."
                     )
-
-            # Determine GPIO electrical role.
             if mode == "i2c":
                 role = "open-drain"
 
@@ -261,7 +509,12 @@ def lower(project, boards, modules):
     # Generate a firmware-compatible project projection.
     lowered = deepcopy(project)
 
+    lowered["modules"] = [component["profile"] for component in firmware_components]
+
+    lowered["engineeringComponents"] = deepcopy(firmware_components)
+
     lowered["wiring"] = wiring
+
     lowered["disconnected"] = []
 
     lowered.pop("engineeringCircuit", None)

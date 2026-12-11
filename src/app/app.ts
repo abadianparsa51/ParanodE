@@ -611,8 +611,9 @@ export class App implements OnInit, OnDestroy {
       'The board reports a different scenario. Review the desired revision before applying.',
     'reported-match': 'The connected runtime reports the current topology and scenario revisions.',
   };
-  search = '';
-  category = 'All modules';
+  readonly search = signal('');
+  readonly category = signal('All modules');
+  readonly wiringSearch = signal('');
   readonly inspectedModule = signal<string | null>(null);
   newName = '';
   private validationId = 0;
@@ -818,15 +819,20 @@ export class App implements OnInit, OnDestroy {
     const query = this.toolboxSearch().trim().toLowerCase();
     return items.filter((item) => item.label.toLowerCase().includes(query));
   }
-  get filteredModules() {
-    const query = this.search.trim().toLowerCase();
-    return this.catalog().modules.filter(
-      (item) =>
-        (this.category === 'All modules' || item.category === this.category) &&
-        `${item.name} ${item.description} ${item.interface}`.toLowerCase().includes(query),
+  readonly filteredModules = computed(() => {
+    const terms = this.search().toLowerCase().trim().split(/\s+/);
+    const category = this.category();
+    return this.catalog().modules.filter((item) =>
+      (category === 'All modules' || item.category === category) && this.matchesModule(item, terms),
     );
+  });
+
+  private matchesModule(item: Hardware, terms: string[]) {
+    const label = `${item.id} ${item.name} ${item.category} ${item.description} ${item.interface}`.toLowerCase();
+    return terms.every((term) => label.includes(term));
   }
-  get diagramNodes() {
+
+  readonly diagramNodes = computed(() => {
     let y = 26;
     return this.installed
       .filter((item) => !item.board)
@@ -850,23 +856,29 @@ export class App implements OnInit, OnDestroy {
         y += height + 16;
         return node;
       });
-  }
+  });
   get diagramHeight() {
     return Math.max(
       this.board()?.pinout ? 545 : 265,
-      ...this.diagramNodes.map((node) => node.y + node.height + 26),
+      ...this.diagramNodes().map((node) => node.y + node.height + 26),
     );
   }
   get diagramWidth() {
     return this.board()?.pinout ? 1100 : 700;
   }
 
-  get availableWiringModules() {
+  readonly availableWiringModules = computed(() => {
+    const project = this.project();
+    const installed = new Set(project.modules);
     return this.catalog().modules.filter(
-      (item) =>
-        !this.installedModule(item.id) && (!item.board || item.board === this.project().board),
+      (item) => !installed.has(item.id) && (!item.board || item.board === project.board),
     );
-  }
+  });
+
+  readonly filteredWiringModules = computed(() => {
+    const terms = this.wiringSearch().toLowerCase().trim().split(/\s+/);
+    return this.availableWiringModules().filter((item) => this.matchesModule(item, terms));
+  });
 
   startModuleDrag(event: DragEvent, module: string) {
     this.draggedModule.set(module);
@@ -891,11 +903,11 @@ export class App implements OnInit, OnDestroy {
   }
 
   placeWiringModule(module: string, point?: DOMPoint) {
-    const item = this.availableWiringModules.find((candidate) => candidate.id === module);
+    const item = this.availableWiringModules().find((candidate) => candidate.id === module);
     if (!item) return;
     const current = this.project();
     const layout = current.layout ?? { modules: {} };
-    const baseY = 26 + this.diagramNodes.reduce((height, node) => height + node.height + 16, 0);
+    const baseY = 26 + this.diagramNodes().reduce((height, node) => height + node.height + 16, 0);
     const position =
       point && !item.board
         ? {
@@ -918,7 +930,7 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  get physicalPins(): PhysicalPin[] {
+  readonly physicalPins = computed<PhysicalPin[]>(() => {
     const board = this.board();
     if (!board?.pinout) return [];
     const flipped = this.project().layout?.boardRotation === 180;
@@ -970,7 +982,7 @@ export class App implements OnInit, OnDestroy {
         };
       }),
     );
-  }
+  });
 
   boardRotation() {
     return this.project().layout?.boardRotation === 180 ? 'rotate(180 551 259)' : null;
@@ -985,7 +997,7 @@ export class App implements OnInit, OnDestroy {
   }
   get boardNets() {
     const nets = new Map<string, string>();
-    for (const node of this.diagramNodes) {
+    for (const node of this.diagramNodes()) {
       for (const wire of node.wires) {
         if (wire.rail === 'External 5V' || (wire.gpio == null && !wire.rail)) continue;
         const net = this.net(wire);
@@ -995,7 +1007,7 @@ export class App implements OnInit, OnDestroy {
     return [...nets].map(([name, mode], index) => ({ name, mode, y: this.netY(index) }));
   }
   get externalPower() {
-    return this.diagramNodes.some((node) => node.wires.some((wire) => wire.rail === 'External 5V'));
+    return this.diagramNodes().some((node) => node.wires.some((wire) => wire.rail === 'External 5V'));
   }
   get externalY() {
     return this.netY(this.boardNets.length) + 20;
@@ -1048,7 +1060,7 @@ export class App implements OnInit, OnDestroy {
   }
   wirePath(wire: Connection, target: number, column: number, terminalX: number, left: boolean) {
     if (this.board()?.pinout) {
-      const pin = this.physicalPins
+      const pin = this.physicalPins()
         .filter((point) =>
           wire.rail
             ? point.rail === wire.rail
@@ -1611,6 +1623,10 @@ export class App implements OnInit, OnDestroy {
     event.preventDefault();
     const block = readBlock(event);
     this.draggingBlock.set(null);
+    this.addRuleFromCapability(block);
+  }
+
+  addRuleFromCapability(block: Block | null) {
     const sensor =
       block?.kind === 'sensor'
         ? this.composerSensors.find((item) => item.id === block.id)
@@ -1627,7 +1643,7 @@ export class App implements OnInit, OnDestroy {
       this.project().rules.length >= 16
     ) {
       this.banner.set(
-        'Drop an installed sensor or actuator. A new rule requires both capabilities.',
+        'Choose an installed sensor or actuator. A new rule requires both capabilities.',
       );
       return;
     }
@@ -1639,6 +1655,7 @@ export class App implements OnInit, OnDestroy {
       actionMode: 'parallel',
       release: { mode: 'inactivity', ms: 1000 },
     };
+    const index = this.project().rules.length;
     this.edit(
       {
         rules: [
@@ -1657,6 +1674,7 @@ export class App implements OnInit, OnDestroy {
       },
       true,
     );
+    this.openRule(index);
   }
 
   ruleComparison(rule: Rule) {
@@ -1664,11 +1682,13 @@ export class App implements OnInit, OnDestroy {
   }
 
   openRule(index: number) {
+    const identity = this.project().rules[index]?.uid;
+    if (!identity) return;
     this.graphView.set(false);
     requestAnimationFrame(() => {
-      const rule = document.getElementById(`rule-${index}`);
+      const rule = document.getElementById(`scenario-rule-${identity}`);
+      rule?.focus({ preventScroll: true });
       rule?.scrollIntoView({ block: 'nearest' });
-      rule?.querySelector('select')?.focus({ preventScroll: true });
     });
   }
 

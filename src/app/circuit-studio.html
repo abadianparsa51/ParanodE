@@ -137,19 +137,27 @@
             </button>
           </div>
         }
-        <div class="circuit-viewport">
+        <p class="inline-note" id="circuit-canvas-keys">
+          Drag components or use arrow keys to move the focused component. Hold Shift for larger steps.
+        </p>
+        <div class="circuit-viewport" tabindex="0" role="region" aria-label="Scrollable circuit canvas">
           <svg
-            [attr.viewBox]="'0 0 730 ' + circuitHeight"
+            [attr.viewBox]="'0 0 ' + circuitWidth() + ' ' + circuitHeight()"
+            [style.min-width.px]="circuitWidth() * 500 / 730"
+            aria-describedby="circuit-canvas-keys"
             role="group"
             aria-label="Shared circuit connectivity"
           >
             @for (net of project.model.circuit.nets; track net.id) {
               <polyline [attr.points]="path(net)" fill="none" stroke="#6e9a43" stroke-width="2" />
             }
-            @for (part of circuitParts; track part.id; let index = $index) {
+            @for (part of circuitParts(); track part.id; let index = $index) {
               <g
                 cdkDrag
+                [cdkDragDisabled]="busy() || outdated()"
                 (cdkDragEnded)="move($event, part, index)"
+                (keydown)="moveWithKeys($event, part, index)"
+                aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
                 [attr.aria-label]="'Move ' + part.id"
                 tabindex="0"
               >

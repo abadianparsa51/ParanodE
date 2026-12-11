@@ -149,7 +149,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-@media (max-width: 760px) {
+@container studio (max-width: 760px) {
   .ide-layout {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,9 +1,10 @@
 :host {
   display: block;
   color: inherit;
+  padding: clamp(12px, 2cqi, 18px);
 }
 fieldset {
-  border: 1px solid #75815b;
+  border: 1px solid var(--line);
   margin: 12px 0;
   padding: 12px;
   min-width: 0;
@@ -16,9 +17,9 @@ input {
   display: block;
   width: 100%;
   min-width: 0;
-  background: #1a1e17;
+  background: var(--white);
   color: inherit;
-  border: 1px solid #75815b;
+  border: 1px solid var(--line);
   padding: 8px;
 }
 .dimensions {
@@ -37,10 +38,14 @@ input {
 }
 button {
   padding: 8px;
-  border: 1px solid #75815b;
-  background: #1a1e17;
+  border: 1px solid var(--line);
+  background: var(--white);
   color: inherit;
   cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--focus);
+  background: var(--pale);
 }
 button:disabled {
   opacity: 0.5;
@@ -49,11 +54,44 @@ code {
   overflow-wrap: anywhere;
 }
 [role='alert'] {
-  color: #ffb4a5;
+  color: var(--error-ink);
 }
 .native-viewport {
   height: min(64vh, 780px);
   min-height: 280px;
-  background: #080808;
-  border: 1px solid #2b3028;
+  background: var(--canvas);
+  border: 1px solid var(--line);
 }
+
+.pcb-heading,
+.pcb-panel .panel-head { flex-wrap: wrap; }
+.pcb-panel {
+  margin-block: 12px;
+  padding: clamp(12px, 2cqi, 18px);
+}
+.pcb-panel .actions { margin-block-start: 10px; align-items: flex-start; }
+.pcb-panel p { margin-block: 8px; line-height: 1.5; }
+.pcb-panel button { border-radius: 6px; }
+.pcb-panel .button.primary {
+  background: var(--lime);
+  color: #232c16;
+}
+.pcb-status { color: var(--muted); font-size: 12px; }
+.pcb-status:empty { display: none; }
+.pcb-placement {
+  border-block-start: 1px solid var(--line);
+  padding-block: 5px;
+}
+.pcb-placement summary,
+.pcb-confirm summary {
+  padding: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pcb-placement summary span { margin-inline-start: 8px; color: var(--muted); }
+.pcb-confirm {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pcb-confirm[open] { padding: 0 8px 8px; }

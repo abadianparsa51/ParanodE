@@ -1,5 +1,5 @@
 import { StudioClient } from './studio-sdk';
-import { Component, OnDestroy, effect, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
 
@@ -219,20 +219,23 @@ export class CircuitStudio implements OnDestroy {
     };
   }
 
-  get circuitParts(): Part[] {
+  readonly circuitParts = computed<Part[]>(() => {
     const board = this.boardPart;
-
     return board ? [...this.parts, board] : this.parts;
-  }
-  get circuitHeight(): number {
-    return Math.max(
-      300,
-      ...this.circuitParts.map(
-        (part, index) =>
-          this.position(part, index).y + Math.max(78, this.pins(part).length * 16 + 40) + 35,
-      ),
-    );
-  }
+  });
+
+  readonly circuitWidth = computed(() => Math.max(
+    730,
+    ...this.circuitParts().map((part, index) => this.position(part, index).x + 210),
+  ));
+
+  readonly circuitHeight = computed(() => Math.max(
+    300,
+    ...this.circuitParts().map((part, index) =>
+      this.position(part, index).y + Math.max(78, this.pins(part).length * 16 + 40) + 35,
+    ),
+  ));
+
   get sources() {
     return this.parts.filter((p) => p.profile === 'ideal-dc-source');
   }
@@ -254,7 +257,7 @@ export class CircuitStudio implements OnDestroy {
     return Object.entries(this.registry()[part.profile]?.parameters ?? {});
   }
   get terminals() {
-    return this.circuitParts.flatMap((part) =>
+    return this.circuitParts().flatMap((part) =>
       this.pins(part).map((pin) => ({
         value: JSON.stringify({
           component: part.id,
@@ -481,13 +484,13 @@ export class CircuitStudio implements OnDestroy {
     );
   }
   endpoint(terminal: Terminal) {
-    const index = this.circuitParts.findIndex((part) => part.id === terminal.component);
+    const index = this.circuitParts().findIndex((part) => part.id === terminal.component);
 
     if (index < 0) {
       return null;
     }
 
-    const part = this.circuitParts[index];
+    const part = this.circuitParts()[index];
     const position = this.position(part, index);
     const pins = this.pins(part);
     const pinIndex = pins.indexOf(terminal.pin);
@@ -505,9 +508,8 @@ export class CircuitStudio implements OnDestroy {
     const points = net.terminals.map((t) => this.endpoint(t)).filter((p) => p !== null);
     return points.map((p) => p!.x + ',' + p!.y).join(' ');
   }
-  async move(event: CdkDragEnd, part: Part, index: number) {
-    const position = this.position(part, index),
-      svg = event.source.element.nativeElement.closest('svg') as SVGSVGElement | null;
+  move(event: CdkDragEnd, part: Part, index: number) {
+    const svg = event.source.element.nativeElement.closest('svg') as SVGSVGElement | null;
     const matrix = svg?.getScreenCTM()?.inverse();
     const dx = matrix
       ? matrix.a * event.distance.x + matrix.c * event.distance.y
@@ -516,12 +518,37 @@ export class CircuitStudio implements OnDestroy {
       ? matrix.b * event.distance.x + matrix.d * event.distance.y
       : event.distance.y;
     event.source.reset();
+    void this.movePart(part, index, dx, dy);
+  }
+
+  moveWithKeys(event: KeyboardEvent, part: Part, index: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = event.shiftKey ? 20 : 5;
+    let dx = 0;
+    let dy = 0;
+    switch (event.key) {
+      case 'ArrowLeft': dx = -step; break;
+      case 'ArrowRight': dx = step; break;
+      case 'ArrowUp': dy = -step; break;
+      case 'ArrowDown': dy = step; break;
+      default: return;
+    }
+    event.preventDefault();
+    if (!event.repeat) void this.movePart(part, index, dx, dy);
+  }
+
+  private async movePart(part: Part, index: number, dx: number, dy: number) {
+    if (this.busy() || this.outdated()) return;
+    const position = this.position(part, index);
+    const x = Math.max(0, position.x + dx);
+    const y = Math.max(0, position.y + dy);
+    if (position.x === x && position.y === y) return;
     await this.command('SetWorkspace', {
       workspace: {
         ...this.snapshot()?.workspace,
         circuitPositions: {
           ...this.positions,
-          [part.id]: { x: Math.max(0, position.x + dx), y: Math.max(0, position.y + dy) },
+          [part.id]: { x, y },
         },
       },
     });

@@ -215,5 +215,191 @@ class ComponentPartitionTests(unittest.TestCase):
         self.assertEqual(circuit, [])
 
 
+class ElectricalIntegrationTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+
+        from engine.package_sdk import load_profiles
+
+        cls.boards, cls.modules = load_profiles()
+
+        cls.board = cls.boards["esp32-c6-devkitc-1"]
+
+    def test_resolve_default_settings(self):
+
+        from engine.circuit_lowering import (
+            resolve_component_settings,
+        )
+
+        components = [
+            {
+                "id": "tactile-button",
+                "profile": "tactile-button",
+            }
+        ]
+
+        settings = resolve_component_settings(
+            {},
+            components,
+            self.modules,
+        )
+
+        expected = self.modules["tactile-button"]["settings"]["activeHigh"]["default"]
+
+        self.assertEqual(
+            settings["tactile-button"]["activeHigh"],
+            expected,
+        )
+
+    def test_resolve_custom_settings(self):
+
+        from engine.circuit_lowering import (
+            resolve_component_settings,
+        )
+
+        components = [
+            {
+                "id": "tactile-button",
+                "profile": "tactile-button",
+            }
+        ]
+
+        project = {
+            "hardwareSettings": {
+                "tactile-button": {
+                    "activeHigh": 1,
+                }
+            }
+        }
+
+        settings = resolve_component_settings(
+            project,
+            components,
+            self.modules,
+        )
+
+        self.assertEqual(
+            settings["tactile-button"]["activeHigh"],
+            1,
+        )
+
+    def test_invalid_settings_rejected(self):
+
+        from engine.circuit_lowering import (
+            resolve_component_settings,
+        )
+
+        components = [
+            {
+                "id": "tactile-button",
+                "profile": "tactile-button",
+            }
+        ]
+
+        project = {
+            "hardwareSettings": {
+                "tactile-button": {
+                    "activeHigh": 99,
+                }
+            }
+        }
+
+        with self.assertRaises(ValueError):
+
+            resolve_component_settings(
+                project,
+                components,
+                self.modules,
+            )
+
+    def test_led_contract_integration(self):
+
+        from engine.electrical_guards import (
+            ElectricalGuards,
+        )
+
+        from engine.circuit_lowering import (
+            evaluate_electrical_constraints,
+        )
+
+        led = {
+            "id": "led",
+            "profile": "led",
+        }
+
+        resistor = {
+            "id": "r1",
+            "profile": "ideal-resistor",
+            "parameters": {
+                "resistance": 330,
+            },
+        }
+
+        model = {
+            "hardware": {
+                "components": [led, resistor],
+            }
+        }
+
+        connections = [
+            [
+                ("$board", "2"),
+                ("r1", "1"),
+            ],
+            [
+                ("r1", "2"),
+                ("led", "ANODE"),
+            ],
+            [
+                ("led", "Cathode"),
+                ("$board", "GND"),
+            ],
+        ]
+
+        graph = {
+            "nets": [
+                {
+                    "id": str(index),
+                    "terminals": [
+                        {
+                            "component": component,
+                            "pin": pin,
+                        }
+                        for component, pin in members
+                    ],
+                }
+                for index, members in enumerate(connections)
+            ]
+        }
+
+        guards = ElectricalGuards(
+            model,
+            graph,
+        )
+
+        results = evaluate_electrical_constraints(
+            firmware_components=[led],
+            circuit_components=[resistor],
+            modules=self.modules,
+            board=self.board,
+            guards=guards,
+            settings={"led": {}},
+        )
+
+        self.assertEqual(len(results), 2)
+
+        series = next(
+            result for result in results if result.constraint_type == "series-resistor"
+        )
+
+        self.assertEqual(series.gpio, 2)
+
+        self.assertEqual(
+            series.resistor_id,
+            "r1",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

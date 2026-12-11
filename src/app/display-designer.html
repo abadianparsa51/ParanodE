@@ -42,10 +42,14 @@
         >
           Location icon
         </button>
-        <button class="button neutral" (click)="addWidget('rect')">Rectangle widget</button>
-        <button class="button neutral" (click)="addWidget('line')">Line widget</button>
-        <button class="button neutral" (click)="addWidget('ellipse')">Ellipse widget</button>
-        <button class="button neutral" (click)="addWidget('bar')" [disabled]="!sources().length">
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'rect')"
+          (click)="addWidget('rect')">Rectangle widget</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'line')"
+          (click)="addWidget('line')">Line widget</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'ellipse')"
+          (click)="addWidget('ellipse')">Ellipse widget</button>
+        <button class="button neutral" draggable="true" (dragstart)="start($event, 'bar')"
+          (click)="addWidget('bar')" [disabled]="!sources().length">
           Gauge bar widget
         </button>
         <label
@@ -84,15 +88,19 @@
       >
       @if (live()) {
         <p role="status">
-          {{ liveMatched() ? 'Live runtime values' : 'Matching runtime unavailable' }}; missing or stale
-          readings show ?.
+          {{ liveMatched() ? 'Live runtime values' : 'Matching runtime unavailable' }}.
+          Missing or stale readings show ?.
         </p>
       }
       </div>
+      <p class="inline-note" id="display-canvas-keys">
+        Drag a widget or focus it and use the arrow keys. Hold Shift to move 8 pixels.
+      </p>
       <svg
         #canvas
         [attr.viewBox]="'0 0 128 ' + panelHeight"
         aria-label="Display layout preview"
+        aria-describedby="display-canvas-keys"
         role="group"
         (dragover)="over($event)"
         (drop)="drop($event)"
@@ -105,33 +113,22 @@
             (click)="selected.set(widget.id)"
             tabindex="0"
             role="button"
-            [attr.aria-label]="'Select widget ' + (widget.text || widget.source || 'image')"
-            (keydown.enter)="selected.set(widget.id)"
+            [attr.aria-label]="'Select widget ' + (widget.text || widget.source || widget.type)"
+            [attr.aria-pressed]="selected() === widget.id"
+            aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+            (keydown)="widgetKey($event, widget)"
             [attr.data-widget]="widget.id"
           >
-            @if (selected() === widget.id) {
-              <rect
+            @if (widget.type === 'bitmap') {
+              <image
+                [attr.href]="bitmapPreview(widget)"
                 [attr.x]="widget.x"
                 [attr.y]="widget.y"
-                [attr.width]="widget.width ? widget.width * widget.scale : 25"
-                [attr.height]="
-                  widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 8))
-                "
-                fill="none"
-                stroke="#90c971"
-                stroke-width=".5"
+                [attr.width]="(widget.width ?? 0) * widget.scale"
+                [attr.height]="(widget.height ?? 0) * widget.scale"
+                preserveAspectRatio="none"
+                image-rendering="pixelated"
               />
-            }
-            @if (widget.type === 'bitmap') {
-              @for (pixel of pixels(widget); track $index) {
-                <rect
-                  [attr.x]="widget.x + pixel.x * widget.scale"
-                  [attr.y]="widget.y + pixel.y * widget.scale"
-                  [attr.width]="widget.scale"
-                  [attr.height]="widget.scale"
-                  [attr.fill]="pixel.color"
-                />
-              }
             } @else if (isDrawing(widget)) {
               @if (widget.type === 'line') {
                 <line
@@ -181,13 +178,25 @@
                 {{ metricText(widget) }}
               </text>
             }
+            @if (selected() === widget.id) {
+              <rect
+                [attr.x]="widget.x"
+                [attr.y]="widget.y"
+                [attr.width]="widget.width ? widget.width * widget.scale : 25"
+                [attr.height]="
+                  widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 8))
+                "
+                fill="none"
+                pointer-events="none"
+                stroke="#90c971"
+                stroke-width=".5"
+              />
+            }
           </g>
         }
       </svg>
       <p class="inline-note">
-        Drag widgets to position them. Bindings show their source in this layout preview. Live
-        preview uses fresh matching runtime values or ? when unavailable. The selected pixel font
-        renders on the device.
+        Bindings show their source until live preview is enabled. The selected pixel font renders on the device.
       </p>
     </div>
     <aside class="designer-fields" aria-label="Display properties">

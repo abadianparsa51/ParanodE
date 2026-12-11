@@ -174,3 +174,41 @@ class ElectricalGuards:
             },
             key=int,
         )
+
+    def net_members(self, component_id, pin):
+
+        net_id = self.net_of(component_id, pin)
+
+        if net_id is None:
+            raise ValueError(f"Missing electrical net: " f"{component_id}.{pin}")
+
+        return {
+            terminal
+            for terminal, membership in self.memberships.items()
+            if membership == net_id
+        }
+
+    def require_exact_net(
+        self,
+        anchor,
+        expected,
+        ignored_components=(),
+    ):
+
+        members = self.net_members(*anchor)
+
+        ignored = set(ignored_components)
+
+        actual = {terminal for terminal in members if terminal[0] not in ignored}
+
+        expected = set(expected)
+
+        missing = expected - actual
+        unexpected = actual - expected
+
+        if missing or unexpected:
+            raise ValueError(
+                f"Invalid electrical topology: {anchor}. "
+                f"Missing={sorted(missing)}, "
+                f"Unexpected={sorted(unexpected)}."
+            )

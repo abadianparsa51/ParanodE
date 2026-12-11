@@ -4,7 +4,19 @@
 }
 .circuit-panel {
   padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
 }
+.circuit-panel .panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.circuit-panel .panel-head p { margin-top: 5px; }
 .circuit-fields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -37,6 +49,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  background: color-mix(in srgb, var(--white) 88%, var(--bg));
 }
 .part-list label {
   font-size: 12px;
@@ -61,9 +74,10 @@
 .circuit-viewport {
   max-height: 500px;
   overflow: auto;
-  margin-block: 16px;
+  margin-block: 8px 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  background: var(--canvas);
 }
 .circuit-viewport svg {
   min-width: 500px;
@@ -96,11 +110,12 @@
 .circuit-panel label {
   font-size: 13px;
 }
-@media (max-width: 700px) {
+@container studio (max-width: 700px) {
   .circuit-fields {
     grid-template-columns: minmax(0, 1fr);
   }
   .circuit-panel {
     padding: 12px;
   }
+  .circuit-panel .panel-head { flex-direction: column; }
 }

@@ -1,65 +1,91 @@
 <section aria-label="PCB Studio">
-  <h2>PCB Studio</h2>
-  @if (snapshot()?.model?.artifacts?.kicad_project) {
-    <p>The accepted KiCad document stores the physical board geometry.</p>
-  } @else {
-    <p>Assign installed footprints and pad numbers explicitly to generate a KiCad board.</p>
-  }
-  @if (error()) {
-    <p role="alert">{{ error() }}</p>
-  }
-  @if (!snapshot()?.model?.artifacts?.kicad_project) {
-  <div class="dimensions">
-    <label
-      >Board width mm<input
-        type="number"
-        [(ngModel)]="layout.width_mm"
-        [disabled]="busy() || outdated()" /></label
-    ><label
-      >Board height mm<input
-        type="number"
-        [(ngModel)]="layout.height_mm"
-        [disabled]="busy() || outdated()"
-    /></label>
-  </div>
-  @for (item of layout.placements; track item.component) {
-    <fieldset [disabled]="busy() || outdated()">
-      <legend>{{ item.component }}</legend>
-      <label
-        >Footprint for {{ item.component
-        }}<input [(ngModel)]="item.footprint" placeholder="Library:Footprint"
-      /></label>
-      <div class="dimensions">
-        <label>X mm for {{ item.component }}<input type="number" [(ngModel)]="item.x_mm" /></label
-        ><label>Y mm for {{ item.component }}<input type="number" [(ngModel)]="item.y_mm" /></label
-        ><label
-          >Rotation for {{ item.component }}<input type="number" [(ngModel)]="item.rotation_deg"
-        /></label>
-      </div>
-      @for (pin of pins(item); track pin) {
-        <label>Pad for {{ item.component }}:{{ pin }}<input [(ngModel)]="item.pads[pin]" /></label>
-      }
-    </fieldset>
-  } @empty {
-    <p>Add engineering components in Circuit Studio before assigning footprints.</p>
-  }
-  }
-  <div class="actions">
-    @if (!snapshot()?.model?.artifacts?.kicad_project) {
-    <button (click)="save()" [disabled]="busy() || outdated() || !layout.placements.length">
-      Save PCB mapping</button
-    >
+  <header class="panel-head pcb-heading">
+    <div>
+      <h2>PCB Studio</h2>
+      <p>{{ snapshot()?.model?.artifacts?.kicad_project
+        ? 'Board geometry comes from the accepted KiCad document.'
+        : 'Assign footprints and pads, then generate a KiCad board.' }}</p>
+    </div>
+    @if (snapshot(); as project) {
+      <span class="count">Revision {{ project.revision }}</span>
     }
-    <button (click)="run('pcb-export')" [disabled]="busy() || outdated() || pending">
-      Generate KiCad board</button
-    ><button (click)="run('pcb-drc')" [disabled]="busy() || outdated() || pending">Run KiCad DRC</button
-    ><button (click)="run('pcb-schematic')" [disabled]="busy() || outdated() || pending">
-      Generate schematic and run ERC</button
-    ><button (click)="run('pcb-fabrication')" [disabled]="busy() || outdated() || pending">
-      Generate fabrication files</button
-    ><button (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
-  </div>
-  <section aria-label="Native KiCad editor">
+  </header>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  <p class="pcb-status" role="status">
+    @if (busy()) { Working with KiCad or project data… }
+    @else if (outdated()) { The shared project changed. Reload the mapping to continue. }
+    @else if (pending && snapshot()) { Unsaved footprint or board edits. }
+  </p>
+  @if (!snapshot()?.model?.artifacts?.kicad_project && snapshot()) {
+    <section class="panel pcb-panel" aria-label="Footprint mapping">
+      <div class="panel-head">
+        <h3>Footprint mapping</h3>
+        <span class="count">{{ layout.placements.length }} components</span>
+      </div>
+      <fieldset [disabled]="busy() || outdated()">
+        <legend>Board dimensions</legend>
+        <div class="dimensions">
+          <label>Width (mm)<input type="number" [(ngModel)]="layout.width_mm" /></label>
+          <label>Height (mm)<input type="number" [(ngModel)]="layout.height_mm" /></label>
+        </div>
+      </fieldset>
+      @for (item of layout.placements; track item.component) {
+        <details class="pcb-placement" [attr.open]="layout.placements.length === 1 ? '' : null">
+          <summary>
+            <strong>{{ item.component }}</strong>
+            <span>{{ item.footprint || 'Footprint required' }}</span>
+          </summary>
+          <fieldset [disabled]="busy() || outdated()">
+            <legend>Placement and pads for {{ item.component }}</legend>
+            <label>Footprint<input [(ngModel)]="item.footprint" placeholder="Library:Footprint" /></label>
+            <div class="dimensions">
+              <label>X (mm)<input type="number" [(ngModel)]="item.x_mm" /></label>
+              <label>Y (mm)<input type="number" [(ngModel)]="item.y_mm" /></label>
+              <label>Rotation (degrees)<input type="number" [(ngModel)]="item.rotation_deg" /></label>
+            </div>
+            <div class="dimensions">
+              @for (pin of pins(item); track pin) {
+                <label>{{ pin }} pad<input [(ngModel)]="item.pads[pin]" /></label>
+              }
+            </div>
+          </fieldset>
+        </details>
+      } @empty {
+        <p class="inline-note">Add engineering components in Circuit Studio before assigning footprints.</p>
+      }
+      <div class="actions pcb-mapping-actions">
+        <button type="button" class="button primary" (click)="save()"
+          [disabled]="busy() || outdated() || !layout.placements.length">Save PCB mapping</button>
+        @if (pending) {
+          <details class="pcb-confirm">
+            <summary>Reload PCB mapping…</summary>
+            <p>Reloading discards unsaved mapping edits.</p>
+            <button type="button" class="button neutral" (click)="load()" [disabled]="busy()">
+              Discard edits and reload
+            </button>
+          </details>
+        } @else {
+          <button type="button" class="button neutral" (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
+        }
+      </div>
+    </section>
+  }
+  <section class="panel pcb-panel" aria-label="KiCad outputs and checks">
+    <h3>Outputs and checks</h3>
+    <div class="actions">
+      <button (click)="run('pcb-export')" [disabled]="!snapshot() || busy() || outdated() || pending">Generate KiCad board</button>
+      <button (click)="run('pcb-drc')" [disabled]="!snapshot() || busy() || outdated() || pending">Run KiCad DRC</button>
+      <button (click)="run('pcb-schematic')" [disabled]="!snapshot() || busy() || outdated() || pending">Generate schematic and run ERC</button>
+      <button (click)="run('pcb-fabrication')" [disabled]="!snapshot() || busy() || outdated() || pending">Generate fabrication files</button>
+      @if (snapshot()?.model?.artifacts?.kicad_project || (!snapshot() && error())) {
+        <button (click)="load()" [disabled]="busy()">Reload PCB mapping</button>
+      }
+    </div>
+  </section>
+  <section class="panel pcb-panel" aria-label="Native KiCad editor">
+    <h3>Native KiCad editor</h3>
     @if (nativeCopy(); as copy) {
       <p>KiCad working copy · source revision {{ copy.source_revision }}</p>
       <div class="actions">
@@ -70,7 +96,11 @@
           <button (click)="updateCopy('display-start')" [disabled]="busy()">Start KiCad editor</button>
           <button (click)="reviewCopy()" [disabled]="busy()">Review working copy</button>
           <button (click)="updateCopy('commit-documents')" [disabled]="busy() || snapshot()?.semantic_hash !== copy.source_semantic_hash">Commit saved board</button>
-          <button (click)="updateCopy('discard')" [disabled]="busy()">Discard working copy</button>
+          <details class="pcb-confirm">
+            <summary>Discard working copy…</summary>
+            <p>Discarding removes this working copy and its uncommitted changes.</p>
+            <button type="button" (click)="updateCopy('discard')" [disabled]="busy()">Discard working copy</button>
+          </details>
         }
       </div>
       @if (copyReview(); as review) {
@@ -101,7 +131,7 @@
     }
   </section>
   @if (result(); as result) {
-    <section aria-label="PCB engineering result">
+    <section class="panel pcb-panel" aria-label="PCB engineering result">
       <h3>PCB result · revision {{ result.revision }}</h3>
       <p>
         {{ stale ? 'Stale engineering result' : 'Current engineering inputs' }} ·

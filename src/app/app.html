@@ -403,9 +403,9 @@
           <div class="segmented" aria-label="Filter modules">
             @for (item of ['All modules', 'Sensor', 'Actuator', 'Camera']; track item) {
               <button
-                (click)="category = item"
-                [class.active]="category === item"
-                [attr.aria-pressed]="category === item"
+                (click)="category.set(item)"
+                [class.active]="category() === item"
+                [attr.aria-pressed]="category() === item"
               >
                 {{ item }}
               </button>
@@ -413,12 +413,13 @@
           </div>
           <label class="search"
             ><lucide-icon [img]="icons.Search" [size]="17"></lucide-icon
-            ><input aria-label="Search modules" placeholder="Search modules" [(ngModel)]="search"
+            ><input aria-label="Search modules" placeholder="Search modules" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)"
           /></label>
         </aside>
         <section class="module-stage" aria-label="Hardware catalog">
+          <p class="catalog-results" role="status">{{ filteredModules().length }} modules</p>
           <div class="card-grid">
-            @for (item of filteredModules; track item.id) {
+            @for (item of filteredModules(); track item.id) {
               <article class="panel module-card" [class.selected]="installedModule(item.id)">
                 <div class="card-top">
                   <span class="tile-icon lime"
@@ -462,7 +463,11 @@
                 </button>
               </article>
             } @empty {
-              <div class="panel empty">No modules match your search.</div>
+              <div class="panel empty">
+                No modules match the current filters.
+                <button type="button" class="button neutral"
+                  (click)="search.set(''); category.set('All modules')">Clear filters</button>
+              </div>
             }
           </div>
         </section>
@@ -498,11 +503,14 @@
         <div class="wiring-layout">
           <aside class="studio-dock wiring-catalog" aria-label="Hardware catalog">
             <h2>Hardware catalog</h2>
-            @if (availableWiringModules.length) {
+            @if (availableWiringModules().length) {
               <details class="wiring-toolbox" open>
                 <summary>Add hardware from catalog</summary>
+                <label>Find compatible modules
+                  <input type="search" [ngModel]="wiringSearch()" (ngModelChange)="wiringSearch.set($event)" />
+                </label>
                 <div class="toolbox-blocks">
-                  @for (item of availableWiringModules; track item.id) {
+                  @for (item of filteredWiringModules(); track item.id) {
                     <button
                       class="toolbox-block"
                       draggable="true"
@@ -512,6 +520,8 @@
                     >
                       {{ item.name }}
                     </button>
+                  } @empty {
+                    <p class="inline-note" role="status">No compatible modules match your search.</p>
                   }
                 </div>
               </details>
@@ -577,7 +587,7 @@
               (dragover)="overWiring($event)"
               (drop)="dropWiringModule($event)"
             >
-              @if (diagramNodes.length || board()?.pinout) {
+              @if (diagramNodes().length || board()?.pinout) {
                 <svg
                   #wiringSvg
                   [class.physical-board-diagram]="board()?.pinout"
@@ -631,7 +641,7 @@
                     />
                     <text x="38" y="66" class="svg-title">{{ board()?.chip }} · logical</text>
                   }
-                  @for (node of diagramNodes; track node.item.id) {
+                  @for (node of diagramNodes(); track node.item.id) {
                     @for (wire of node.wires; track wire.name; let k = $index) {
                       @if (wire.rail || wire.gpio != null) {
                         <path
@@ -664,7 +674,7 @@
                     }
                   }
                   @if (board()?.pinout) {
-                    @for (pin of physicalPins; track pin.id) {
+                    @for (pin of physicalPins(); track pin.id) {
                       <g
                         class="physical-pin"
                         [attr.data-header]="pin.left ? 'left' : 'right'"
@@ -744,7 +754,7 @@
                       <circle cx="195" [attr.cy]="externalY" r="4" class="diagram-pin power" />
                     }
                   }
-                  @for (node of diagramNodes; track node.item.id) {
+                  @for (node of diagramNodes(); track node.item.id) {
                     <g
                       cdkDrag
                       (cdkDragEnded)="moveModule($event, node.item.id, node.baseY)"
@@ -804,13 +814,15 @@
             @if (wireSelection(); as selected) {
               @for (wire of result.connections; track $index) {
                 @if (wire.key === selected) {
-                  <p class="inline-note">
-                    {{ hardware(wire.module)?.name }} · {{ wire.name }} · {{ net(wire) }}
+                  <p class="inline-note" role="status">
+                    {{ hardware(wire.module)?.name }} · {{ wire.name }} · {{ net(wire) }}.
+                    Choose a highlighted header pin or use Pin assignments.
                   </p>
                 }
               }
+              <button type="button" class="button neutral" (click)="wireSelection.set(null)">Clear signal selection</button>
             }
-            <button type="button" class="button neutral" (click)="pinAssignments.scrollIntoView()">
+            <button type="button" class="button neutral" (click)="pinAssignments.focus()">
               Pin assignments
             </button>
             <div class="progress-track">
@@ -849,7 +861,7 @@
             </p>
           </section>
         </div>
-        <section #pinAssignments class="panel settings-panel">
+        <section #pinAssignments tabindex="-1" class="panel settings-panel">
           <div class="panel-head">
             <div>
               <h2>Pin assignments</h2>
@@ -877,8 +889,8 @@
               <div class="pin-list">
                 @for (wire of connections(item.id); track wire.name) {
                   @if (wire.key; as key) {
-                    <label
-                      >{{ wire.name }}
+                    <div class="pin-assignment">
+                      <span>{{ wire.name }}</span>
                       @if (board()?.pinout) {
                         <button
                           type="button"
@@ -909,7 +921,7 @@
                           <option [value]="pin">GPIO {{ pin }}</option>
                         }
                       </select>
-                    </label>
+                    </div>
                   } @else {
                     <div class="rail">
                       <strong>{{ wire.name }}</strong
@@ -1120,15 +1132,26 @@
                 (ngModelChange)="toolboxSearch.set($event)"
               />
             </label>
+            <p class="inline-note">Choose a sensor or actuator to start a rule, or drag a block into a rule.</p>
             <div class="toolbox-blocks">
-              @for (item of toolbox; track $index) {
-                <span
-                  class="toolbox-block drag-handle"
-                  draggable="true"
-                  (dragstart)="startBlock($event, item.block)"
-                  (dragend)="draggingBlock.set(null)"
-                  >{{ item.label }}</span
-                >
+              @for (item of toolbox; track item.label + ':' + $index) {
+                @if (item.block.kind === 'sensor' || item.block.kind === 'actuator') {
+                  <button type="button" class="toolbox-block drag-handle" draggable="true"
+                    [attr.aria-label]="'Start a rule with ' + item.label"
+                    [attr.aria-disabled]="
+                      !composerSensors.length || !composerActuators.length || project().rules.length >= 16
+                    "
+                    (click)="composerSensors.length && composerActuators.length &&
+                      project().rules.length < 16 && addRuleFromCapability(item.block)"
+                    (dragstart)="startBlock($event, item.block)"
+                    (dragend)="draggingBlock.set(null)">
+                    {{ item.label }}
+                  </button>
+                } @else {
+                  <span class="toolbox-block drag-handle" draggable="true"
+                    (dragstart)="startBlock($event, item.block)"
+                    (dragend)="draggingBlock.set(null)">{{ item.label }}</span>
+                }
               } @empty {
                 <p class="inline-note">No matching capabilities.</p>
               }
@@ -1153,14 +1176,15 @@
               (cdkDropListDropped)="dropRule($event)"
             >
               @for (rule of project().rules; track rule.uid; let index = $index) {
-                <div class="graph-rule" cdkDrag>
+                <div class="graph-rule" [class.rule-disabled]="rule.enabled === false" cdkDrag>
+                  @let composer = composerFor(rule);
                   <button class="graph-node" (click)="openRule(index)">
                     <small>RULE {{ index + 1 }} · WHERE</small
                     ><strong>{{
                       hardware(ruleComparison(rule)?.source ?? '')?.name || 'Condition group'
                     }}</strong>
                     <span>{{
-                      rule.enabled === false ? 'Disabled' : composerFor(rule).where.kind
+                      rule.enabled === false ? 'Disabled' : composer.where.kind
                     }}</span>
                   </button>
                   <lucide-icon
@@ -1171,15 +1195,15 @@
                   <button class="graph-node" (click)="openRule(index)">
                     <small>THEN</small
                     ><strong
-                      >{{ composerFor(rule).actions.length }} actions ·
-                      {{ composerFor(rule).actionMode }}</strong
+                      >{{ composer.actions.length }} actions ·
+                      {{ composer.actionMode }}</strong
                     >
                     <span>{{ rule.enabled === false ? 'Disabled' : 'On condition match' }}</span>
                   </button>
                   <lucide-icon class="graph-edge" [img]="icons.ArrowRight" [size]="19" />
                   <button class="graph-node" (click)="openRule(index)">
                     <small>RELEASE</small>
-                    <strong>{{ composerFor(rule).release.mode }}</strong>
+                    <strong>{{ composer.release.mode }}</strong>
                   </button>
                   <div class="graph-order">
                     <button
@@ -1219,12 +1243,16 @@
                 <article
                   class="panel rule-card"
                   cdkDrag
-                  [id]="'rule-' + index"
+                  [id]="'scenario-rule-' + rule.uid"
+                  [attr.aria-label]="'Rule ' + (index + 1)"
+                  [class.rule-disabled]="rule.enabled === false"
+                  tabindex="-1"
                   [attr.data-rule-id]="rule.uid"
                 >
                   <div class="panel-head">
                     <div>
                       <h3>Rule {{ index + 1 }}</h3>
+                      <p>{{ rule.enabled === false ? 'Disabled' : 'Enabled' }}</p>
                     </div>
                     <div class="heading-actions">
                       <button
@@ -2116,7 +2144,7 @@
     Redo
   </button>
   <button class="workspace-action" type="button" (click)="toggleTheme()">
-    {{ dark() ? 'Light panels' : 'Dark panels' }}
+    {{ dark() ? 'Light theme' : 'Dark theme' }}
   </button>
   <button class="workspace-action" type="button" (click)="modal.set('help')">Help</button>
 </ng-template>

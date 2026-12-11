@@ -85,8 +85,11 @@ export class NativeWorkspace implements OnDestroy {
   readonly launcherInput = viewChild<ElementRef<HTMLInputElement>>('launcherInput');
   readonly launcherButton = viewChild<ElementRef<HTMLButtonElement>>('launcherButton');
   readonly matchingStudios = computed(() => {
-    const term = this.launcherSearch().trim().toLowerCase();
-    return this.definitions().filter((studio) => studio.name.toLowerCase().includes(term));
+    const terms = this.launcherSearch().toLowerCase().trim().split(/\s+/);
+    return this.definitions().filter((studio) => {
+      const label = `${studio.name} ${studio.description}`.toLowerCase();
+      return terms.every((term) => label.includes(term));
+    });
   });
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -101,12 +104,23 @@ export class NativeWorkspace implements OnDestroy {
       ['boards', 'wiring', 'scenario', 'display', 'gps', 'modules', 'breadboard', 'circuit', 'pcb', 'project'].includes(studio.id),
     ),
   );
+  private readonly compactViewport = matchMedia('(max-width: 650px)');
+  readonly compact = signal(this.compactViewport.matches);
+  private readonly syncCompact = (event: MediaQueryListEvent) => this.compact.set(event.matches);
   readonly activeStudio = input('workspace');
   readonly localEdits = input(false);
   readonly snapshot = signal<Snapshot | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
   readonly windows = signal<Record<string, WindowState>>({});
+  readonly foreground = computed(() => {
+    let top: [string, WindowState] | undefined;
+    for (const entry of Object.entries(this.windows())) {
+      const [, state] = entry;
+      if (!state.closed && !state.minimized && (!top || state.z > top[1].z)) top = entry;
+    }
+    return top?.[0];
+  });
   readonly pcb = viewChild(PcbStudio);
   readonly circuit = viewChild(CircuitStudio);
 
@@ -134,6 +148,7 @@ export class NativeWorkspace implements OnDestroy {
   private generation = 0;
   private stop?: () => void;
   constructor() {
+    this.compactViewport.addEventListener('change', this.syncCompact);
     effect(() => {
       const id = this.projectId();
       untracked(() => void this.load(id));
@@ -159,6 +174,7 @@ export class NativeWorkspace implements OnDestroy {
     );
   }
   ngOnDestroy() {
+    this.compactViewport.removeEventListener('change', this.syncCompact);
     this.generation++;
     this.stop?.();
   }
@@ -360,7 +376,7 @@ export class NativeWorkspace implements OnDestroy {
   launchFirst(event: Event) {
     event.preventDefault();
     const [studio] = this.matchingStudios();
-    if (studio && this.snapshot() && !this.busy()) void this.open(studio.id, true);
+    if (studio && this.snapshot() && !this.busy()) void this.open(studio.id);
   }
 
   keyboard(event: KeyboardEvent) {
@@ -371,14 +387,28 @@ export class NativeWorkspace implements OnDestroy {
       this.toggleLauncher(target ?? undefined);
       return;
     }
+    if (!this.compact() && (event.ctrlKey || event.metaKey) && event.key === '1' && target) {
+      const active = target.closest<HTMLElement>('.studio-window');
+      const id = active?.querySelector<HTMLElement>('[data-window-title]')?.dataset['windowTitle'];
+      if (id && this.windows()[id] && !this.windows()[id].closed && !this.windows()[id].minimized) {
+        event.preventDefault();
+        void this.update(id, { maximized: !this.windows()[id].maximized, tile: undefined });
+      }
+      return;
+    }
+    if (event.key === 'Escape' && this.launcherOpen()) {
+      event.preventDefault();
+      this.closeLauncher();
+      return;
+    }
     if (!event.altKey || !event.shiftKey || this.launcherOpen() || this.busy()) return;
     if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
     const windows = this.windows();
     const visible = this.definitions().filter(({ id }) => windows[id] && !windows[id].closed && !windows[id].minimized);
     if (!visible.length) return;
-    const active = visible.reduce((top, studio) => windows[studio.id].z > windows[top.id].z ? studio : top);
+    const activeIndex = visible.findIndex(({ id }) => id === this.foreground());
     const step = event.key === 'PageDown' ? 1 : -1;
-    const next = visible[(visible.indexOf(active) + step + visible.length) % visible.length];
+    const next = visible[(activeIndex + step + visible.length) % visible.length];
     event.preventDefault();
     this.focus(next.id);
     this.focusTitle(next.id);
@@ -391,12 +421,15 @@ export class NativeWorkspace implements OnDestroy {
     }, { injector: this.injector });
   }
 
-  async open(id: string, focusTitle = false) {
+  async open(id: string) {
+    if (this.busy() || !this.snapshot()) return;
+    const trigger = this.launcherTrigger;
     this.launcherOpen.set(false);
     this.launcherTrigger = undefined;
     this.studioOpened.emit(id);
     await this.update(id, { closed: false, minimized: false });
-    if (focusTitle) this.focusTitle(id);
+    if (this.foreground() === id) this.focusTitle(id);
+    else trigger?.focus();
     if (this.activeStudio() === id) this.lastStudio = id;
   }
 
@@ -406,8 +439,8 @@ export class NativeWorkspace implements OnDestroy {
 
   focus(id: string) {
     const windows = this.windows();
+    if (!windows[id] || this.foreground() === id) return;
     const z = this.nextZ(windows);
-    if (windows[id].z === z - 1) return;
     this.windows.set({ ...windows, [id]: { ...windows[id], z } });
   }
 
@@ -433,6 +466,12 @@ export class NativeWorkspace implements OnDestroy {
       [id]: { ...(previous[id] ?? this.defaultWindow(id)), ...patch, z: this.nextZ(previous) },
     };
     await this.persistWindows(previous, next);
+    const current = this.windows()[id];
+    if ((patch.closed && current?.closed) || (patch.minimized && current?.minimized)) {
+      const foreground = this.foreground();
+      if (foreground) this.focusTitle(foreground);
+      else this.launcherButton()?.nativeElement.focus();
+    }
   }
 
   async arrange(mode: WindowMode) {
@@ -502,6 +541,8 @@ export class NativeWorkspace implements OnDestroy {
     const { id, start, bounds } = operation;
     const width = Math.round(Math.min(bounds.width, Math.max(320, start.width + event.clientX - start.x)));
     const height = Math.round(Math.min(bounds.height, Math.max(190, start.height + event.clientY - start.y)));
+    const state = this.windows()[id];
+    if ((state.width ?? start.width) === width && (state.height ?? start.height) === height) return;
     this.windows.update((current) => ({ ...current, [id]: { ...current[id], width, height } }));
   }
 

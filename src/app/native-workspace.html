@@ -1,10 +1,10 @@
-<section class="native-shell" aria-label="ParanodE native Workspace" (keydown)="keyboard($event)">
+<section class="native-shell" aria-label="ParanodE workspace" (keydown)="keyboard($event)">
   <header class="system-header">
     <strong class="desktop-brand">
       <img src="assets/paranode-master.png" alt="" />
-      ParanodE OS
+      ParanodE
     </strong>
-    <div class="project-context">WORKSPACE / <b>{{ snapshot()?.model?.metadata?.name || projectName() }}</b></div>
+    <div class="project-context"><b>{{ snapshot()?.model?.metadata?.name || projectName() }}</b></div>
     <button type="button" (click)="open('project')" [disabled]="!snapshot() || busy()">Rename project</button>
     <span class="system-status" [class.online]="!!snapshot()">
       {{ snapshot() ? '● PEE ONLINE' : '○ PEE OFFLINE' }}
@@ -20,14 +20,15 @@
         type="button"
         [attr.aria-label]="studio.name"
         [title]="studio.name"
-        [class.active]="windows()[studio.id]?.closed === false && !windows()[studio.id]?.minimized"
+        [class.active]="foreground() === studio.id"
+        [attr.aria-current]="foreground() === studio.id ? 'true' : null"
         [disabled]="!snapshot() || busy()"
         (click)="open(studio.id)"
       ><lucide-icon [img]="studio.icon" [size]="21" /></button>
     }
   </nav>
 
-  <div class="workspace-toolbar" role="toolbar" aria-label="Workspace controls">
+  <div class="workspace-toolbar" role="group" aria-label="Workspace controls">
     <div class="workspace-controls">
       <ng-container [ngTemplateOutlet]="actionsTemplate() || null" />
       <select aria-label="Window management" #arrangement
@@ -35,14 +36,21 @@
         <option value="">Windows…</option>
         <option value="minimize">Show desktop</option>
         <option value="restore">Restore windows</option>
-        <option value="tile">Tile</option>
-        <option value="cascade">Cascade</option>
+        @if (!compact()) {
+          <option value="tile">Tile</option>
+          <option value="cascade">Cascade</option>
+        }
         <option value="close">Close all</option>
       </select>
-      <span class="save-status">{{ localEdits() ? 'Unsaved changes' : snapshot() ? 'Saved' : '' }}</span>
+      <span class="save-status" role="status">
+        @if (localEdits() || circuit()?.pendingParameters || pcb()?.pending) {
+          <strong>Unsaved changes</strong>
+        } @else if (snapshot()) {
+          Saved
+        }
+      </span>
     </div>
     <div class="workspace-controls">
-      <button type="button" (click)="toggleLauncher($any($event.currentTarget))" [attr.aria-expanded]="launcherOpen()">Applications</button>
       <button #noticeButton type="button" (click)="toggleNotices()" [attr.aria-expanded]="noticesOpen()">
         Notifications <span>{{ visibleNotices().length }}</span>
       </button>
@@ -54,11 +62,17 @@
   </div>
 
   <main class="desktop" aria-label="Desktop">
-    <div class="wallpaper">
-      <small class="eyebrow">ENGINEER YOUR ENVIRONMENT</small>
-      <h1>Everything connected.<br /><em>One workspace.</em></h1>
-      <p>Design interfaces. Connect hardware. Build behavior.</p>
-    </div>
+    @if (!foreground()) {
+      <div class="wallpaper">
+        <h1>{{ projectName() || 'ParanodE workspace' }}</h1>
+        @if (snapshot()) {
+          <button type="button" (click)="toggleLauncher($any($event.currentTarget))"
+            [attr.aria-expanded]="launcherOpen()">Open a Studio</button>
+        } @else {
+          <p role="status">{{ connectionError() || error() ? 'Workspace disconnected' : 'Connecting to the engineering engine…' }}</p>
+        }
+      </div>
+    }
     @for (studio of definitions(); track studio.id) {
       @if (windows()[studio.id]; as state) {
         @if (!state.closed) {
@@ -67,6 +81,7 @@
             [class.project-window]="studio.id === 'project'"
             [class.max]="state.maximized"
             [class.tiled]="!!state.tile"
+            [class.foreground]="foreground() === studio.id"
             [hidden]="state.minimized"
             [style.--window-x]="state.x + 'px'"
             [style.left]="state.maximized ? '0' : state.tile ? 100 * state.tile.column / state.tile.columns + '%' : null"
@@ -77,17 +92,19 @@
             [style.z-index]="state.z"
             cdkDrag
             cdkDragBoundary=".desktop"
-            [cdkDragDisabled]="state.maximized || !!state.tile || busy()"
+            [cdkDragDisabled]="compact() || state.maximized || !!state.tile || busy()"
             (cdkDragEnded)="move($event, studio.id)"
             (pointerdown)="focus(studio.id)"
             (focusin)="focus(studio.id)"
-            [attr.aria-label]="studio.name + ' window'"
+            [attr.aria-labelledby]="'studio-title-' + studio.id"
           >
-            <div class="titlebar" cdkDragHandle (dblclick)="update(studio.id, { maximized: !state.maximized })">
-              <lucide-icon [img]="studio.icon" [size]="15" />
-              <strong tabindex="-1" [attr.data-window-title]="studio.id">{{ studio.name }}</strong>
-              <small>Shared project</small>
-              <span class="title-spacer"></span>
+            <div class="titlebar">
+              <div class="title-grip" cdkDragHandle
+                (dblclick)="!compact() && update(studio.id, { maximized: !state.maximized })">
+                <lucide-icon [img]="studio.icon" [size]="15" />
+                <strong tabindex="-1" [id]="'studio-title-' + studio.id"
+                  [attr.data-window-title]="studio.id">{{ studio.name }}</strong>
+              </div>
               <button type="button" [disabled]="busy()" (click)="update(studio.id, { minimized: true })"
                 aria-label="Minimize window">−</button>
               <button type="button" [disabled]="busy()" (click)="update(studio.id, { maximized: !state.maximized })"
@@ -145,7 +162,7 @@
       }
     }
     @if (launcherOpen()) {
-      <section class="launch-menu" aria-label="Applications" (keydown.escape)="closeLauncher()">
+      <section class="launch-menu" aria-label="Applications">
         <div class="titlebar">
           <h2>Applications</h2>
           <span class="title-spacer"></span>
@@ -157,7 +174,7 @@
         </form>
         <div class="launch-list">
           @for (studio of matchingStudios(); track studio.id) {
-            <button type="button" [disabled]="!snapshot() || busy()" (click)="open(studio.id, true)">
+            <button type="button" [disabled]="!snapshot() || busy()" (click)="open(studio.id)">
               <lucide-icon [img]="studio.icon" [size]="21" />
               <span><strong>{{ studio.name }}</strong><small>{{ studio.description }}</small></span>
             </button>
@@ -203,13 +220,17 @@
 
   <footer class="taskbar">
     <button #launcherButton type="button" (click)="toggleLauncher($any($event.currentTarget))"
-      [attr.aria-expanded]="launcherOpen()">◩ &nbsp; Launcher</button>
+      title="Open applications (Ctrl or Command + K)"
+      aria-keyshortcuts="Control+k Meta+k"
+      [attr.aria-expanded]="launcherOpen()">Applications</button>
     <div class="workspace-tasks" aria-label="Open windows">
       @for (studio of definitions(); track studio.id) {
         @if (windows()[studio.id]; as state) {
           @if (!state.closed) {
             <button type="button" [disabled]="busy()" [class.inactive]="state.minimized"
-              (click)="update(studio.id, { minimized: false })">{{ studio.name }}</button>
+              [class.active]="foreground() === studio.id"
+              [attr.aria-current]="foreground() === studio.id ? 'true' : null"
+              (click)="open(studio.id)">{{ studio.name }}</button>
           }
         }
       }

@@ -159,17 +159,34 @@ export class DisplayDesigner {
     const matrix = this.canvas()?.nativeElement.getScreenCTM();
     if (!matrix) return;
     const scale = Math.hypot(matrix.a, matrix.b);
+    if (!scale) return;
+    this.moveWidget(widget, event.distance.x / scale, event.distance.y / scale);
+  }
+
+  widgetKey(event: KeyboardEvent, widget: DisplayWidget) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.selected.set(widget.id);
+      return;
+    }
+    const step = event.shiftKey ? 8 : 1;
+    switch (event.key) {
+      case 'ArrowLeft': this.moveWidget(widget, -step, 0); break;
+      case 'ArrowRight': this.moveWidget(widget, step, 0); break;
+      case 'ArrowUp': this.moveWidget(widget, 0, -step); break;
+      case 'ArrowDown': this.moveWidget(widget, 0, step); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+
+  private moveWidget(widget: DisplayWidget, dx: number, dy: number) {
+    const height = widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 7));
     this.selected.set(widget.id);
-    this.changeWidget({
-      x: Math.max(0, Math.min(127, Math.round(widget.x + event.distance.x / scale))),
-      y: Math.max(
-        0,
-        Math.min(
-          this.panelHeight - widget.scale * (widget.height ?? (widget.font === 'compact' ? 5 : 7)),
-          Math.round(widget.y + event.distance.y / scale),
-        ),
-      ),
-    });
+    const x = Math.max(0, Math.min(127, Math.round(widget.x + dx)));
+    const y = Math.max(0, Math.min(this.panelHeight - height, Math.round(widget.y + dy)));
+    if (x !== widget.x || y !== widget.y) this.changeWidget({ x, y });
   }
 
   addBitmap(
@@ -200,35 +217,45 @@ export class DisplayDesigner {
   addIcon(icon: 'battery' | 'location', x = 4, y = 4) {
     this.addBitmap(8, 8, icon === 'battery' ? '187e424242427e00' : '3c428181423c1818', x, y);
   }
-  pixels(widget: DisplayWidget): { x: number; y: number; color: string }[] {
-    if (!widget.data || !widget.width || !widget.height) return [];
-    const result = [];
-    for (let index = 0; index < widget.width * widget.height; index++) {
-      if (widget.format === 'rgb565') {
-        const pixel = parseInt(widget.data.slice(index * 4, index * 4 + 4), 16);
-        const color =
-          'rgb(' +
-          Math.round(((pixel >> 11) * 255) / 31) +
-          ',' +
-          Math.round((((pixel >> 5) & 63) * 255) / 63) +
-          ',' +
-          Math.round(((pixel & 31) * 255) / 31) +
-          ')';
-        result.push({ x: index % widget.width, y: Math.floor(index / widget.width), color });
-        continue;
+  private readonly bitmapCache = new WeakMap<DisplayWidget, string>();
+
+  bitmapPreview(widget: DisplayWidget): string {
+    const cached = this.bitmapCache.get(widget);
+    if (cached !== undefined) return cached;
+    const { data, width, height, format, color } = widget;
+    if (!data || !width || !height) return '';
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return '';
+
+    if (format === 'rgb565') {
+      const image = context.createImageData(width, height);
+      for (let index = 0; index < width * height; index++) {
+        const word = parseInt(data.slice(index * 4, index * 4 + 4), 16);
+        const offset = index * 4;
+        image.data[offset] = Math.round(((word >> 11) * 255) / 31);
+        image.data[offset + 1] = Math.round((((word >> 5) & 63) * 255) / 63);
+        image.data[offset + 2] = Math.round(((word & 31) * 255) / 31);
+        image.data[offset + 3] = 255;
       }
-      const byte = parseInt(
-        widget.data.slice(Math.floor(index / 8) * 2, Math.floor(index / 8) * 2 + 2),
-        16,
-      );
-      if (byte & (0x80 >> (index % 8)))
-        result.push({
-          x: index % widget.width,
-          y: Math.floor(index / widget.width),
-          color: widget.color,
-        });
+      context.putImageData(image, 0, 0);
+    } else {
+      context.fillStyle = color;
+      for (let index = 0; index < width * height; index++) {
+        const offset = Math.floor(index / 8) * 2;
+        const byte = parseInt(data.slice(offset, offset + 2), 16);
+        if (byte & (0x80 >> (index % 8))) {
+          context.fillRect(index % width, Math.floor(index / width), 1, 1);
+        }
+      }
     }
-    return result;
+
+    const preview = canvas.toDataURL();
+    this.bitmapCache.set(widget, preview);
+    return preview;
   }
   isDrawing(widget: DisplayWidget) {
     return ['rect', 'line', 'ellipse', 'bar'].includes(widget.type);
