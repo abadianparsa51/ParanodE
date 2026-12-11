@@ -7,8 +7,10 @@ import {
   Component,
   ElementRef,
   HostListener,
+  Injector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -31,6 +33,7 @@ import {
   Composer,
   RuleComposer,
   Sensor,
+  acceptsStageBlock,
   blockType,
   comparison,
   dragBlock,
@@ -38,6 +41,7 @@ import {
   readBlock,
   releaseOptions,
 } from './rule-composer';
+import type { RuleStage, ScenarioStage } from './rule-composer';
 import { SystemManager } from './system-manager';
 import { CodeWorkbench } from './code-workbench';
 import type { SourceJob } from './code-workbench';
@@ -338,6 +342,7 @@ const emptyProject: Project = {
 export class App implements OnInit, OnDestroy {
   readonly Math = Math;
   private readonly title = inject(Title);
+  private readonly injector = inject(Injector);
   readonly icons = {
     Activity,
     ArrowDownToLine,
@@ -503,6 +508,12 @@ export class App implements OnInit, OnDestroy {
   readonly simulation = signal<Simulation | null>(null);
   readonly stimuli = signal<Stimulus[]>([]);
   readonly simulationBusy = signal(false);
+  readonly traceCursor = signal<number | null>(null);
+  readonly traceTableOpen = signal(false);
+  readonly traceSample = computed(() => {
+    const trace = this.simulation()?.trace;
+    return trace ? trace[this.traceCursor() ?? trace.length - 1] : undefined;
+  });
   readonly history = signal<ProjectRevision[] | null>(null);
   duration = 3600;
   readonly gps = signal<Record<string, any>>({ state: 'Module Missing' });
@@ -564,6 +575,7 @@ export class App implements OnInit, OnDestroy {
   readonly monitor = signal<Monitor | null>(null);
   readonly deviceInventory = signal<DeviceInventory | null>(null);
   private readonly workspaceDesk = viewChild(NativeWorkspace);
+  private readonly graphComposer = viewChild<RuleComposer>('graphComposer');
   readonly wiringSvg = viewChild<ElementRef<SVGSVGElement>>('wiringSvg');
   readonly ready = signal(false);
   readonly saving = signal(false);
@@ -576,8 +588,24 @@ export class App implements OnInit, OnDestroy {
   readonly pickedTemplate = signal<Template | null>(null);
   readonly dark = signal(localStorage.getItem('paos-theme') !== 'light');
   readonly graphView = signal(false);
+  readonly graphZoom = signal(100);
+  readonly scenarioSelection = signal<{ ruleId: string; stage: ScenarioStage } | null>(null);
+  readonly selectedScenarioRule = computed(() => {
+    const selection = this.scenarioSelection();
+    if (!selection) return null;
+    const rules = this.project().rules;
+    const index = rules.findIndex((rule) => rule.uid === selection.ruleId);
+    return index < 0 ? null : { rule: rules[index], index, stage: selection.stage };
+  });
   readonly boardSearch = signal('');
   readonly boardBack = signal(false);
+  readonly comparisonBoardId = signal('');
+  readonly comparisonBoards = computed(() =>
+    this.catalog().boards.filter((board) => board.id !== this.project().board),
+  );
+  readonly comparisonBoard = computed(() =>
+    this.comparisonBoards().find((board) => board.id === this.comparisonBoardId()),
+  );
   readonly selectedBoardPin = signal<number | null>(null);
   readonly visibleBoards = computed(() => {
     const term = this.boardSearch().trim().toLowerCase();
@@ -613,6 +641,10 @@ export class App implements OnInit, OnDestroy {
   };
   readonly search = signal('');
   readonly category = signal('All modules');
+  readonly moduleInterface = signal('');
+  readonly moduleInterfaces = computed(() =>
+    [...new Set(this.catalog().modules.map((item) => item.interface).filter(Boolean))].sort(),
+  );
   readonly wiringSearch = signal('');
   readonly inspectedModule = signal<string | null>(null);
   newName = '';
@@ -822,8 +854,10 @@ export class App implements OnInit, OnDestroy {
   readonly filteredModules = computed(() => {
     const terms = this.search().toLowerCase().trim().split(/\s+/);
     const category = this.category();
-    return this.catalog().modules.filter((item) =>
-      (category === 'All modules' || item.category === category) && this.matchesModule(item, terms),
+    const hardwareInterface = this.moduleInterface();
+    return this.catalog().modules.filter(
+      (item) => (category === 'All modules' || item.category === category) &&
+        (!hardwareInterface || item.interface === hardwareInterface) && this.matchesModule(item, terms),
     );
   });
 
@@ -1067,7 +1101,8 @@ export class App implements OnInit, OnDestroy {
             : point.gpio === wire.gpio && point.gpio !== undefined,
         )
         .sort((first, second) => Number(second.left === left) - Number(first.left === left))[0];
-      const source = pin ?? { x: 551, y: 515, left };
+      const source = wire.rail === 'External 5V' ? { x: 551, y: 515, left } : pin;
+      if (!source) return null;
       const start = source.x + (source.left ? -1 : 1) * (36 + column * 8);
       const end = terminalX + (left ? 23 : -23);
       if (source.left === left)
@@ -1107,6 +1142,7 @@ export class App implements OnInit, OnDestroy {
       return { ...rule, uid };
     });
     this.project.set({ ...project, rules });
+    this.scenarioSelection.set(null);
     this.selectedBoardPin.set(null);
     this.undoStack.set([]);
     this.redoStack.set([]);
@@ -1517,20 +1553,17 @@ export class App implements OnInit, OnDestroy {
     const sensor = this.sensors[0];
     const actuator = this.actuators[0];
     if (!sensor?.metric || !actuator?.action || this.project().rules.length >= 16) return;
-    this.edit({
-      rules: [
-        ...this.project().rules,
-        {
-          uid: crypto.randomUUID(),
-          source: sensor.id,
-          op: 'gte',
-          threshold: sensor.metric.range[1],
-          target: actuator.id,
-          value: actuator.action.initial ?? 1,
-          holdMs: 1000,
-        },
-      ],
-    });
+    const rule: Rule = {
+      uid: crypto.randomUUID(),
+      source: sensor.id,
+      op: 'gte',
+      threshold: sensor.metric.range[1],
+      target: actuator.id,
+      value: actuator.action.initial ?? 1,
+      holdMs: 1000,
+    };
+    this.edit({ rules: [...this.project().rules, rule] });
+    if (this.graphView()) this.selectScenarioStage(rule, 'where');
   }
 
   updateRule(index: number, patch: Partial<Rule>) {
@@ -1655,30 +1688,80 @@ export class App implements OnInit, OnDestroy {
       actionMode: 'parallel',
       release: { mode: 'inactivity', ms: 1000 },
     };
-    const index = this.project().rules.length;
-    this.edit(
-      {
-        rules: [
-          ...this.project().rules,
-          {
-            uid: crypto.randomUUID(),
-            source: sensor.id,
-            target: actuator.id,
-            op: where.op,
-            threshold: where.threshold,
-            value,
-            holdMs: 1000,
-            composer,
-          },
-        ],
-      },
-      true,
-    );
-    this.openRule(index);
+    const rules = this.project().rules;
+    const rule: Rule = {
+      uid: crypto.randomUUID(),
+      source: sensor.id,
+      target: actuator.id,
+      op: where.op,
+      threshold: where.threshold,
+      value,
+      holdMs: 1000,
+      composer,
+    };
+    this.edit({ rules: [...rules, rule] }, true);
+    if (this.graphView()) this.selectScenarioStage(rule, block.kind === 'actuator' ? 'then' : 'where');
+    else this.openRule(rules.length);
   }
 
   ruleComparison(rule: Rule) {
     return firstComparison(this.composerFor(rule).where);
+  }
+
+  releaseLabel(mode: Composer['release']['mode']) {
+    return releaseOptions.find((option) => option.mode === mode)?.label ?? mode;
+  }
+
+  selectScenarioStage(rule: Rule, stage: ScenarioStage) {
+    if (rule.uid) this.scenarioSelection.set({ ruleId: rule.uid, stage });
+  }
+
+  canDropOnStage(stage: RuleStage, composer: Composer) {
+    const block = this.draggingBlock();
+    return !!block && acceptsStageBlock(stage, composer, block);
+  }
+
+  overScenarioStage(event: DragEvent, stage: RuleStage, composer: Composer) {
+    if (this.canDropOnStage(stage, composer)) this.overBlock(event);
+  }
+
+  dropOnScenarioStage(event: DragEvent, stage: RuleStage, rule: Rule) {
+    const block = this.draggingBlock();
+    if (
+      !rule.uid || !block || !event.dataTransfer?.types.includes(blockType) ||
+      !acceptsStageBlock(stage, this.composerFor(rule), block)
+    ) return;
+    event.preventDefault();
+    this.draggingBlock.set(null);
+    this.selectScenarioStage(rule, stage);
+
+    const projectId = this.project().id;
+    afterNextRender(() => {
+      const inspector = this.graphComposer();
+      const selection = this.scenarioSelection();
+      if (
+        inspector && this.project().id === projectId && inspector.ruleId() === rule.uid &&
+        selection?.ruleId === rule.uid && selection?.stage === stage
+      ) {
+        inspector.applyStageBlock(stage, block);
+      }
+    }, { injector: this.injector });
+  }
+
+  startScenarioPan(event: PointerEvent, viewport: HTMLElement) {
+    if (
+      event.pointerType === 'touch' || event.button > 1 ||
+      (event.target instanceof Element && event.target.closest('button'))
+    ) return;
+    if (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight)
+      return;
+    event.preventDefault();
+    viewport.setPointerCapture(event.pointerId);
+  }
+
+  panScenario(event: PointerEvent, viewport: HTMLElement) {
+    if (!viewport.hasPointerCapture(event.pointerId)) return;
+    viewport.scrollBy(-event.movementX, -event.movementY);
   }
 
   openRule(index: number) {
@@ -1969,8 +2052,10 @@ export class App implements OnInit, OnDestroy {
   }
 
   async runSimulation() {
+    if (this.simulationBusy()) return;
     this.simulationBusy.set(true);
     this.simulation.set(null);
+    this.traceCursor.set(null);
     this.banner.set('');
     const project = this.project();
     const inputs = this.stimuli();
@@ -1980,7 +2065,8 @@ export class App implements OnInit, OnDestroy {
       if (project === this.project() && inputs === this.stimuli() && duration === this.duration)
         this.simulation.set(result);
     } catch (error) {
-      this.error(error);
+      if (project === this.project() && inputs === this.stimuli() && duration === this.duration)
+        this.error(error);
     } finally {
       this.simulationBusy.set(false);
     }
@@ -1991,7 +2077,9 @@ export class App implements OnInit, OnDestroy {
       Object.entries(values)
         .map(([id, value]) => {
           const module = this.hardware(id);
-          return `${module?.name ?? id} · ${value === null ? inactive : value + (module?.metric?.unit ? ' ' + module.metric.unit : '')}`;
+          const unit = module?.metric?.unit || module?.action?.unit;
+          const reading = value === null ? inactive : `${value}${unit ? ' ' + unit : ''}`;
+          return `${module?.name ?? id} · ${reading}`;
         })
         .join(' / ') || '—'
     );

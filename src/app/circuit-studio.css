@@ -37,6 +37,20 @@
   flex-wrap: wrap;
   margin-block: 12px;
 }
+.net-inspector {
+  border-inline-start: 2px solid var(--focus);
+  padding-inline-start: 12px;
+}
+.net-inspector .net-row {
+  align-items: end;
+}
+.net-row label {
+  min-width: 0;
+}
+.net-row [aria-pressed='true'] {
+  border-color: var(--focus);
+  background: var(--pale);
+}
 .part-list {
   display: grid;
   gap: 8px;
@@ -90,11 +104,29 @@
 .circuit-viewport text {
   fill: var(--ink);
 }
+.circuit-wire {
+  stroke: var(--green);
+  stroke-width: 1.5;
+  opacity: 0.65;
+}
+.circuit-wire.selected-wire {
+  stroke-width: 3;
+  opacity: 1;
+}
 .electrical-evidence svg {
   width: 100%;
   max-height: 300px;
   background: var(--white);
   border: 1px solid var(--line);
+}
+.waveform-grid {
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+.waveform-line {
+  stroke: var(--green);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
 }
 .electrical-evidence pre {
   white-space: pre-wrap;

@@ -173,6 +173,31 @@
             </button>
           </div>
           @if (board(); as activeBoard) {
+            @if (comparisonBoards().length) {
+              <details class="board-comparison">
+                <summary>Compare boards</summary>
+                <label>Comparison board
+                  <select [ngModel]="comparisonBoard()?.id ?? ''"
+                    (ngModelChange)="comparisonBoardId.set($event)">
+                    <option value="">Select a board</option>
+                    @for (candidate of comparisonBoards(); track candidate.id) {
+                      <option [value]="candidate.id">{{ candidate.name }}</option>
+                    }
+                  </select>
+                </label>
+                @if (comparisonBoard(); as candidate) {
+                  <table class="studio-table">
+                    <thead><tr><th scope="col">Property</th><th scope="col">{{ activeBoard.name }}</th><th scope="col">{{ candidate.name }}</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">Chip</th><td>{{ activeBoard.chip }}</td><td>{{ candidate.chip }}</td></tr>
+                      <tr><th scope="row">Flash</th><td>{{ activeBoard.flash }}</td><td>{{ candidate.flash }}</td></tr>
+                      <tr><th scope="row">PSRAM</th><td>{{ activeBoard.psram || '—' }}</td><td>{{ candidate.psram || '—' }}</td></tr>
+                      <tr><th scope="row">USB</th><td>{{ activeBoard.usb }}</td><td>{{ candidate.usb }}</td></tr>
+                    </tbody>
+                  </table>
+                }
+              </details>
+            }
             <svg
               class="board-preview"
               viewBox="0 0 180 260"
@@ -415,6 +440,14 @@
             ><lucide-icon [img]="icons.Search" [size]="17"></lucide-icon
             ><input aria-label="Search modules" placeholder="Search modules" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)"
           /></label>
+          <label>Interface
+            <select [ngModel]="moduleInterface()" (ngModelChange)="moduleInterface.set($event)">
+              <option value="">All interfaces</option>
+              @for (item of moduleInterfaces(); track item) {
+                <option [value]="item">{{ item }}</option>
+              }
+            </select>
+          </label>
         </aside>
         <section class="module-stage" aria-label="Hardware catalog">
           <p class="catalog-results" role="status">{{ filteredModules().length }} modules</p>
@@ -466,7 +499,7 @@
               <div class="panel empty">
                 No modules match the current filters.
                 <button type="button" class="button neutral"
-                  (click)="search.set(''); category.set('All modules')">Clear filters</button>
+                  (click)="search.set(''); category.set('All modules'); moduleInterface.set('')">Clear filters</button>
               </div>
             }
           </div>
@@ -648,7 +681,8 @@
                           [attr.d]="
                             wirePath(wire, node.y + 44 + k * 24, k, node.terminalX, node.left)
                           "
-                          [attr.class]="'diagram-wire ' + wire.mode"
+                          [class]="'diagram-wire ' + wire.mode"
+                          [class.is-selected]="!!wire.key && wireSelection() === wire.key"
                         >
                           <title>{{ node.item.name }} · {{ wire.name }} → {{ net(wire) }}</title>
                         </path>
@@ -1169,70 +1203,110 @@
         </aside>
         <div class="scenario-stage" aria-label="Scenario canvas">
           @if (graphView() && project().rules.length) {
-            <section
-              class="scenario-graph"
-              cdkDropList
-              [cdkDropListData]="project().rules"
-              (cdkDropListDropped)="dropRule($event)"
-            >
-              @for (rule of project().rules; track rule.uid; let index = $index) {
-                <div class="graph-rule" [class.rule-disabled]="rule.enabled === false" cdkDrag>
-                  @let composer = composerFor(rule);
-                  <button class="graph-node" (click)="openRule(index)">
-                    <small>RULE {{ index + 1 }} · WHERE</small
-                    ><strong>{{
-                      hardware(ruleComparison(rule)?.source ?? '')?.name || 'Condition group'
-                    }}</strong>
-                    <span>{{
-                      rule.enabled === false ? 'Disabled' : composer.where.kind
-                    }}</span>
-                  </button>
-                  <lucide-icon
-                    class="graph-edge"
-                    [img]="icons.ArrowRight"
-                    [size]="19"
-                  ></lucide-icon>
-                  <button class="graph-node" (click)="openRule(index)">
-                    <small>THEN</small
-                    ><strong
-                      >{{ composer.actions.length }} actions ·
-                      {{ composer.actionMode }}</strong
-                    >
-                    <span>{{ rule.enabled === false ? 'Disabled' : 'On condition match' }}</span>
-                  </button>
-                  <lucide-icon class="graph-edge" [img]="icons.ArrowRight" [size]="19" />
-                  <button class="graph-node" (click)="openRule(index)">
-                    <small>RELEASE</small>
-                    <strong>{{ composer.release.mode }}</strong>
-                  </button>
-                  <div class="graph-order">
-                    <button
-                      class="button neutral drag-handle"
-                      cdkDragHandle
-                      [attr.aria-label]="'Drag rule ' + (index + 1)"
-                    >
-                      ⋮⋮
+            @let selected = selectedScenarioRule();
+            <div class="scenario-canvas-tools">
+              <label class="scenario-zoom">
+                Zoom
+                <input type="range" min="75" max="150" step="25"
+                  [ngModel]="graphZoom()" (ngModelChange)="graphZoom.set(+$event)" />
+              </label>
+              <button type="button" class="button neutral" (click)="graphZoom.set(100)"
+                aria-label="Reset zoom to 100 percent">{{ graphZoom() }}%</button>
+            </div>
+            <div class="scenario-viewport" #scenarioViewport role="region" tabindex="0"
+              aria-label="Scrollable rule graph"
+              (pointerdown)="startScenarioPan($event, scenarioViewport)"
+              (pointermove)="panScenario($event, scenarioViewport)">
+              <section
+                class="scenario-graph"
+                [style.font-size.px]="13 * graphZoom() / 100"
+                [style.--scenario-zoom]="graphZoom() / 100"
+                cdkDropList
+                [cdkDropListData]="project().rules"
+                (cdkDropListDropped)="dropRule($event)"
+              >
+                @for (rule of project().rules; track rule.uid; let index = $index) {
+                  <div class="graph-rule" [class.rule-disabled]="rule.enabled === false" cdkDrag>
+                    @let composer = composerFor(rule);
+                    @let isSelected = selected !== null && selected.rule.uid === rule.uid;
+                    <div class="graph-rule-heading">
+                      <strong>Rule {{ index + 1 }}</strong>
+                      @if (rule.enabled === false) { <span>Disabled</span> }
+                    </div>
+                    <button type="button" class="graph-node"
+                      [attr.aria-label]="'Rule ' + (index + 1) + ' WHERE conditions'"
+                      [attr.aria-pressed]="isSelected && selected?.stage === 'where'"
+                      [class.graph-drop-target]="canDropOnStage('where', composer)"
+                      (dragover)="overScenarioStage($event, 'where', composer)"
+                      (drop)="dropOnScenarioStage($event, 'where', rule)"
+                      (click)="selectScenarioStage(rule, 'where')">
+                      <small>WHERE</small>
+                      @if (composer.where.kind === 'comparison') {
+                        <strong>{{ hardware(composer.where.source)?.name ?? composer.where.source }}</strong>
+                        <span>{{ composer.where.op === 'lt' ? '&lt;' : '≥' }} {{ composer.where.threshold }}</span>
+                      } @else {
+                        <strong>{{ composer.where.kind === 'always' ? 'Always' : composer.where.kind.toUpperCase() }}</strong>
+                      }
                     </button>
-                    <button
-                      class="button neutral"
-                      [disabled]="index === 0"
-                      (click)="moveRule(index, -1)"
-                      [attr.aria-label]="'Raise priority of rule ' + (index + 1)"
-                    >
-                      ↑
+                    <span class="graph-edge" aria-hidden="true"></span>
+                    <button type="button" class="graph-node"
+                      [attr.aria-label]="'Rule ' + (index + 1) + ' THEN actions'"
+                      [attr.aria-pressed]="isSelected && selected?.stage === 'then'"
+                      [class.graph-drop-target]="canDropOnStage('then', composer)"
+                      (dragover)="overScenarioStage($event, 'then', composer)"
+                      (drop)="dropOnScenarioStage($event, 'then', rule)"
+                      (click)="selectScenarioStage(rule, 'then')">
+                      <small>THEN</small>
+                      <strong>{{ composer.actions.length }} {{ composer.actions.length === 1 ? 'action' : 'actions' }}</strong>
+                      <span>{{ composer.actionMode === 'parallel' ? 'Parallel' : 'Sequence' }}</span>
                     </button>
-                    <button
-                      class="button neutral"
-                      [disabled]="index === project().rules.length - 1"
-                      (click)="moveRule(index, 1)"
-                      [attr.aria-label]="'Lower priority of rule ' + (index + 1)"
-                    >
-                      ↓
+                    <span class="graph-edge" aria-hidden="true"></span>
+                    <button type="button" class="graph-node"
+                      [attr.aria-label]="'Rule ' + (index + 1) + ' RELEASE behavior'"
+                      [attr.aria-pressed]="isSelected && selected?.stage === 'release'"
+                      [class.graph-drop-target]="canDropOnStage('release', composer)"
+                      (dragover)="overScenarioStage($event, 'release', composer)"
+                      (drop)="dropOnScenarioStage($event, 'release', rule)"
+                      (click)="selectScenarioStage(rule, 'release')">
+                      <small>RELEASE</small>
+                      <strong>{{ releaseLabel(composer.release.mode) }}</strong>
+                      @if (composer.release.mode === 'duration' || composer.release.mode === 'inactivity') {
+                        <span>{{ composer.release.ms }} ms</span>
+                      }
                     </button>
+                    <div class="graph-order">
+                      <button type="button" class="button neutral"
+                        [attr.aria-label]="'Runtime settings for rule ' + (index + 1)"
+                        [attr.aria-pressed]="isSelected && selected?.stage === 'runtime'"
+                        (click)="selectScenarioStage(rule, 'runtime')">Runtime</button>
+                      <button
+                        class="button neutral drag-handle"
+                        cdkDragHandle
+                        [attr.aria-label]="'Drag rule ' + (index + 1)"
+                      >
+                        ⋮⋮
+                      </button>
+                      <button
+                        class="button neutral"
+                        [disabled]="index === 0"
+                        (click)="moveRule(index, -1)"
+                        [attr.aria-label]="'Raise priority of rule ' + (index + 1)"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        class="button neutral"
+                        [disabled]="index === project().rules.length - 1"
+                        (click)="moveRule(index, 1)"
+                        [attr.aria-label]="'Lower priority of rule ' + (index + 1)"
+                      >
+                        ↓
+                      </button>
+                    </div>
                   </div>
-                </div>
-              }
-            </section>
+                }
+              </section>
+            </div>
           } @else {
             <div
               cdkDropList
@@ -1330,23 +1404,37 @@
                 </div>
               }
             </div>
-            @if (project().rules.length < 16) {
-              <div
-                class="rule-drop-zone"
-                [class.drop-allowed]="
-                  draggingBlock()?.kind === 'sensor' || draggingBlock()?.kind === 'actuator'
-                "
-                (dragover)="overBlock($event)"
-                (drop)="createRuleFromBlock($event)"
-              >
-                Drop a sensor or actuator to start a rule
-              </div>
-            }
+          }
+          @if (project().rules.length < 16) {
+            <div class="rule-drop-zone"
+              [class.drop-allowed]="draggingBlock()?.kind === 'sensor' || draggingBlock()?.kind === 'actuator'"
+              (dragover)="overBlock($event)" (drop)="createRuleFromBlock($event)">
+              Drop a sensor or actuator to start a rule
+            </div>
           }
         </div>
-        <aside class="studio-dock" aria-label="Scenario inspection">
+        <aside class="studio-dock scenario-inspector" aria-label="Scenario inspection">
           <h2>Scenario inspection</h2>
-          <button class="button neutral" (click)="check()">Validate graph</button>
+          @if (graphView()) {
+            @if (selectedScenarioRule(); as selection) {
+              <h3>Rule {{ selection.index + 1 }} · {{ selection.stage.toUpperCase() }}</h3>
+              <pa-rule-composer
+                #graphComposer
+                [ruleId]="selection.rule.uid!"
+                [composer]="composerFor(selection.rule)"
+                [sensors]="composerSensors"
+                [actuators]="composerActuators"
+                [stage]="selection.stage"
+                [dragging]="draggingBlock()"
+                (dragState)="draggingBlock.set($event)"
+                (composerChange)="updateComposer(selection.index, $event)"
+              />
+              <button type="button" class="button neutral" (click)="openRule(selection.index)">Open full rule</button>
+            } @else if (project().rules.length) {
+              <p class="inline-note">Select a node to edit its properties.</p>
+            }
+          }
+          <button class="button neutral" (click)="check()">Validate rules</button>
           @for (error of validation()?.errors ?? []; track $index) {
             <div class="message error">{{ error }}</div>
           }
@@ -1373,23 +1461,30 @@
             "
             (click)="runSimulation()"
           >
-            Run simulation
+            {{ simulationBusy() ? 'Running simulation…' : 'Run simulation' }}
           </button>
           @if (simulation()?.trace?.at(-1); as sample) {
             <h3>Simulated outputs · {{ sample.at }} ms</h3>
             <p>{{ showValues(sample.outputs, 'Off') }}</p>
+            <p class="inline-note">Active rules · {{ sample.active_rules.join(', ') || '—' }}</p>
           }
         </aside>
       </div>
     }
 
     @if (studio === 'simulation' && ready()) {
-      @if (project().id && !dirty()) {
-        <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
-      } @else {
-        <p class="inline-note">Save the project before running electrical analysis.</p>
-      }
-      <section class="panel settings-panel">
+      <div class="segmented view-switch" role="group" aria-label="Jump to a simulation workspace">
+        <button type="button" (click)="logicalLab.focus()">Scenario simulation</button>
+        <button type="button" (click)="electricalLab.focus()">Electrical analysis</button>
+      </div>
+      <section #electricalLab tabindex="-1" aria-label="Electrical analysis workspace">
+        @if (project().id && !dirty()) {
+          <pa-circuit-studio [projectId]="project().id!" [analysisOnly]="true" />
+        } @else {
+          <p class="inline-note">Save the project before running electrical analysis.</p>
+        }
+      </section>
+      <section #logicalLab tabindex="-1" class="panel settings-panel" aria-label="Scenario simulation workspace">
         <div class="panel-head">
           <div>
             <h2>Sensor inputs</h2>
@@ -1480,7 +1575,7 @@
             "
             (click)="runSimulation()"
           >
-            Run simulation
+            {{ simulationBusy() ? 'Running simulation…' : 'Run simulation' }}
           </button>
         </div>
       </section>
@@ -1495,28 +1590,53 @@
           </div>
         </div>
         @if (simulation(); as result) {
-          <div class="trace-wrap">
-            <table class="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Sampled inputs</th>
-                  <th scope="col">Expected actuator commands</th>
-                  <th scope="col">Active rules</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of result.trace; track row.at) {
+          @if (traceSample(); as sample) {
+            <label class="trace-scrubber">
+              <span>Timeline · <span class="trace-time">{{ sample.at }} ms</span></span>
+              <input type="range" min="0" [max]="result.trace.length - 1" step="1"
+                [disabled]="result.trace.length === 1"
+                [ngModel]="traceCursor() ?? result.trace.length - 1"
+                [attr.aria-valuetext]="sample.at + ' milliseconds'"
+                (ngModelChange)="traceCursor.set(+$event)" />
+            </label>
+            <dl class="studio-readouts">
+              <div><dt>Sampled inputs</dt><dd>{{ showValues(sample.inputs, 'Unavailable') }}</dd></div>
+              <div><dt>Actuator commands</dt><dd>{{ showValues(sample.outputs, 'Off') }}</dd></div>
+              <div><dt>Active rules</dt><dd>{{ sample.active_rules.join(', ') || '—' }}</dd></div>
+            </dl>
+          } @else {
+            <p class="inline-note">The engine returned no samples.</p>
+          }
+          @if (result.trace.length) {
+            <button type="button" class="button neutral" [attr.aria-expanded]="traceTableOpen()"
+              (click)="traceTableOpen.set(!traceTableOpen())">
+              {{ traceTableOpen() ? 'Hide trace table' : 'Show trace table' }}
+            </button>
+          }
+          @if (traceTableOpen() && result.trace.length) {
+            <div class="trace-wrap" role="region" tabindex="0" aria-label="Scrollable execution trace">
+              <table class="studio-table">
+                <thead>
                   <tr>
-                    <td>{{ row.at }} ms</td>
-                    <td>{{ showValues(row.inputs, 'Unavailable') }}</td>
-                    <td>{{ showValues(row.outputs, 'Off') }}</td>
-                    <td>{{ row.active_rules.join(', ') || '—' }}</td>
+                    <th scope="col">Time</th>
+                    <th scope="col">Sampled inputs</th>
+                    <th scope="col">Expected actuator commands</th>
+                    <th scope="col">Active rules</th>
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  @for (row of result.trace; track row.at) {
+                    <tr [attr.aria-current]="traceSample() === row ? 'true' : null">
+                      <td>{{ row.at }} ms</td>
+                      <td>{{ showValues(row.inputs, 'Unavailable') }}</td>
+                      <td>{{ showValues(row.outputs, 'Off') }}</td>
+                      <td>{{ row.active_rules.join(', ') || '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
           @if (result.unsampled_inputs) {
             <p class="inline-note">
               {{ result.unsampled_inputs }} input changes occurred after the last sample.

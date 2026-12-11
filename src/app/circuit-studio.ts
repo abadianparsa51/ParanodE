@@ -67,6 +67,7 @@ export class CircuitStudio implements OnDestroy {
   readonly error = signal('');
   readonly result = signal<Result | null>(null);
   readonly tool = signal<{ state: string; version?: string; reason?: string } | null>(null);
+  readonly selectedNet = signal<string | null>(null);
   private requestId = 0;
   private syncing = false;
   private stopEvents?: () => void;
@@ -90,7 +91,7 @@ export class CircuitStudio implements OnDestroy {
   timeStop = 0.005;
   initialTerminal = '';
   initialVoltage = 0;
-  selectedVector = '';
+  readonly selectedVector = signal('');
   newName = 'Electrical project';
   parameterDraft: Record<string, Record<string, number>> = {};
   constructor() {
@@ -187,7 +188,10 @@ export class CircuitStudio implements OnDestroy {
         ),
       ]);
       if (index !== this.requestId || id !== this.projectId()) return;
-      if (this.snapshot()?.id !== snapshot.id) this.result.set(null);
+      if (this.snapshot()?.id !== snapshot.id) {
+        this.result.set(null);
+        this.selectedNet.set(null);
+      }
       this.snapshot.set(snapshot);
       this.registry.set(registry.profiles);
       this.tool.set(tools.ngspice);
@@ -226,7 +230,7 @@ export class CircuitStudio implements OnDestroy {
 
   readonly circuitWidth = computed(() => Math.max(
     730,
-    ...this.circuitParts().map((part, index) => this.position(part, index).x + 210),
+    ...this.circuitParts().map((part, index) => this.position(part, index).x + 255),
   ));
 
   readonly circuitHeight = computed(() => Math.max(
@@ -247,9 +251,6 @@ export class CircuitStudio implements OnDestroy {
   get nodeMapping() {
     return JSON.stringify(this.result()?.evidence.nodes, null, 2);
   }
-  typeofValue(value: unknown) {
-    return value !== undefined && typeof value !== 'number';
-  }
   pins(part: Part) {
     return Object.keys(this.registry()[part.profile]?.pins ?? {});
   }
@@ -259,10 +260,7 @@ export class CircuitStudio implements OnDestroy {
   get terminals() {
     return this.circuitParts().flatMap((part) =>
       this.pins(part).map((pin) => ({
-        value: JSON.stringify({
-          component: part.id,
-          pin,
-        }),
+        value: this.terminalValue({ component: part.id, pin }),
 
         label:
           part.id === '$board'
@@ -272,6 +270,9 @@ export class CircuitStudio implements OnDestroy {
             : `${part.id} · ${pin}`,
       })),
     );
+  }
+  private terminalValue(terminal: Terminal) {
+    return JSON.stringify({ component: terminal.component, pin: terminal.pin });
   }
   private refreshFields() {
     this.parameterDraft = Object.fromEntries(this.parts.map((p) => [p.id, { ...p.parameters }]));
@@ -352,7 +353,7 @@ export class CircuitStudio implements OnDestroy {
     );
   }
   async addNet() {
-    if (!this.first || !this.second) return;
+    if (!this.first || !this.second || this.first === this.second) return;
     await this.command('ReplaceCircuit', {
       nets: [
         ...(this.snapshot()?.model.circuit.nets ?? []),
@@ -369,6 +370,30 @@ export class CircuitStudio implements OnDestroy {
     await this.command('ReplaceCircuit', {
       nets: this.snapshot()?.model.circuit.nets.filter((n) => n.id !== id),
       breadboards: this.snapshot()?.model.circuit.breadboards ?? [],
+    });
+  }
+  terminalInNet(net: Net, value: string) {
+    return net.terminals.some((terminal) => this.terminalValue(terminal) === value);
+  }
+
+  async reconnect(netId: string, previous: Terminal, value: string) {
+    const circuit = this.snapshot()?.model.circuit;
+    const net = circuit?.nets.find((item) => item.id === netId);
+    const before = this.terminalValue(previous);
+    if (
+      !circuit || !net || !this.terminalInNet(net, before) || this.terminalInNet(net, value) ||
+      !this.terminals.some((terminal) => terminal.value === value)
+    ) return;
+    const replacement: Terminal = JSON.parse(value);
+    const updated: Net = {
+      ...net,
+      terminals: net.terminals.map((terminal) =>
+        this.terminalValue(terminal) === before ? replacement : terminal,
+      ),
+    };
+    await this.command('ReplaceCircuit', {
+      nets: circuit.nets.map((item) => item.id === netId ? updated : item),
+      breadboards: circuit.breadboards,
     });
   }
   private configuration() {
@@ -421,8 +446,10 @@ export class CircuitStudio implements OnDestroy {
       );
       if (this.projectId() === current.id) {
         this.result.set(result);
-        this.selectedVector =
-          result.evidence.result?.vectors.find((v) => v.unit === 'voltage')?.name ?? '';
+        const vectors = result.evidence.result?.vectors ?? [];
+        this.selectedVector.set(
+          vectors.find((vector) => vector.unit === 'voltage')?.name ?? vectors[0]?.name ?? '',
+        );
       }
     } catch (error) {
       if (this.projectId() === current.id) this.error.set(this.message(error));
@@ -435,9 +462,9 @@ export class CircuitStudio implements OnDestroy {
       !!this.result() && !!this.snapshot() && this.client.stale(this.result()!, this.snapshot()!)
     );
   }
-  get vector() {
-    return this.result()?.evidence.result?.vectors.find((v) => v.name === this.selectedVector);
-  }
+  readonly vector = computed(() =>
+    this.result()?.evidence.result?.vectors.find((vector) => vector.name === this.selectedVector()),
+  );
   scalar(value: number | { real: number; imaginary: number }) {
     return typeof value === 'number' ? value : Math.hypot(value.real, value.imaginary);
   }
@@ -448,27 +475,48 @@ export class CircuitStudio implements OnDestroy {
         ? value.toPrecision(7)
         : value.real.toPrecision(7) + ' + j' + value.imaginary.toPrecision(7);
   }
-  get verticalRange() {
-    const values = this.vector?.values.map((v) => this.scalar(v)) ?? [];
-    return values.length
-      ? Math.min(...values).toPrecision(7) + ' … ' + Math.max(...values).toPrecision(7)
-      : '';
-  }
-  get trace() {
-    const values = this.vector?.values.map((v) => this.scalar(v)) ?? [];
-    if (!values.length) return '';
-    const low = Math.min(...values),
-      high = Math.max(...values),
-      span = high - low || 1;
-    const stride = Math.max(1, Math.ceil(values.length / 1500));
-    return values
-      .map((value, index) =>
-        index % stride === 0 || index === values.length - 1
-          ? `${20 + (560 * index) / Math.max(1, values.length - 1)},${280 - (250 * (value - low)) / span}`
-          : '',
-      )
-      .filter(Boolean)
-      .join(' ');
+  readonly waveform = computed(() => {
+    const samples = this.vector()?.values;
+    if (!samples?.length) return null;
+    const values = samples.map((value) => this.scalar(value));
+    let low = values[0];
+    let high = values[0];
+    for (const value of values) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+    const stride = values.length <= 1500 ? 1 : Math.ceil((values.length - 2) / 749);
+    const formatPoint = (index: number) => {
+      const ratio = high === low ? 0.5 : (values[index] - low) / (high - low);
+      return {
+        x: 20 + (560 * index) / Math.max(1, values.length - 1),
+        y: 280 - 250 * ratio,
+      };
+    };
+    const points: string[] = [];
+    const appendPoint = (index: number) => {
+      const { x, y } = formatPoint(index);
+      points.push(`${x},${y}`);
+    };
+    appendPoint(0);
+    for (let start = 1; start < values.length - 1; start += stride) {
+      let minimum = start;
+      let maximum = start;
+      const end = Math.min(start + stride, values.length - 1);
+      for (let index = start + 1; index < end; index++) {
+        if (values[index] < values[minimum]) minimum = index;
+        if (values[index] > values[maximum]) maximum = index;
+      }
+      // Retain peaks between plotted samples and keep them in their source order.
+      appendPoint(Math.min(minimum, maximum));
+      if (minimum !== maximum) appendPoint(Math.max(minimum, maximum));
+    }
+    const last = formatPoint(values.length - 1);
+    if (values.length > 1) points.push(`${last.x},${last.y}`);
+    return { points: points.join(' '), last, low, high, complex: typeof samples[0] !== 'number' };
+  });
+  terminalAnchor(position: { x: number; y: number }, pinIndex: number) {
+    return { x: position.x + 180, y: position.y + 32 + pinIndex * 16 };
   }
   get positions(): Record<string, { x: number; y: number }> {
     return (
@@ -499,14 +547,15 @@ export class CircuitStudio implements OnDestroy {
       return null;
     }
 
-    return {
-      x: position.x + 85,
-      y: position.y + 32 + pinIndex * 16,
-    };
+    return this.terminalAnchor(position, pinIndex);
   }
-  path(net: Net) {
+  path(net: Net, index: number) {
     const points = net.terminals.map((t) => this.endpoint(t)).filter((p) => p !== null);
-    return points.map((p) => p!.x + ',' + p!.y).join(' ');
+    if (points.length < 2) return '';
+    const trunk = Math.max(...points.map((point) => point.x)) + 12 + (index % 12) * 5;
+    const levels = points.map((point) => point.y);
+    const branches = points.map(({ x, y }) => `M${x},${y}H${trunk}`);
+    return `M${trunk},${Math.min(...levels)}V${Math.max(...levels)} ${branches.join(' ')}`;
   }
   move(event: CdkDragEnd, part: Part, index: number) {
     const svg = event.source.element.nativeElement.closest('svg') as SVGSVGElement | null;

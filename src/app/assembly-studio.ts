@@ -37,7 +37,8 @@ export class AssemblyStudio implements OnDestroy {
   readonly error = signal('');
   readonly result = signal<Result | null>(null);
   readonly selectedBoard = signal('');
-  readonly hole = signal('');
+  private readonly placementSelection = signal<{ boardId: string; hole: string } | null>(null);
+  readonly focusedHole = signal('');
   readonly step = signal(0);
   readonly boards = computed(() => this.snapshot().model.circuit.breadboards);
   readonly board = computed(
@@ -50,6 +51,24 @@ export class AssemblyStudio implements OnDestroy {
       const stripHoles = board.strips.map((strip) => strip.map((column) => column + (index + 1)));
       return [...stripHoles, ...board.rails.map((rail) => [rail.holes[index] ?? ''])];
     });
+  });
+  readonly holeRows = computed(() => this.rows().map((row) => row.flat()));
+  readonly hole = computed(() => {
+    const selected = this.placementSelection();
+    return selected && selected.boardId === this.board()?.id &&
+      this.holeRows().some((row) => row.includes(selected.hole)) ? selected.hole : '';
+  });
+  readonly tabHole = computed(() => {
+    const rows = this.holeRows();
+    const focused = this.focusedHole();
+    return (focused && rows.some((row) => row.includes(focused)) ? focused : this.hole()) ||
+      rows.flat().find(Boolean);
+  });
+  readonly holeGroup = computed(() => {
+    const hole = this.hole();
+    if (!hole) return [];
+    const rail = this.board()?.rails.find((item) => item.holes.includes(hole));
+    return rail?.holes ?? this.rows().flat().find((strip) => strip.includes(hole)) ?? [];
   });
   readonly occupied = computed(
     () =>
@@ -70,11 +89,42 @@ export class AssemblyStudio implements OnDestroy {
   }
 
   selectHole(hole: string) {
-    this.hole.set(hole);
+    const board = this.board();
+    if (!board || !hole) return;
+    this.placementSelection.set({ boardId: board.id, hole });
     const terminal = this.occupied().get(hole);
     if (terminal) {
       this.component = terminal.component;
       this.pin = terminal.pin;
+    }
+  }
+
+  selectBoard(id: string) {
+    this.selectedBoard.set(id);
+    this.placementSelection.set(null);
+    this.focusedHole.set('');
+  }
+
+  moveHoleFocus(event: KeyboardEvent, layout: HTMLElement) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const horizontal = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    const vertical = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    const hole = (event.target as HTMLElement).dataset['hole'];
+    if (!hole || (!horizontal && !vertical)) return;
+    event.preventDefault();
+
+    const rows = this.holeRows();
+    let row = rows.findIndex((holes) => holes.includes(hole));
+    let column = rows[row]?.indexOf(hole) ?? -1;
+    while (row >= 0 && column >= 0) {
+      row += vertical;
+      column += horizontal;
+      if (!rows[row] || column < 0 || column >= rows[row].length) return;
+      const next = rows[row][column];
+      if (next) {
+        layout.querySelector<HTMLButtonElement>(`[data-hole="${CSS.escape(next)}"]`)?.focus();
+        return;
+      }
     }
   }
 
@@ -100,8 +150,7 @@ export class AssemblyStudio implements OnDestroy {
       placements: [],
     };
     if (await this.save([...this.boards(), board])) {
-      this.selectedBoard.set(board.id);
-      this.hole.set('');
+      this.selectBoard(board.id);
     }
   }
 
@@ -161,6 +210,18 @@ export class AssemblyStudio implements OnDestroy {
 
   terminalText(terminal: Terminal | undefined) {
     return terminal ? terminal.component + ':' + terminal.pin : 'Empty';
+  }
+
+  placementText(terminal: Terminal | undefined) {
+    if (!terminal) return '';
+    return this.boards()
+      .flatMap((board) => board.placements
+        .filter(({ terminal: placed }) =>
+          placed.component === terminal.component && placed.pin === terminal.pin,
+        )
+        .map(({ hole }) => `${board.id} · ${hole}`),
+      )
+      .join(', ');
   }
 
   private showError(error: unknown) {

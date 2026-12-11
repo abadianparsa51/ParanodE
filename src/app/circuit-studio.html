@@ -127,15 +127,38 @@
         </button>
         @for (net of project.model.circuit.nets; track net.id) {
           <div class="net-row">
-            <strong>{{ net.name || 'Net' }}</strong
-            ><span>
-              @for (terminal of net.terminals; track $index) {
-                {{ terminal.component }}.{{ terminal.pin }}
-              }</span
-            ><button class="button neutral" (click)="removeNet(net.id)">
+            <button type="button" class="button neutral"
+              [attr.aria-pressed]="selectedNet() === net.id"
+              (click)="selectedNet.set(selectedNet() === net.id ? null : net.id)">
+              {{ net.name || net.id }}
+            </button>
+            <span>
+              @for (terminal of net.terminals; track terminal) {
+                {{ terminal.component }}.{{ terminal.pin }}{{ $last ? '' : ' · ' }}
+              }
+            </span>
+            <button type="button" class="button neutral" (click)="removeNet(net.id)">
               Remove net {{ net.name || net.id }}
             </button>
           </div>
+          @if (selectedNet() === net.id) {
+            <section class="net-inspector" [attr.aria-label]="'Reconnect terminals for ' + (net.name || net.id)">
+              @for (terminal of net.terminals; track terminal) {
+                <form class="net-row" ngNoForm
+                  (submit)="$event.preventDefault(); reconnect(net.id, terminal, replacement.value)">
+                  <label>Replace {{ terminal.component }}.{{ terminal.pin }}
+                    <select #replacement required>
+                      <option value="">Choose a terminal</option>
+                      @for (choice of terminals; track choice.value) {
+                        <option [value]="choice.value" [disabled]="terminalInNet(net, choice.value)">{{ choice.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <button type="submit" class="button neutral">Reconnect</button>
+                </form>
+              }
+            </section>
+          }
         }
         <p class="inline-note" id="circuit-canvas-keys">
           Drag components or use arrow keys to move the focused component. Hold Shift for larger steps.
@@ -148,8 +171,9 @@
             role="group"
             aria-label="Shared circuit connectivity"
           >
-            @for (net of project.model.circuit.nets; track net.id) {
-              <polyline [attr.points]="path(net)" fill="none" stroke="#6e9a43" stroke-width="2" />
+            @for (net of project.model.circuit.nets; track net.id; let netIndex = $index) {
+              <path class="circuit-wire" [class.selected-wire]="selectedNet() === net.id"
+                [attr.d]="path(net, netIndex)" fill="none" />
             }
             @for (part of circuitParts(); track part.id; let index = $index) {
               <g
@@ -177,6 +201,7 @@
                   {{ part.id }}
                 </text>
                 @for (pin of pins(part); track pin; let pinIndex = $index) {
+                  @let anchor = terminalAnchor(position(part, index), pinIndex);
                   <text
                     [attr.x]="position(part, index).x + 10"
                     [attr.y]="position(part, index).y + 36 + pinIndex * 16"
@@ -185,10 +210,10 @@
                     {{ pin }}
                   </text>
                   <circle
-                    [attr.cx]="position(part, index).x + 85"
-                    [attr.cy]="position(part, index).y + 32 + pinIndex * 16"
+                    [attr.cx]="anchor.x"
+                    [attr.cy]="anchor.y"
                     r="3"
-                    fill="#6e9a43"
+                    fill="var(--green)"
                   />
                 }
               </g>
@@ -291,25 +316,32 @@
           {{ observed.evidence.tool?.version }}
         </p>
         <label
-          >Result vector<select aria-label="Result vector" [(ngModel)]="selectedVector">
+          >Result vector<select aria-label="Result vector" [ngModel]="selectedVector()"
+            (ngModelChange)="selectedVector.set($event)">
             @for (vector of plot.vectors; track vector.name) {
               <option [value]="vector.name">{{ vector.name }} · {{ vector.unit }}</option>
             }
           </select></label
         >
-        @if (vector; as selected) {
-          <p>
-            First: {{ format(selected.values[0]) }} · Last: {{ format(selected.values.at(-1)) }}
-            {{ selected.unit }}
-          </p>
-          <svg viewBox="0 0 600 300" role="img" aria-label="Computed electrical waveform">
-            <polyline [attr.points]="trace" fill="none" stroke="#709d3b" stroke-width="2" />
-          </svg>
-          <p class="inline-note">
-            Horizontal: sample index. Vertical range: {{ verticalRange }} {{ selected.unit }}
-            {{ typeofValue(selected.values[0]) ? '(complex magnitude)' : '' }}. Values are computed,
-            not physically measured.
-          </p>
+        @if (vector(); as selected) {
+          @if (waveform(); as chart) {
+            <dl class="studio-readouts">
+              <div><dt>First sample</dt><dd>{{ format(selected.values[0]) }} {{ selected.unit }}</dd></div>
+              <div><dt>Last sample</dt><dd>{{ format(selected.values.at(-1)) }} {{ selected.unit }}</dd></div>
+              <div><dt>{{ chart.complex ? 'Magnitude range' : 'Value range' }}</dt>
+                <dd>{{ format(chart.low) }} to {{ format(chart.high) }} {{ selected.unit }}</dd>
+              </div>
+            </dl>
+            <svg viewBox="0 0 600 300" role="img" aria-label="Computed electrical waveform"
+              [attr.aria-description]="selected.name + ' by sample index'">
+              <path class="waveform-grid" d="M20 30H580M20 92.5H580M20 155H580M20 217.5H580M20 280H580" />
+              <polyline class="waveform-line" [attr.points]="chart.points" fill="none" />
+              <circle [attr.cx]="chart.last.x" [attr.cy]="chart.last.y" r="3" fill="var(--green)" />
+            </svg>
+            <p class="inline-note">Horizontal axis: sample index. Computed {{ chart.complex ? 'complex magnitudes' : 'values' }} in {{ selected.unit }}.</p>
+          } @else {
+            <p class="inline-note">The engine returned no samples for this vector.</p>
+          }
         }
       }
       @if (observed.evidence.nodes) {

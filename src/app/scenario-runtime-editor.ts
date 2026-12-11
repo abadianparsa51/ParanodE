@@ -14,7 +14,7 @@ import {
   selector: 'pa-scenario-runtime-editor',
   imports: [FormsModule, ScenarioExpression],
   template: `
-    <details class="runtime-editor">
+    <details class="runtime-editor" [open]="expanded()">
       <summary>Events, state and scheduling</summary>
       <p>
         Rule-local state. Higher priority wins; equal priorities use rule order. Values update once
@@ -373,6 +373,7 @@ import {
   ],
 })
 export class ScenarioRuntimeEditor {
+  readonly expanded = input(false);
   readonly runtime = input<RuntimeDraft>({});
   readonly signals = input<{ id: string; name: string }[]>([]);
   readonly runtimeChange = output<RuntimeDraft>();

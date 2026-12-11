@@ -21,7 +21,7 @@
               type="button"
               class="button neutral"
               [attr.aria-pressed]="item.id === active.id"
-              (click)="selectedBoard.set(item.id); hole.set('')"
+              (click)="selectBoard(item.id)"
             >
               {{ item.id }}
             </button>
@@ -31,7 +31,8 @@
           </button>
         </aside>
         <div class="board-stage breadboard-stage">
-          <div class="breadboard-layout" role="group" aria-label="Breadboard holes">
+          <div class="breadboard-layout" #layout role="group" aria-label="Breadboard holes"
+            aria-describedby="breadboard-keys" (keydown)="moveHoleFocus($event, layout)">
             @for (row of rows(); track $index) {
               <div class="breadboard-row">
                 <span>{{ $index + 1 }}</span>
@@ -41,11 +42,15 @@
                       <button
                         class="breadboard-hole"
                         type="button"
-                        [attr.aria-label]="'Hole ' + position"
+                        [attr.aria-label]="'Hole ' + position + ' · ' + terminalText(occupied().get(position))"
+                        [attr.data-hole]="position || null"
+                        [attr.tabindex]="tabHole() === position ? 0 : -1"
                         [disabled]="!position"
                         [title]="position + ' · ' + terminalText(occupied().get(position))"
                         [class.occupied]="occupied().has(position)"
+                        [class.same-group]="!!position && holeGroup().includes(position)"
                         [attr.aria-pressed]="hole() === position"
+                        (focus)="focusedHole.set(position)"
                         (click)="selectHole(position)"
                       ></button>
                     }
@@ -57,8 +62,10 @@
         </div>
         <aside class="studio-dock" aria-label="Placement inspector">
           <h3>Placement inspector</h3>
+          <p class="inline-note" id="breadboard-keys">Use arrow keys to navigate and Enter to select a hole.</p>
           @if (hole()) {
             <p>{{ hole() }} · {{ terminalText(occupied().get(hole())) }}</p>
+            <p class="inline-note">Highlighted holes share the selected strip or rail in the project.</p>
             <label
               >Component
               <select aria-label="Component" [(ngModel)]="component">
@@ -123,6 +130,18 @@
               {{ item.action === 'place' ? 'Place' : 'Connect' }} {{ terminalText(item.start) }} →
               {{ terminalText(item.end) }}
             </p>
+            @let startPlacement = placementText(item.start);
+            @let endPlacement = placementText(item.end);
+            @if (startPlacement || endPlacement) {
+              <dl class="studio-readouts">
+                @if (startPlacement) {
+                  <div><dt>{{ terminalText(item.start) }}</dt><dd>{{ startPlacement }}</dd></div>
+                }
+                @if (endPlacement) {
+                  <div><dt>{{ terminalText(item.end) }}</dt><dd>{{ endPlacement }}</dd></div>
+                }
+              </dl>
+            }
           } @else {
             <p>No placements or connections in this project.</p>
           }

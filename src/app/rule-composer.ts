@@ -25,6 +25,8 @@ export type ActionNode = {
   expression?: ValueExpression;
 };
 export type ReleaseMode = 'immediate' | 'inactivity' | 'duration' | 'condition';
+export type RuleStage = 'where' | 'then' | 'release';
+export type ScenarioStage = RuleStage | 'runtime';
 export type Composer = {
   where: ConditionNode;
   actions: ActionNode[];
@@ -110,6 +112,23 @@ export function firstComparison(node: ConditionNode): ComparisonNode | undefined
   return undefined;
 }
 
+export function acceptsStageBlock(stage: RuleStage, composer: Composer, block: Block): boolean {
+  const condition = stage === 'where' ? composer.where :
+    stage === 'release' && composer.release.mode === 'condition' ? composer.release.when : undefined;
+  switch (block.kind) {
+    case 'sensor':
+      return !!condition && (!('children' in condition) ||
+        (condition.kind !== 'not' && condition.children.length < 8));
+    case 'boolean': return !!condition;
+    case 'operator':
+    case 'threshold': return condition?.kind === 'comparison';
+    case 'actuator': return stage === 'then' && composer.actions.length < 6;
+    case 'delay': return stage === 'then' && composer.actions.length > 0;
+    case 'release': return stage === 'release';
+    default: return false;
+  }
+}
+
 function mapNode(
   node: ConditionNode,
   id: string,
@@ -137,6 +156,7 @@ export class RuleComposer {
   readonly composer = input.required<Composer>();
   readonly sensors = input.required<Sensor[]>();
   readonly actuators = input.required<Actuator[]>();
+  readonly stage = input<ScenarioStage | null>(null);
   readonly dragging = input<Block | null>(null);
   readonly composerChange = output<Composer>();
   readonly dragState = output<Block | null>();
@@ -254,10 +274,16 @@ export class RuleComposer {
     parent?: BooleanNode,
     index = -1,
   ) {
-    event.preventDefault();
-    event.stopPropagation();
-    const block = readBlock(event);
-    this.dragState.emit(null);
+    this.applyCondition(this.finishDrop(event), zone, target, parent, index);
+  }
+
+  private applyCondition(
+    block: Block | null,
+    zone: 'where' | 'stop',
+    target: ConditionNode,
+    parent?: BooleanNode,
+    index = -1,
+  ) {
     if (block?.kind === 'boolean') return this.wrap(zone, target, block.op);
     if (block?.kind === 'operator' && target.kind === 'comparison') {
       return this.editComparison(zone, target, { op: block.op });
@@ -334,10 +360,10 @@ export class RuleComposer {
   }
 
   dropAction(event: DragEvent, index?: number) {
-    event.preventDefault();
-    event.stopPropagation();
-    const block = readBlock(event);
-    this.dragState.emit(null);
+    this.applyAction(this.finishDrop(event), index);
+  }
+
+  private applyAction(block: Block | null, index?: number) {
     if (block?.kind === 'actuator' && this.actuator(block.id)) {
       if (index === undefined) return this.appendAction(block.id);
       return this.updateAction(index, {
@@ -381,10 +407,28 @@ export class RuleComposer {
   }
 
   dropRelease(event: DragEvent) {
+    this.applyRelease(this.finishDrop(event));
+  }
+
+  private finishDrop(event: DragEvent) {
     event.preventDefault();
     event.stopPropagation();
     const block = readBlock(event);
     this.dragState.emit(null);
+    return block;
+  }
+
+  applyStageBlock(stage: RuleStage, block: Block) {
+    const composer = this.composer();
+    if (!acceptsStageBlock(stage, composer, block)) return;
+    if (stage === 'where') return this.applyCondition(block, 'where', composer.where);
+    if (stage === 'then') return this.applyAction(block);
+    const stop = composer.release.when;
+    if (block.kind !== 'release' && stop) return this.applyCondition(block, 'stop', stop);
+    return this.applyRelease(block);
+  }
+
+  private applyRelease(block: Block | null) {
     if (block?.kind === 'release') return this.setRelease(block.mode);
     if (block?.kind === 'release-node') {
       if (block.rule !== this.ruleId()) {

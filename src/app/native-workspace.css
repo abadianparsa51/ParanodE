@@ -8,7 +8,7 @@
   --desktop-line: var(--line);
   --desktop-muted: var(--muted);
   --desktop-lime: var(--green);
-  --chrome: color-mix(in srgb, var(--white) 90%, var(--bg));
+  --chrome: color-mix(in srgb, var(--white) 56%, var(--bg));
   --window-border: color-mix(in srgb, var(--ink) 25%, var(--line));
   --window-shadow: 0 10px 32px rgb(0 0 0 / 16%);
   --rail-width: 55px;
@@ -192,6 +192,7 @@
 .studio-window.project-window:not(.tiled):not(.max) { width: min(560px, 90%); height: min(460px, 89%); }
 .studio-window.max, .studio-window.tiled { resize: none; border-radius: 0; min-width: 0; min-height: 0; }
 .studio-window.foreground { border-color: var(--focus); }
+.studio-window.foreground .title-grip lucide-icon { color: var(--desktop-lime); }
 
 .titlebar {
   flex: 0 0 39px;
@@ -224,34 +225,6 @@
 .window-content code { overflow-wrap: anywhere; }
 .project-inspector { display: grid; align-content: start; justify-items: start; gap: 12px; padding: 18px; }
 
-.launch-menu {
-  position: absolute;
-  z-index: 2147483645;
-  left: 12px;
-  bottom: 8px;
-  width: min(620px, calc(100% - 24px));
-  max-height: calc(100% - 16px);
-  display: flex;
-  flex-direction: column;
-  background: var(--desktop-panel);
-  border: 1px solid var(--window-border);
-  border-radius: 9px;
-  overflow: hidden;
-  box-shadow: var(--window-shadow);
-}
-.launch-menu .titlebar { cursor: default; }
-.launch-menu h2 { font-size: 13px; }
-.launch-search { padding: 10px 12px 0; }
-.launch-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 8px;
-  overflow: auto;
-  padding: 12px;
-}
-.launch-list button { display: flex; align-items: center; gap: 10px; text-align: left; }
-.launch-list small { display: block; margin-top: 4px; color: var(--desktop-muted); }
-
 .taskbar {
   grid-column: 1 / -1;
   gap: 18px;
@@ -264,30 +237,6 @@
 .workspace-tasks button.active { background: var(--pale); border-color: var(--focus); }
 .workspace-tasks .inactive { color: var(--desktop-muted); }
 .session-status { font-size: 10px; }
-
-.notification-center { left: auto; right: 12px; top: 8px; bottom: auto; }
-.notification-list { overflow: auto; padding: 12px; }
-.notification-list ul { display: grid; gap: 8px; list-style: none; padding: 0; }
-.notification-list li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--desktop-line);
-}
-.notification-list time, .notification-list small { color: var(--desktop-muted); }
-.workspace-alert {
-  position: absolute;
-  z-index: 2147483646;
-  left: 12px;
-  bottom: 12px;
-  max-width: calc(100% - 24px);
-  padding: 8px;
-  color: #ffb4a5;
-  background: #39211d;
-  border: 1px solid #925247;
-  border-radius: 5px;
-}
 
 @media (min-width: 1120px) {
   .workspace-toolbar { flex-direction: row; align-items: center; justify-content: space-between; }
@@ -321,29 +270,4 @@
   .title-grip { touch-action: auto; cursor: default; }
   .titlebar button[aria-label='Maximize window'],
   .titlebar button[aria-label='Restore window'] { display: none; }
-  .launch-menu { left: 6px; bottom: 6px; width: calc(100% - 12px); }
-  .notification-center { left: 6px; right: 6px; top: 6px; width: auto; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .native-shell *, .native-shell *::before, .native-shell *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-@media print {
-  .native-shell:has(.print-wiring) { display: block; height: auto; overflow: visible; }
-  .native-shell:has(.print-wiring) :is(.system-header, nav, .workspace-toolbar, .taskbar, .wallpaper, .titlebar, .studio-window:not(:has(.print-wiring))) {
-    display: none;
-  }
-  .native-shell:has(.print-wiring) :is(.desktop, .studio-window:has(.print-wiring), .window-content) {
-    position: static;
-    width: auto !important;
-    height: auto !important;
-    max-height: none;
-    overflow: visible;
-    box-shadow: none;
-  }
 }

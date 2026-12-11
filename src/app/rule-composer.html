@@ -1,7 +1,8 @@
-<div class="composer-stages">
+<div class="composer-stages" [class.composer-single-stage]="stage() !== null">
   <section
     class="composer-zone where-zone"
     aria-label="WHERE conditions"
+    [hidden]="stage() !== null && stage() !== 'where'"
     [class.drop-allowed]="allowed('where')"
     [class.drop-incompatible]="dragging() && !allowed('where')"
     (dragover)="over($event)"
@@ -17,6 +18,7 @@
   <section
     class="composer-zone then-zone"
     aria-label="THEN actions"
+    [hidden]="stage() !== null && stage() !== 'then'"
     [class.drop-allowed]="allowed('then')"
     [class.drop-incompatible]="dragging() && !allowed('then')"
     (dragover)="over($event)"
@@ -151,6 +153,7 @@
   <section
     class="composer-zone release-zone"
     aria-label="RELEASE behavior"
+    [hidden]="stage() !== null && stage() !== 'release'"
     [class.drop-allowed]="allowed('release')"
     [class.drop-incompatible]="dragging() && !allowed('release')"
     (dragover)="over($event)"
@@ -208,12 +211,14 @@
   </section>
 </div>
 <pa-scenario-runtime-editor
+  [hidden]="stage() !== null && stage() !== 'runtime'"
+  [expanded]="stage() === 'runtime'"
   [runtime]="composer().runtime ?? {}"
   [signals]="sensors()"
   (runtimeChange)="emit({ runtime: $event })"
 />
 @for (step of composer().actions; track step.id; let i = $index) {
-  <details>
+  <details [hidden]="stage() !== null && stage() !== 'then'">
     <summary>Action {{ i + 1 }} expression</summary>
     @if (step.expression; as expression) {
       <pa-scenario-expression
