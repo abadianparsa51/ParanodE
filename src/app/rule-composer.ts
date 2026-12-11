@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ScenarioRuntimeEditor } from './scenario-runtime-editor';
 import { literal, RuntimeDraft, ScenarioExpression, ValueExpression } from './scenario-expression';
@@ -153,7 +153,9 @@ function withNewIds(node: ConditionNode): ConditionNode {
 })
 export class RuleComposer {
   readonly ruleId = input.required<string>();
-  readonly composer = input.required<Composer>();
+  readonly initialComposer = input.required<Composer>({ alias: 'composer' });
+  readonly readComposer = input<(ruleId: string) => Composer | undefined>();
+  readonly composer = computed(() => this.readComposer()?.(this.ruleId()) ?? this.initialComposer());
   readonly sensors = input.required<Sensor[]>();
   readonly actuators = input.required<Actuator[]>();
   readonly stage = input<ScenarioStage | null>(null);
@@ -218,7 +220,9 @@ export class RuleComposer {
   }
 
   editComparison(zone: 'where' | 'stop', node: ComparisonNode, patch: Partial<ComparisonNode>) {
-    this.editNode(zone, node.id, () => ({ ...node, ...patch }));
+    this.editNode(zone, node.id, (current) =>
+      current.kind === 'comparison' ? { ...current, ...patch } : current,
+    );
   }
 
   changeSensor(zone: 'where' | 'stop', node: ComparisonNode, id: string) {

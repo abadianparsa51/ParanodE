@@ -172,7 +172,7 @@
     >
     <label
       >Release behavior
-      <select [ngModel]="composer().release.mode" (ngModelChange)="setRelease($event)">
+      <select aria-label="Release behavior" [ngModel]="composer().release.mode" (ngModelChange)="setRelease($event)">
         @for (option of releases; track option.mode) {
           <option [value]="option.mode">{{ option.label }}</option>
         }

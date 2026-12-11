@@ -555,6 +555,8 @@ export class App implements OnInit, OnDestroy {
       ''
     );
   }
+  readonly readDisplayDesign = (panel: string) => this.project().displayDesigns?.[panel];
+
   changeDisplay(design: DisplayDesign) {
     this.edit(
       { displayDesigns: { ...this.project().displayDesigns, [this.displayPanel]: design } },
@@ -643,7 +645,7 @@ export class App implements OnInit, OnDestroy {
   readonly category = signal('All modules');
   readonly moduleInterface = signal('');
   readonly moduleInterfaces = computed(() =>
-    [...new Set(this.catalog().modules.map((item) => item.interface).filter(Boolean))].sort(),
+    [...new Set(this.catalog().modules.map((item) => this.moduleProtocol(item)).filter(Boolean))].sort(),
   );
   readonly wiringSearch = signal('');
   readonly inspectedModule = signal<string | null>(null);
@@ -857,13 +859,17 @@ export class App implements OnInit, OnDestroy {
     const hardwareInterface = this.moduleInterface();
     return this.catalog().modules.filter(
       (item) => (category === 'All modules' || item.category === category) &&
-        (!hardwareInterface || item.interface === hardwareInterface) && this.matchesModule(item, terms),
+        (!hardwareInterface || this.moduleProtocol(item) === hardwareInterface) && this.matchesModule(item, terms),
     );
   });
 
   private matchesModule(item: Hardware, terms: string[]) {
     const label = `${item.id} ${item.name} ${item.category} ${item.description} ${item.interface}`.toLowerCase();
     return terms.every((term) => label.includes(term));
+  }
+
+  private moduleProtocol(item: Hardware) {
+    return item.interface.split(' · ', 1)[0].trim();
   }
 
   readonly diagramNodes = computed(() => {
@@ -1634,10 +1640,17 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  updateComposer(index: number, composer: Composer) {
+  readonly readComposer = (ruleId: string) => {
+    const rule = this.project().rules.find((item) => item.uid === ruleId);
+    return rule && this.composerFor(rule);
+  };
+
+  updateComposer(ruleId: string, composer: Composer) {
+    const rules = this.project().rules;
+    if (!rules.some((item) => item.uid === ruleId)) return;
     this.edit(
       {
-        rules: this.project().rules.map((item, i) => (i === index ? { ...item, composer } : item)),
+        rules: rules.map((item) => (item.uid === ruleId ? { ...item, composer } : item)),
       },
       true,
     );

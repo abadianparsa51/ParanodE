@@ -1859,6 +1859,16 @@ input[type='checkbox'] {
 .module-stage .module-card {
   padding: 11px;
 }
+.module-stage .module-card .card-top {
+  min-block-size: 4.1rem;
+  gap: 6px;
+  align-items: flex-start;
+}
+.module-artwork {
+  display: block;
+  inline-size: min(112px, 65%);
+  block-size: 4rem;
+}
 .module-stage .module-card p {
   margin: 7px 0;
 }

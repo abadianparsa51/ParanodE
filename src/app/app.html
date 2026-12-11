@@ -455,12 +455,39 @@
             @for (item of filteredModules(); track item.id) {
               <article class="panel module-card" [class.selected]="installedModule(item.id)">
                 <div class="card-top">
-                  <span class="tile-icon lime"
-                    ><lucide-icon
-                      [img]="catalogIcons[item.icon] || icons.Cpu"
-                      [size]="22"
-                    ></lucide-icon></span
-                  ><span class="count">{{ item.category }}</span>
+                  @switch (item.id) {
+                    @case ('hc-sr04') {
+                      <svg class="module-artwork" viewBox="0 0 200 104" aria-hidden="true">
+                        <rect x="8" y="10" width="184" height="84" rx="8" fill="#264c39" stroke="#83a678" stroke-width="2" />
+                        <g fill="#a7afb1"><circle cx="55" cy="52" r="30"/><circle cx="145" cy="52" r="30"/></g>
+                        <g fill="#333e43"><circle cx="55" cy="52" r="23"/><circle cx="145" cy="52" r="23"/></g>
+                      </svg>
+                    }
+                    @case ('sg90') {
+                      <svg class="module-artwork" viewBox="0 0 200 104" aria-hidden="true">
+                        <rect x="8" y="10" width="184" height="84" rx="8" fill="#2460a0" stroke="#83a678" stroke-width="2" />
+                        <circle cx="100" cy="52" r="20" fill="#eee" />
+                        <rect x="65" y="46" width="70" height="12" rx="6" fill="white" />
+                      </svg>
+                    }
+                    @case ('led') {
+                      <svg class="module-artwork" viewBox="0 0 200 104" aria-hidden="true">
+                        <path d="M86 69V95M114 69V100" stroke="#adb4a8" stroke-width="4" />
+                        <path d="M68 69V38a32 32 0 0 1 64 0v31Z" fill="#768e30" stroke="#a0ba50" stroke-width="2" />
+                        <path d="M78 53V39q0-14 13-21" fill="none" stroke="#d2ec9a" stroke-width="4" />
+                      </svg>
+                    }
+                    @case ('tactile-button') {
+                      <svg class="module-artwork" viewBox="0 0 200 104" aria-hidden="true">
+                        <rect x="50" y="13" width="100" height="78" rx="8" fill="#707a70" stroke="#849583" />
+                        <circle cx="100" cy="52" r="24" fill="#181c17" stroke="#b1baaa" stroke-width="2" />
+                      </svg>
+                    }
+                    @default {
+                      <span class="tile-icon lime"><lucide-icon [img]="catalogIcons[item.icon] || icons.Cpu" [size]="22" /></span>
+                    }
+                  }
+                  <span class="count">{{ item.category }}</span>
                 </div>
                 <h3>{{ item.name }}</h3>
                 <p>{{ item.description }}</p>
@@ -1378,11 +1405,12 @@
                   <pa-rule-composer
                     [ruleId]="rule.uid!"
                     [composer]="composerFor(rule)"
+                    [readComposer]="readComposer"
                     [sensors]="composerSensors"
                     [actuators]="composerActuators"
                     [dragging]="draggingBlock()"
                     (dragState)="draggingBlock.set($event)"
-                    (composerChange)="updateComposer(index, $event)"
+                    (composerChange)="updateComposer(rule.uid!, $event)"
                   />
                 </article>
               } @empty {
@@ -1422,12 +1450,13 @@
                 #graphComposer
                 [ruleId]="selection.rule.uid!"
                 [composer]="composerFor(selection.rule)"
+                [readComposer]="readComposer"
                 [sensors]="composerSensors"
                 [actuators]="composerActuators"
                 [stage]="selection.stage"
                 [dragging]="draggingBlock()"
                 (dragState)="draggingBlock.set($event)"
-                (composerChange)="updateComposer(selection.index, $event)"
+                (composerChange)="updateComposer(selection.rule.uid!, $event)"
               />
               <button type="button" class="button neutral" (click)="openRule(selection.index)">Open full rule</button>
             } @else if (project().rules.length) {
@@ -2013,6 +2042,7 @@
         @defer (when studio === 'display') {
           <pa-display-designer
             [design]="project().displayDesigns?.[displayPanel]"
+            [readDesign]="readDisplayDesign"
             [panel]="displayPanel"
             [liveValues]="displayPreview().values"
             [liveMatched]="displayPreview().matched"

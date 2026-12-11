@@ -75,6 +75,12 @@
         <div class="part-list">
           @for (part of parts; track part.id) {
             <article>
+              @if (part.profile === 'ideal-resistor') {
+                <svg viewBox="0 0 120 36" width="72" height="24" aria-hidden="true">
+                  <path d="M4 18H36M84 18H116" stroke="#9aa292" stroke-width="3" />
+                  <rect x="36" y="7" width="48" height="22" rx="8" fill="#c8b48c" stroke="#897956" />
+                </svg>
+              }
               <strong>{{ part.id }}</strong
               ><span>{{ registry()[part.profile]?.name ?? part.profile }}</span>
               @for (field of fields(part); track field[0]) {
@@ -276,7 +282,7 @@
           <label>Time step (s)<input type="number" min="0" [(ngModel)]="timeStep" /></label
           ><label>Stop time (s)<input type="number" min="0" [(ngModel)]="timeStop" /></label>
           <label
-            >Initial voltage terminal<select [(ngModel)]="initialTerminal">
+            >Initial voltage terminal<select aria-label="Initial voltage terminal" [(ngModel)]="initialTerminal">
               <option value="">Use operating point</option>
               @for (terminal of terminals; track terminal.value) {
                 <option [value]="terminal.value">{{ terminal.label }}</option>

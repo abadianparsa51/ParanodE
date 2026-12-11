@@ -31,6 +31,7 @@ export type DisplayDesign = { active: number; screens: DisplayScreen[] };
 })
 export class DisplayDesigner {
   readonly design = input<DisplayDesign>();
+  readonly readDesign = input<(panel: string) => DisplayDesign | undefined>();
   readonly panel = input('st7735r-adafruit-358');
   readonly liveValues = input<Record<string, number | null>>({});
   readonly liveMatched = input(false);
@@ -54,7 +55,7 @@ export class DisplayDesigner {
     screens: [{ name: 'Screen 1', background: '#101820', widgets: [] }],
   };
   get current() {
-    return this.design() ?? this.empty;
+    return this.readDesign()?.(this.panel()) ?? this.design() ?? this.empty;
   }
   get screen() {
     return this.current.screens[this.current.active];
